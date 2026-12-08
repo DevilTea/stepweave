@@ -10,6 +10,7 @@ Valchecker is the legacy behavioral reference, not a dependency. Research baseli
 
 - R3 core and seven built-in factories retained; pilot `toUppercase` added to exercise the new Step Unit workflow.
 - PM1–PM4 add six primitive factories; null and undefined use literal, any is deferred. Array no-failure child inference is corrected. See [primitive migration](primitive-migration.md).
+- NR1–NR3 add eight numeric refinements; multipleOf remains deferred. See [numeric refinement migration](numeric-refinements.md).
 - Standalone Workspace, generated reference and catalog, verified example/packed consumer workflow.
 - Dependency configuration preserves minimum release age, trust no-downgrade and inherited resolutions; initial fresh resolution was blocked by a docsearch trust downgrade. Do not relax the policy.
 

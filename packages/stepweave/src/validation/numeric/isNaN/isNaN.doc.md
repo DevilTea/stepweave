@@ -1,0 +1,1 @@
+Uses Number.isNaN, accepting only NaN. The output type is the current input type; TypeScript has no distinct NaN literal type. Requires an already typed number; compose with `number()` for unknown input. Preserves the original value, input type, and precise failure payload.
