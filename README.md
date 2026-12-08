@@ -46,6 +46,8 @@ pnpm check
 
 The source inventory generates static named exports, Markdown reference pages, sidebar and machine-readable catalog. Documentation examples compile and run against the built public API and the exact packed package. See [AGENTS.md](AGENTS.md) for development instructions.
 
+Engineering checks: `pnpm test:coverage`, `pnpm test:scalability`, `pnpm test:bundle` (build first for the public package checks). Run `pnpm bench:runtime` separately on a quiet machine after building. See [engineering baselines](design/engineering-baseline.md) for scenarios, reports and their limitations.
+
 ## Design and provenance
 
 - [Accepted architecture and engineering decisions](design/decisions.md)

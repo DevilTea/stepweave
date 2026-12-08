@@ -1,0 +1,1 @@
+Accepts every primitive JavaScript number, including NaN, positive and negative Infinity, signed zero, fractional numbers and unsafe integers. Does not coerce strings or accept boxed numbers. Use numeric refinement Steps for more restrictive checks.

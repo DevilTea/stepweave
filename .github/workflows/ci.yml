@@ -28,6 +28,16 @@ jobs:
         env:
           STEPWEAVE_TARBALL_OUTPUT: ${{ runner.temp }}/stepweave-tarball
       - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: engineering-reports
+          path: |
+            coverage/coverage-final.json
+            coverage/coverage-summary.json
+            reports/scalability.json
+            reports/bundle.json
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v6
         with:
           name: stepweave-tarball
           path: ${{ runner.temp }}/stepweave-tarball/*.tgz

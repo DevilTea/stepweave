@@ -9,12 +9,13 @@ Valchecker is the legacy behavioral reference, not a dependency. Research baseli
 ## Current scope
 
 - R3 core and seven built-in factories retained; pilot `toUppercase` added to exercise the new Step Unit workflow.
+- PM1–PM4 add six primitive factories; null and undefined use literal, any is deferred. Array no-failure child inference is corrected. See [primitive migration](primitive-migration.md).
 - Standalone Workspace, generated reference and catalog, verified example/packed consumer workflow.
 - Dependency configuration preserves minimum release age, trust no-downgrade and inherited resolutions; initial fresh resolution was blocked by a docsearch trust downgrade. Do not relax the policy.
 
 ## Next milestones
 
-1. Establish baseline coverage, runtime/type/compiler/bundle budgets and refine composition/guide tests.
-2. Inventory all Valchecker Steps, map existing semantics, expected failures, edge cases and deliberate changes; migrate representative groups by common abstractions. Avoid copying legacy helpers that are already core operations.
+1. Engineering baseline checks (EB1–EB5) implemented; numerical gates remain deferred. Continue improving composition and guide tests as migration reveals gaps.
+2. [Initial Valchecker inventory](valchecker-inventory.md) accounts for all 115 units. Audit existing semantics, expected failures, edge cases and deliberate changes per group; migrate representative groups by common abstractions. Avoid copying legacy helpers that are already core operations.
 3. Expand built-ins and authoring catalogue, verify at scale. Define analysis contracts for JSON Schema/AI/JIT when actual use cases warrant.
 4. Release readiness and first npm publication are separate decisions; no npm release, GitHub Pages deployment or trusted-publishing setup authorized by migration alone.

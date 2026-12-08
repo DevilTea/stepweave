@@ -1,0 +1,1 @@
+Rejects every successful input with a declared failure, rather than throwing. Earlier failures pass through unchanged. Useful as a child that cannot accept a value: an array of never still accepts an empty array.

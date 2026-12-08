@@ -20,7 +20,7 @@ const result = pipeline.execute(['a', 'b'])
 ## Factory signature
 
 ```ts
-<O, E>(item: Step<unknown, O, Issues<E>, "sync">, policy?: Policy | undefined): Step<unknown, O[], Issues<Causes<Bound<ArrayContract, { O: O; E: E; }>>>, "sync">
+<O, E = never>(item: Step<unknown, O, Issues<E>, "sync">, policy?: Policy | undefined): Step<unknown, O[], Issues<Causes<Bound<ArrayContract, { O: O; E: E; }>>>, "sync">
 ```
 
 ## Own failures

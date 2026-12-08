@@ -86,7 +86,7 @@ try {
 	writeFileSync(join(work, 'core.mts'), `
 import {createBuilder, createPipeline, success, type Result, type Step} from 'stepweave'
 import {trim} from 'stepweave/steps'
-import {string, literal, object, array, union, minLength} from 'stepweave/validation'
+import {string, literal, object, array, union, minLength, number, bigint, boolean, symbol, never, unknown, type Issues} from 'stepweave/validation'
 const p=createPipeline({mode:'sync',steps:[string(),trim(),minLength(2)]})
 const q=createBuilder({mode:'sync'}).input<readonly [1,2]>().use(minLength(2))
 const s:Result<readonly [1,2],unknown>=q.execute([1,2])
@@ -99,6 +99,29 @@ type Eq<A,B>=(<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2)?true:fals
 type Check<T extends true>=T
 type _F=Check<Eq<Extract<ReturnType<typeof f.execute>,{ok:true}>['value'],'ok'>>
 type _G=Check<Eq<Extract<ReturnType<typeof g.execute>,{ok:true}>['value'],{name:string;items:2[];kind:'a'|'b'}>>
+type Cause<K extends string>={readonly code:K,readonly payload:{value:unknown}}
+const primitives=createBuilder({mode:'sync',methods:{number,bigint,boolean,symbol,never,unknown,array}})
+const n=primitives.input().number()
+const b=primitives.input().bigint()
+const bool=primitives.input().boolean()
+const sym=primitives.input().symbol()
+const impossible=primitives.input().never()
+const unrestricted=primitives.input().unknown()
+const items=primitives.input().array(unknown())
+const failingItems=primitives.input().array(number())
+const identityItems=array(createBuilder({mode:'sync'}).input<unknown>().asStep())
+type _N=Check<Eq<ReturnType<typeof n.execute>,Result<number,Issues<Cause<'notNumber'>>>>>
+type _B=Check<Eq<ReturnType<typeof b.execute>,Result<bigint,Issues<Cause<'notBigint'>>>>>
+type _Bool=Check<Eq<ReturnType<typeof bool.execute>,Result<boolean,Issues<Cause<'notBoolean'>>>>>
+type _Sym=Check<Eq<ReturnType<typeof sym.execute>,Result<symbol,Issues<Cause<'notSymbol'>>>>>
+type _Impossible=Check<Eq<ReturnType<typeof impossible.execute>,Result<never,Issues<Cause<'neverAccepted'>>>>>
+type _Unrestricted=Check<Eq<ReturnType<typeof unrestricted.execute>,Result<unknown,never>>>
+type _Items=Check<Eq<ReturnType<typeof items.execute>,Result<unknown[],Issues<Cause<'notArray'>>>>>
+type _FailingItems=Check<Eq<ReturnType<typeof failingItems.execute>,Result<number[],Issues<Cause<'notArray'>|Cause<'notNumber'>>>>>
+type _IdentityItems=Check<Eq<ReturnType<typeof identityItems.run<never>>,Result<unknown[],Issues<Cause<'notArray'>>>>>
+const directArray=array(unknown())
+type _DirectArray=Check<Eq<ReturnType<typeof directArray.run<never>>,Result<unknown[],Issues<Cause<'notArray'>>>>>
+
 // @ts-expect-error manual step construction lacks private contract
 const fake:Step<unknown,string,never>={mode:'sync',channel:'success',definition:string().definition,run:()=>success('fake')}
 // @ts-expect-error wrong fluent input
@@ -144,13 +167,16 @@ await assert.rejects(import('stepweave/internal/core'),{code:'ERR_PACKAGE_PATH_N
 	if (!runtimeOnly) {
 		const inlineBundle = await bundle('inline-bundle.mjs', 'import {createPipeline,transform} from \'stepweave\'; export const p=createPipeline({mode:\'sync\',steps:[transform(x=>x+1)]})')
 		assert.match(inlineBundle, /transform/)
-		assert.doesNotMatch(inlineBundle, /handleResultAsync|notArray|notText/)
+		assert.doesNotMatch(inlineBundle, /handleResultAsync|notArray|notText|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|Accept any value/)
 		const validationBundle = await bundle('validation-bundle.mjs', 'import {createPipeline} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createPipeline({mode:\'sync\',steps:[string()]})')
 		assert.match(validationBundle, /notText/)
-		assert.doesNotMatch(validationBundle, /notArray|notLiteral|handleResultAsync/)
+		assert.doesNotMatch(validationBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|Accept any value|handleResultAsync/)
 		const registryBundle = await bundle('registry-bundle.mjs', 'import {createBuilder} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createBuilder({mode:\'sync\',methods:{string}}).input().string()')
 		assert.match(registryBundle, /notText/)
-		assert.doesNotMatch(registryBundle, /notArray|notLiteral/)
+		assert.doesNotMatch(registryBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|Accept any value/)
+		const numberBundle = await bundle('number-bundle.mjs', 'import {number} from \'stepweave/validation\'; export const step=number()')
+		assert.match(numberBundle, /notNumber/)
+		assert.doesNotMatch(numberBundle, /notText|notArray|notLiteral|notBigint|notBoolean|notSymbol|neverAccepted|Accept any value/)
 		writeFileSync(join(work, 'bundled.mjs'), registryBundle)
 		writeFileSync(join(work, 'bundled-test.mjs'), 'import assert from \'node:assert/strict\'; import {p} from \'./bundled.mjs\'; assert.deepEqual(p.execute(\'hi\'),{ok:true,value:\'hi\'})')
 		run(process.execPath, ['bundled-test.mjs'])
