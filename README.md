@@ -25,7 +25,7 @@ See the [package README](packages/stepweave/README.md) for authoring, registrati
 
 ## Development
 
-Use Node.js 24 LTS and pnpm 10.34.4 (Node 22 is also a compatibility target).
+Use Node.js 24 LTS and pnpm 10.34.4 for development. Node 22 is a packed runtime compatibility target.
 
 ```sh
 pnpm install --frozen-lockfile

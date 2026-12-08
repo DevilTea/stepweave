@@ -15,17 +15,41 @@ concurrency:
 
 jobs:
   check:
-    name: Check (Node ${{ matrix.node }})
+    name: Check (Node 24)
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ['24', '22']
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup-node-pnpm
         with:
-          node-version: ${{ matrix.node }}
+          node-version: '24'
           pnpm-version: 10.34.4
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+        env:
+          STEPWEAVE_TARBALL_OUTPUT: ${{ runner.temp }}/stepweave-tarball
+      - uses: actions/upload-artifact@v6
+        with:
+          name: stepweave-tarball
+          path: ${{ runner.temp }}/stepweave-tarball/*.tgz
+          if-no-files-found: error
+
+  compatibility:
+    name: Packed runtime (Node 22)
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup-node-pnpm
+        with:
+          node-version: '22'
+          pnpm-version: 10.34.4
+          cache: 'false'
+      - uses: actions/download-artifact@v6
+        with:
+          name: stepweave-tarball
+          path: ${{ runner.temp }}/stepweave-tarball
+      - run: |
+          artifacts=("$RUNNER_TEMP"/stepweave-tarball/*.tgz)
+          test "${#artifacts[@]}" -eq 1
+          test -f "${artifacts[0]}"
+          node packages/stepweave/test/package-smoke.mjs --runtime-only "${artifacts[0]}"

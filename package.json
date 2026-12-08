@@ -4,7 +4,7 @@
 	"private": true,
 	"packageManager": "pnpm@10.34.4",
 	"engines": {
-		"node": "^22.22.1 || ^24.11.0"
+		"node": "^24.11.0"
 	},
 	"scripts": {
 		"new:step": "node scripts/new-step.mjs",

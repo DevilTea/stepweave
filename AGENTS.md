@@ -28,4 +28,4 @@ Use `pnpm new:step <steps|validation> <group> <camelCaseName>`. Each built-in St
 
 ## Change verification
 
-Keep changes scoped; inspect adjacent contracts and tests first. Run narrowing tests, then `pnpm check` for meaningful changes. Do not claim coverage gates, platform compatibility or release readiness without evidence. CI uses the same check on Node 24 and 22 on Linux. Existing migration source and history remain intact.
+Keep changes scoped; inspect adjacent contracts and tests first. Run narrowing tests, then `pnpm check` for meaningful changes. Do not claim coverage gates, platform compatibility or release readiness without evidence. CI runs the full check on Node 24 and validates the exact same packed artifact on Node 22 on Linux. Existing migration source and history remain intact.

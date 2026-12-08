@@ -1,22 +1,26 @@
 /* eslint-disable antfu/no-top-level-await -- Standalone contract runner awaits bundler verification before cleanup. */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
-import { build } from 'vite'
 
 const directory = fileURLToPath(new URL('..', import.meta.url))
 const require = createRequire(import.meta.url)
-const tsc = require.resolve('typescript/bin/tsc')
+const runtimeOnly = process.argv[2] === '--runtime-only'
+const suppliedArtifact = process.argv[3]
+if (runtimeOnly)
+	assert(suppliedArtifact, 'Expected packed artifact path')
+const tsc = runtimeOnly ? undefined : require.resolve('typescript/bin/tsc')
 const work = mkdtempSync(join(tmpdir(), 'stepweave-consumer-'))
 function run(command, args, cwd = work) {
 	execFileSync(command, args, { cwd, stdio: 'inherit', timeout: 120_000 })
 }
 async function bundle(file, source) {
+	const { build } = await import('vite')
 	const entry = join(work, file)
 	writeFileSync(entry, source)
 	const result = await build({
@@ -30,17 +34,23 @@ async function bundle(file, source) {
 	assert.equal(chunks.length, 1)
 	return chunks[0].code
 }
-function compile(file) {
-	run(process.execPath, [tsc, '--ignoreConfig', '--strict', '--noUncheckedSideEffectImports', '--noEmit', '--target', 'es2022', '--module', 'nodenext', file])
+function compile(...files) {
+	if (runtimeOnly)
+		return
+	run(process.execPath, [tsc, '--ignoreConfig', '--strict', '--noUncheckedSideEffectImports', '--noEmit', '--target', 'es2022', '--module', 'nodenext', ...files])
 }
 try {
-	run('pnpm', ['pack', '--pack-destination', work], directory)
+	if (runtimeOnly)
+		copyFileSync(suppliedArtifact, join(work, 'stepweave.tgz'))
+	else run('pnpm', ['pack', '--pack-destination', work], directory)
 	const [file, ...other] = readdirSync(work)
 		.filter(name => name.endsWith('.tgz'))
 	assert(file)
 	assert.equal(other.length, 0)
 	const artifact = join(work, file)
-	run('pnpm', ['exec', 'publint', 'run', artifact], directory)
+	if (!runtimeOnly)
+		run('pnpm', ['exec', 'publint', 'run', artifact], directory)
+	assert.match(execFileSync('tar', ['-xOf', artifact, 'package/LICENSE'], { encoding: 'utf8' }), /MIT License/)
 	const manifest = JSON.parse(execFileSync('tar', ['-xOf', artifact, 'package/package.json'], { encoding: 'utf8' }))
 	assert.equal(manifest.name, 'stepweave')
 	assert.deepEqual(manifest.exports, JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')).exports)
@@ -51,7 +61,7 @@ try {
 	const consumer = { name: 'stepweave-smoke', private: true, type: 'module', packageManager: 'pnpm@10.34.4', dependencies: { stepweave: `file:./${file}` } }
 	const install = () => {
 		writeFileSync(join(work, 'package.json'), JSON.stringify(consumer))
-		run('pnpm', ['install', '--prefer-offline', '--ignore-scripts', '--strict-peer-dependencies'])
+		run('pnpm', ['install', '--prefer-offline', '--ignore-scripts', '--strict-peer-dependencies', '--no-frozen-lockfile'])
 	}
 	install()
 	assert.equal(existsSync(join(work, 'node_modules/@standard-schema/spec')), false)
@@ -70,7 +80,7 @@ try {
 		writeFileSync(join(work, snippet), match[1])
 		snippets.push(snippet)
 	}
-	run(process.execPath, [tsc, '--ignoreConfig', '--strict', '--noUncheckedSideEffectImports', '--noEmit', '--target', 'es2022', '--module', 'nodenext', ...snippets])
+	compile(...snippets)
 	process.stdout.write(`Verified ${examples.length} documentation examples against exact tarball.\n`)
 
 	writeFileSync(join(work, 'core.mts'), `
@@ -131,18 +141,20 @@ await assert.rejects(import('stepweave/internal/core'),{code:'ERR_PACKAGE_PATH_N
 `)
 	cpSync(join(work, 'node_modules/stepweave/dist'), join(work, 'foreign-dist'), { recursive: true })
 	run(process.execPath, ['smoke.mjs'])
-	const inlineBundle = await bundle('inline-bundle.mjs', 'import {createPipeline,transform} from \'stepweave\'; export const p=createPipeline({mode:\'sync\',steps:[transform(x=>x+1)]})')
-	assert.match(inlineBundle, /transform/)
-	assert.doesNotMatch(inlineBundle, /handleResultAsync|notArray|notText/)
-	const validationBundle = await bundle('validation-bundle.mjs', 'import {createPipeline} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createPipeline({mode:\'sync\',steps:[string()]})')
-	assert.match(validationBundle, /notText/)
-	assert.doesNotMatch(validationBundle, /notArray|notLiteral|handleResultAsync/)
-	const registryBundle = await bundle('registry-bundle.mjs', 'import {createBuilder} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createBuilder({mode:\'sync\',methods:{string}}).input().string()')
-	assert.match(registryBundle, /notText/)
-	assert.doesNotMatch(registryBundle, /notArray|notLiteral/)
-	writeFileSync(join(work, 'bundled.mjs'), registryBundle)
-	writeFileSync(join(work, 'bundled-test.mjs'), 'import assert from \'node:assert/strict\'; import {p} from \'./bundled.mjs\'; assert.deepEqual(p.execute(\'hi\'),{ok:true,value:\'hi\'})')
-	run(process.execPath, ['bundled-test.mjs'])
+	if (!runtimeOnly) {
+		const inlineBundle = await bundle('inline-bundle.mjs', 'import {createPipeline,transform} from \'stepweave\'; export const p=createPipeline({mode:\'sync\',steps:[transform(x=>x+1)]})')
+		assert.match(inlineBundle, /transform/)
+		assert.doesNotMatch(inlineBundle, /handleResultAsync|notArray|notText/)
+		const validationBundle = await bundle('validation-bundle.mjs', 'import {createPipeline} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createPipeline({mode:\'sync\',steps:[string()]})')
+		assert.match(validationBundle, /notText/)
+		assert.doesNotMatch(validationBundle, /notArray|notLiteral|handleResultAsync/)
+		const registryBundle = await bundle('registry-bundle.mjs', 'import {createBuilder} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createBuilder({mode:\'sync\',methods:{string}}).input().string()')
+		assert.match(registryBundle, /notText/)
+		assert.doesNotMatch(registryBundle, /notArray|notLiteral/)
+		writeFileSync(join(work, 'bundled.mjs'), registryBundle)
+		writeFileSync(join(work, 'bundled-test.mjs'), 'import assert from \'node:assert/strict\'; import {p} from \'./bundled.mjs\'; assert.deepEqual(p.execute(\'hi\'),{ok:true,value:\'hi\'})')
+		run(process.execPath, ['bundled-test.mjs'])
+	}
 	consumer.dependencies['@standard-schema/spec'] = '1.1.0'
 	install()
 	writeFileSync(join(work, 'schema.mts'), `
@@ -156,8 +168,14 @@ const standard:StandardSchemaV1<unknown,string>=schema
 const exact:StandardSchemaV1.Result<string>=schema['~standard'].validate(1)
 void [standard,exact]
 `)
+	assert(existsSync(join(work, 'node_modules/@standard-schema/spec')))
 	compile('schema.mts')
-	process.stdout.write('Verified packed Stepweave runtime, declarations, optional peer, tree shaking, and export boundaries.\n')
+	run(process.execPath, ['smoke.mjs'])
+	if (!runtimeOnly && process.env.STEPWEAVE_TARBALL_OUTPUT) {
+		mkdirSync(process.env.STEPWEAVE_TARBALL_OUTPUT, { recursive: true })
+		copyFileSync(artifact, join(process.env.STEPWEAVE_TARBALL_OUTPUT, file))
+	}
+	process.stdout.write(runtimeOnly ? 'Verified exact packed runtime with and without optional peer.\n' : 'Verified packed Stepweave runtime, declarations, optional peer, tree shaking, and export boundaries.\n')
 }
 finally {
 	rmSync(work, { recursive: true, force: true })
