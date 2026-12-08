@@ -103,7 +103,7 @@ it('contract-first factory catalogue', async () => {
 		.trim()
 		.lookupName(fetchName)
 		.minLength(1)
-	type _Async = Check<Equal<ReturnType<typeof ap.execute>, Promise<Result<string, Own<LookupContract['failures']> | Issues<Own<{ tooShort: { value: string, minimum: number } }>>>>>>
+	type _Async = Check<Equal<ReturnType<typeof ap.execute>, Promise<Result<string, Own<LookupContract['failures']> | Issues<Own<{ notMinLength: { value: string, minimum: 1, length: number } }>>>>>>
 	assert.deepEqual(await ap.execute(' x '), success('Alice'))
 	assert.deepEqual(await ap.execute('z'), failure({ code: 'notFound', payload: { id: 'z' } }))
 	if (false) {

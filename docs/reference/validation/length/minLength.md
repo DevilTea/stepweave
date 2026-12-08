@@ -1,8 +1,8 @@
 # minLength
 
-Min
+Expected length at least the minimum
 
-Accepts a value whose length is at least the configured minimum; preserves its input type.
+Checks `value.length >= minimum` using native numeric comparison. Requires an already typed value with a numeric `length` property, preserves that input's exact type and identity, and reads the property once. Failure includes the measured snapshot and the exact configured bound type. String length counts UTF-16 code units, array length counts slots (including holes), typed-array length counts elements, and function length is arity. Signed zeros compare equal; NaN never matches and infinities, negative and fractional numbers follow native semantics. No extra bound policy or coercion within the typed contract. Getter exceptions propagate rather than becoming validation failures.
 
 **Execution mode:** sync
 
@@ -14,15 +14,16 @@ import { minLength } from 'stepweave/validation'
 
 const step = minLength(3)
 const pipeline = createPipeline({ mode: 'sync', steps: [step] })
-const result = pipeline.execute('abc')
+const value = 'aaa'
+const result = pipeline.execute(value)
 ```
 
 ## Factory signature
 
 ```ts
-(minimum: number): DependentStep<Min, "sync">
+<const A extends [minimum: number]>(...params: A): DependentStep<AtArgs<MinLengthContract, A>, "sync">
 ```
 
 ## Own failures
 
-- `tooShort`: Too short
+- `notMinLength`: Expected length at least the minimum

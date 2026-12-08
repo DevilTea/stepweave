@@ -26,16 +26,80 @@
   {
     "domain": "validation",
     "group": "length",
-    "name": "minLength",
+    "name": "length",
     "mode": "sync",
-    "description": "Min",
+    "description": "Expected exact length",
     "ownFailures": {
-      "tooShort": {
-        "description": "Too short"
+      "notLength": {
+        "description": "Expected exact length"
       }
     },
     "signatures": [
-      "(minimum: number): DependentStep<Min, \"sync\">"
+      "<const A extends [expected: number]>(...params: A): DependentStep<AtArgs<LengthContract, A>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "length",
+    "name": "maxLength",
+    "mode": "sync",
+    "description": "Expected length at most the maximum",
+    "ownFailures": {
+      "notMaxLength": {
+        "description": "Expected length at most the maximum"
+      }
+    },
+    "signatures": [
+      "<const A extends [maximum: number]>(...params: A): DependentStep<AtArgs<MaxLengthContract, A>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "length",
+    "name": "minLength",
+    "mode": "sync",
+    "description": "Expected length at least the minimum",
+    "ownFailures": {
+      "notMinLength": {
+        "description": "Expected length at least the minimum"
+      }
+    },
+    "signatures": [
+      "<const A extends [minimum: number]>(...params: A): DependentStep<AtArgs<MinLengthContract, A>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "measurement",
+    "name": "empty",
+    "mode": "sync",
+    "description": "Expected zero measurement",
+    "ownFailures": {
+      "notEmpty": {
+        "description": "Expected zero measurement"
+      }
+    },
+    "signatures": [
+      "<const A extends [property: MeasurementKey]>(...params: A): DependentStep<AtArgs<EmptyContract, A>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "measurement",
+    "name": "notEmpty",
+    "mode": "sync",
+    "description": "Expected positive measurement",
+    "ownFailures": {
+      "notNonEmpty": {
+        "description": "Expected positive measurement"
+      }
+    },
+    "signatures": [
+      "<const A extends [property: MeasurementKey]>(...params: A): DependentStep<AtArgs<NotEmptyContract, A>, \"sync\">"
     ],
     "representativeChildRoles": []
   },
@@ -304,6 +368,54 @@
     "ownFailures": {},
     "signatures": [
       "(): Step<unknown, unknown, never, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "size",
+    "name": "maxSize",
+    "mode": "sync",
+    "description": "Expected size at most the maximum",
+    "ownFailures": {
+      "notMaxSize": {
+        "description": "Expected size at most the maximum"
+      }
+    },
+    "signatures": [
+      "<const A extends [maximum: number]>(...params: A): DependentStep<AtArgs<MaxSizeContract, A>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "size",
+    "name": "minSize",
+    "mode": "sync",
+    "description": "Expected size at least the minimum",
+    "ownFailures": {
+      "notMinSize": {
+        "description": "Expected size at least the minimum"
+      }
+    },
+    "signatures": [
+      "<const A extends [minimum: number]>(...params: A): DependentStep<AtArgs<MinSizeContract, A>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "size",
+    "name": "size",
+    "mode": "sync",
+    "description": "Expected exact size",
+    "ownFailures": {
+      "notSize": {
+        "description": "Expected exact size"
+      }
+    },
+    "signatures": [
+      "<const A extends [expected: number]>(...params: A): DependentStep<AtArgs<SizeContract, A>, \"sync\">"
     ],
     "representativeChildRoles": []
   },

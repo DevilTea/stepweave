@@ -1,6 +1,6 @@
 # Measurement refinement research
 
-Status: proposed, not accepted (2026-12-09). Baselines: Stepweave main 2f47eef; Valchecker 38a71630495b4a0f23bcc04d501810cfcd9e7b6c.
+Status: LR1–LR3 accepted 2026-12-09; the following research preceded implementation. Baselines: Stepweave main 2f47eef; Valchecker 38a71630495b4a0f23bcc04d501810cfcd9e7b6c.
 
 ## LR1 — Structural measurement predicates
 
@@ -32,8 +32,10 @@ const both = { length: 1, size: 0 }
 const sizeOnly: { size: number } = both
 // Legacy isEmpty inspects the hidden length, fails, and returns a length payload,
 // while its conditional failure type promises a size payload.
-empty('size').run(success(sizeOnly)) // succeeds
-empty('length').run(success(both)) // fails
+empty('size')
+	.run(success(sizeOnly)) // succeeds
+empty('length')
+	.run(success(both)) // fails
 ```
 
 | Candidate | Tradeoff |
@@ -65,7 +67,7 @@ pnpm test:types
 pnpm exec vitest run "$probe"
 ```
 
-Node 24.20.0, TypeScript 6.0.3, Vitest 5.1.1: typecheck passed, three tests passed. Tests cover fixed-bound and selected-key precise failure types, readonly input, direct and fluent invalid combinations including union key, registry method names length and size, dual-property input, hidden getter not accessed, single observed getter read and exact failure payload, native negative/fractional/infinite/NaN comparisons (36 bound/observation pairs), sparse arrays, astral string, typed arrays, function arity, Map, Set and Blob, Definition params and failure codes. Prototype implements representative minLength and both selected-key predicates, not all six comparisons. Existing production code and canonical decisions unchanged.
+Node 24.20.0, TypeScript 6.0.3, Vitest 5.1.1: typecheck passed, three tests passed. Tests cover fixed-bound and selected-key precise failure types, readonly input, direct and fluent invalid combinations including union key, registry method names length and size, dual-property input, hidden getter not accessed, single observed getter read and exact failure payload, native negative/fractional/infinite/NaN comparisons (36 bound/observation pairs), sparse arrays, astral string, typed arrays, function arity, Map, Set and Blob, Definition params and failure codes. Prototype implements representative minLength and both selected-key predicates, not all six comparisons. Production implementation and canonical decisions followed after acceptance; the fixture remains the pre-implementation evidence.
 
 ## Future JSON Schema and JIT compatibility
 

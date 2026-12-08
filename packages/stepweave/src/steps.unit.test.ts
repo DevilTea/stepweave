@@ -111,7 +111,7 @@ it('functional and fluent consumption, Standard Schema integration', () => {
 	assert.deepEqual(p.execute(' ab '), b.execute(' ab '))
 	const schema = toStandardSchema(p, i => i.cause.code)
 	assert.deepEqual(schema['~standard'].validate(' abc '), { value: 'abc' })
-	assert.deepEqual(schema['~standard'].validate(' a '), { issues: [{ message: 'tooShort', path: [] }] })
+	assert.deepEqual(schema['~standard'].validate(' a '), { issues: [{ message: 'notMinLength', path: [] }] })
 	expectTypeOf<ReturnType<typeof p.execute>>()
 		.toExtend<Result<string, unknown>>()
 })
