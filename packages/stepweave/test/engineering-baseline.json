@@ -1,0 +1,557 @@
+{
+	"commit": "61e8622d0cf6325a62e6fa4385950736d7cb95fa",
+	"date": "2026-12-08",
+	"environment": {
+		"node": "v24.20.0",
+		"typescript": "6.0.3",
+		"vitest": "5.1.1",
+		"vite": "8.3.8",
+		"cpu": "AMD Ryzen 5 3600 (VM)"
+	},
+	"coverage": {
+		"statements": 95.44,
+		"branches": 91.51,
+		"functions": 99.27,
+		"lines": 94.92,
+		"tests": 33
+	},
+	"compiler": {
+		"types": 51983,
+		"instantiations": 174488,
+		"checkSeconds": [
+			1.26,
+			1.25,
+			1.26
+		],
+		"totalSeconds": [
+			1.79,
+			1.78,
+			1.79
+		]
+	},
+	"bundle": [
+		{
+			"name": "inline-one",
+			"raw": 3574,
+			"gzip": 1240,
+			"brotli": 1132
+		},
+		{
+			"name": "string-only",
+			"raw": 11641,
+			"gzip": 3269,
+			"brotli": 2931
+		},
+		{
+			"name": "validation-three",
+			"raw": 12168,
+			"gzip": 3407,
+			"brotli": 3041
+		},
+		{
+			"name": "fluent-three",
+			"raw": 15923,
+			"gzip": 4360,
+			"brotli": 3888
+		},
+		{
+			"name": "nested-structure",
+			"raw": 13898,
+			"gzip": 3972,
+			"brotli": 3521
+		},
+		{
+			"name": "all-validation",
+			"raw": 14312,
+			"gzip": 4079,
+			"brotli": 3637
+		},
+		{
+			"name": "all-core",
+			"raw": 14875,
+			"gzip": 4066,
+			"brotli": 3631
+		},
+		{
+			"name": "all-public",
+			"raw": 21111,
+			"gzip": 5820,
+			"brotli": 5164
+		}
+	],
+	"scalability": [
+		{
+			"name": "distinct-fluent-10",
+			"types": 5380,
+			"instantiations": 12070,
+			"memoryKiB": 82555,
+			"checkSeconds": 0.15
+		},
+		{
+			"name": "distinct-fluent-100",
+			"types": 38680,
+			"instantiations": 98560,
+			"memoryKiB": 106499,
+			"checkSeconds": 0.51
+		},
+		{
+			"name": "distinct-fluent-200",
+			"types": 75680,
+			"instantiations": 194660,
+			"memoryKiB": 153458,
+			"checkSeconds": 0.82
+		},
+		{
+			"name": "distinct-fluent-25",
+			"types": 10930,
+			"instantiations": 26485,
+			"memoryKiB": 84761,
+			"checkSeconds": 0.22
+		},
+		{
+			"name": "distinct-fluent-50",
+			"types": 20180,
+			"instantiations": 50510,
+			"memoryKiB": 108814,
+			"checkSeconds": 0.31
+		},
+		{
+			"name": "distinct-tuple-10",
+			"types": 3242,
+			"instantiations": 5454,
+			"memoryKiB": 71887,
+			"checkSeconds": 0.11
+		},
+		{
+			"name": "distinct-tuple-100",
+			"types": 31142,
+			"instantiations": 46404,
+			"memoryKiB": 133831,
+			"checkSeconds": 0.35
+		},
+		{
+			"name": "distinct-tuple-200",
+			"types": 81142,
+			"instantiations": 110904,
+			"memoryKiB": 162817,
+			"checkSeconds": 0.62
+		},
+		{
+			"name": "distinct-tuple-25",
+			"types": 6767,
+			"instantiations": 11154,
+			"memoryKiB": 87196,
+			"checkSeconds": 0.16
+		},
+		{
+			"name": "distinct-tuple-50",
+			"types": 13642,
+			"instantiations": 21654,
+			"memoryKiB": 91654,
+			"checkSeconds": 0.23
+		},
+		{
+			"name": "factory-author-128",
+			"types": 9199,
+			"instantiations": 38655,
+			"memoryKiB": 87006,
+			"checkSeconds": 0.33
+		},
+		{
+			"name": "factory-author-16",
+			"types": 1583,
+			"instantiations": 5167,
+			"memoryKiB": 68184,
+			"checkSeconds": 0.11
+		},
+		{
+			"name": "factory-author-64",
+			"types": 4847,
+			"instantiations": 19519,
+			"memoryKiB": 70948,
+			"checkSeconds": 0.22
+		},
+		{
+			"name": "factory-registry-128",
+			"types": 40347,
+			"instantiations": 531688,
+			"memoryKiB": 177004,
+			"checkSeconds": 1.12
+		},
+		{
+			"name": "factory-registry-16",
+			"types": 11003,
+			"instantiations": 47400,
+			"memoryKiB": 74856,
+			"checkSeconds": 0.31
+		},
+		{
+			"name": "factory-registry-64",
+			"types": 23579,
+			"instantiations": 190440,
+			"memoryKiB": 107110,
+			"checkSeconds": 0.63
+		},
+		{
+			"name": "fluent-10",
+			"types": 7326,
+			"instantiations": 24544,
+			"memoryKiB": 70813,
+			"checkSeconds": 0.21
+		},
+		{
+			"name": "fluent-100",
+			"types": 7326,
+			"instantiations": 24544,
+			"memoryKiB": 81428,
+			"checkSeconds": 0.24
+		},
+		{
+			"name": "fluent-200",
+			"types": 7326,
+			"instantiations": 24544,
+			"memoryKiB": 92732,
+			"checkSeconds": 0.27
+		},
+		{
+			"name": "fluent-25",
+			"types": 7326,
+			"instantiations": 24544,
+			"memoryKiB": 72844,
+			"checkSeconds": 0.22
+		},
+		{
+			"name": "fluent-50",
+			"types": 7326,
+			"instantiations": 24544,
+			"memoryKiB": 75575,
+			"checkSeconds": 0.22
+		},
+		{
+			"name": "nested-10",
+			"types": 1368,
+			"instantiations": 2952,
+			"memoryKiB": 62691,
+			"checkSeconds": 0.08
+		},
+		{
+			"name": "nested-20",
+			"types": 1598,
+			"instantiations": 4062,
+			"memoryKiB": 65644,
+			"checkSeconds": 0.09
+		},
+		{
+			"name": "nested-30",
+			"types": 1828,
+			"instantiations": 5172,
+			"memoryKiB": 68389,
+			"checkSeconds": 0.1
+		},
+		{
+			"name": "nested-5",
+			"types": 1253,
+			"instantiations": 2397,
+			"memoryKiB": 61292,
+			"checkSeconds": 0.08
+		},
+		{
+			"name": "nested-50",
+			"types": 2288,
+			"instantiations": 7392,
+			"memoryKiB": 73993,
+			"checkSeconds": 0.12
+		},
+		{
+			"name": "object-10",
+			"types": 2679,
+			"instantiations": 3865,
+			"memoryKiB": 66328,
+			"checkSeconds": 0.1
+		},
+		{
+			"name": "object-100",
+			"types": 17619,
+			"instantiations": 21955,
+			"memoryKiB": 82100,
+			"checkSeconds": 0.24
+		},
+		{
+			"name": "object-200",
+			"types": 34219,
+			"instantiations": 42055,
+			"memoryKiB": 136814,
+			"checkSeconds": 0.38
+		},
+		{
+			"name": "object-25",
+			"types": 5169,
+			"instantiations": 6880,
+			"memoryKiB": 75806,
+			"checkSeconds": 0.13
+		},
+		{
+			"name": "object-50",
+			"types": 9319,
+			"instantiations": 11905,
+			"memoryKiB": 78262,
+			"checkSeconds": 0.17
+		},
+		{
+			"name": "registry-128",
+			"types": 7815,
+			"instantiations": 34212,
+			"memoryKiB": 83024,
+			"checkSeconds": 0.25
+		},
+		{
+			"name": "registry-256",
+			"types": 7943,
+			"instantiations": 44356,
+			"memoryKiB": 92835,
+			"checkSeconds": 0.28
+		},
+		{
+			"name": "registry-32",
+			"types": 7719,
+			"instantiations": 26628,
+			"memoryKiB": 75813,
+			"checkSeconds": 0.23
+		},
+		{
+			"name": "registry-64",
+			"types": 7751,
+			"instantiations": 29139,
+			"memoryKiB": 78309,
+			"checkSeconds": 0.24
+		},
+		{
+			"name": "registry-8",
+			"types": 7695,
+			"instantiations": 24707,
+			"memoryKiB": 73967,
+			"checkSeconds": 0.22
+		},
+		{
+			"name": "tuple-10",
+			"types": 1648,
+			"instantiations": 3965,
+			"memoryKiB": 64726,
+			"checkSeconds": 0.1
+		},
+		{
+			"name": "tuple-100",
+			"types": 12898,
+			"instantiations": 19355,
+			"memoryKiB": 89054,
+			"checkSeconds": 0.14
+		},
+		{
+			"name": "tuple-200",
+			"types": 44398,
+			"instantiations": 55455,
+			"memoryKiB": 110035,
+			"checkSeconds": 0.23
+		},
+		{
+			"name": "tuple-25",
+			"types": 2398,
+			"instantiations": 5385,
+			"memoryKiB": 67196,
+			"checkSeconds": 0.1
+		},
+		{
+			"name": "tuple-50",
+			"types": 4648,
+			"instantiations": 8805,
+			"memoryKiB": 72964,
+			"checkSeconds": 0.11
+		},
+		{
+			"name": "union-10",
+			"types": 2709,
+			"instantiations": 3704,
+			"memoryKiB": 66465,
+			"checkSeconds": 0.09
+		},
+		{
+			"name": "union-100",
+			"types": 17919,
+			"instantiations": 21704,
+			"memoryKiB": 82157,
+			"checkSeconds": 0.25
+		},
+		{
+			"name": "union-200",
+			"types": 34819,
+			"instantiations": 41704,
+			"memoryKiB": 136714,
+			"checkSeconds": 0.34
+		},
+		{
+			"name": "union-25",
+			"types": 5244,
+			"instantiations": 6704,
+			"memoryKiB": 75885,
+			"checkSeconds": 0.11
+		},
+		{
+			"name": "union-50",
+			"types": 9469,
+			"instantiations": 11704,
+			"memoryKiB": 91355,
+			"checkSeconds": 0.15
+		}
+	],
+	"runtime": {
+		"warmupMs": 125,
+		"sampleMs": 100,
+		"samples": 7,
+		"cases": [
+			{
+				"name": "direct-1",
+				"medianNs": 3,
+				"minNs": 3,
+				"maxNs": 3
+			},
+			{
+				"name": "execute-1",
+				"medianNs": 76,
+				"minNs": 76,
+				"maxNs": 77
+			},
+			{
+				"name": "direct-10",
+				"medianNs": 14,
+				"minNs": 14,
+				"maxNs": 14
+			},
+			{
+				"name": "execute-10",
+				"medianNs": 547,
+				"minNs": 545,
+				"maxNs": 547
+			},
+			{
+				"name": "direct-50",
+				"medianNs": 41,
+				"minNs": 40,
+				"maxNs": 41
+			},
+			{
+				"name": "execute-50",
+				"medianNs": 2564,
+				"minNs": 2558,
+				"maxNs": 2569
+			},
+			{
+				"name": "direct-100",
+				"medianNs": 80,
+				"minNs": 79,
+				"maxNs": 81
+			},
+			{
+				"name": "execute-100",
+				"medianNs": 5098,
+				"minNs": 5089,
+				"maxNs": 5119
+			},
+			{
+				"name": "validation-success",
+				"medianNs": 875,
+				"minNs": 873,
+				"maxNs": 875
+			},
+			{
+				"name": "validation-fail-last",
+				"medianNs": 951,
+				"minNs": 949,
+				"maxNs": 953
+			},
+			{
+				"name": "validation-fail-first",
+				"medianNs": 479,
+				"minNs": 457,
+				"maxNs": 479
+			},
+			{
+				"name": "nested-success",
+				"medianNs": 4291,
+				"minNs": 4287,
+				"maxNs": 4304
+			},
+			{
+				"name": "nested-collect-failure",
+				"medianNs": 6153,
+				"minNs": 6135,
+				"maxNs": 6167
+			},
+			{
+				"name": "tuple-build-10",
+				"medianNs": 773,
+				"minNs": 772,
+				"maxNs": 775
+			},
+			{
+				"name": "builder-append-10",
+				"medianNs": 8741,
+				"minNs": 8707,
+				"maxNs": 8747
+			},
+			{
+				"name": "tuple-build-50",
+				"medianNs": 2557,
+				"minNs": 2555,
+				"maxNs": 2563
+			},
+			{
+				"name": "builder-append-50",
+				"medianNs": 86456,
+				"minNs": 86360,
+				"maxNs": 88678
+			},
+			{
+				"name": "tuple-build-100",
+				"medianNs": 5265,
+				"minNs": 5261,
+				"maxNs": 5279
+			},
+			{
+				"name": "builder-append-100",
+				"medianNs": 315189,
+				"minNs": 314774,
+				"maxNs": 315991
+			},
+			{
+				"name": "tuple-build-200",
+				"medianNs": 10445,
+				"minNs": 10417,
+				"maxNs": 10452
+			},
+			{
+				"name": "builder-append-200",
+				"medianNs": 1143902,
+				"minNs": 1137895,
+				"maxNs": 1163890
+			},
+			{
+				"name": "async-execute-1",
+				"medianNs": 514,
+				"minNs": 513,
+				"maxNs": 520
+			},
+			{
+				"name": "async-execute-10",
+				"medianNs": 3427,
+				"minNs": 3422,
+				"maxNs": 3481
+			},
+			{
+				"name": "async-execute-50",
+				"medianNs": 16340,
+				"minNs": 16319,
+				"maxNs": 16351
+			}
+		]
+	}
+}

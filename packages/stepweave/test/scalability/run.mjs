@@ -1,0 +1,82 @@
+/* eslint-disable antfu/no-top-level-await -- Standalone engineering runner. */
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
+import process from 'node:process'
+import { withConsumer, writeReport } from '../consumer-env.mjs'
+
+const require = createRequire(import.meta.url)
+const compiler = require.resolve('typescript/bin/tsc')
+const compilerVersion = JSON.parse(readFileSync(require.resolve('typescript/package.json'), 'utf8')).version
+const prelude = `
+import {createPipeline,createBuilder,createStepFactory,type Output} from 'stepweave'
+import {string,minLength,literal,object,array,union} from 'stepweave/validation'
+import {trim} from 'stepweave/steps'
+type Eq<A,B>=(<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2)?true:false
+type Check<T extends true>=T
+`
+const cases = new Map()
+const repeat = (n, make) => Array.from({ length: n }, (_, i) => make(i))
+
+for (const size of [50, 200]) {
+	const steps = repeat(size - 1, i => i % 2 ? 'minLength(1)' : 'trim()')
+	const result = 'type Assert=Check<Eq<Extract<ReturnType<typeof p.execute>,{ok:true}>[\'value\'],string>>'
+	cases.set(`tuple-${size}`, `const p=createPipeline({mode:'sync',steps:[string(),${steps.join(',')}]})\n${result}`)
+	cases.set(`fluent-${size}`, `const p=createBuilder({mode:'sync',methods:{string,trim,minLength}}).input().string().${steps.join('.')}\n${result}`)
+	const literals = repeat(size, i => `literal(${i})`)
+	const distinct = `
+type Assert=Check<Eq<Extract<ReturnType<typeof p.execute>,{ok:true}>['value'],${size - 1}>>
+type Errors=Extract<ReturnType<typeof p.execute>,{ok:false}>['error'][number]['cause']['payload']['expected']
+type FailureAssert=Check<Eq<Errors,${repeat(size, i => i)
+	.join('|')}>>
+`
+	cases.set(`distinct-tuple-${size}`, `const p=createPipeline({mode:'sync',steps:[${literals.join(',')}]})\n${distinct}`)
+	cases.set(`distinct-fluent-${size}`, `const p=createBuilder({mode:'sync',methods:{literal}}).input().${literals.join('.')}\n${distinct}`)
+}
+const width = 200
+cases.set('object-200', `const p=object({${repeat(width, i => `k${i}:literal(${i})`)
+	.join(',')}})\ntype Assert=Check<Eq<Output<typeof p>,{${repeat(width, i => `k${i}:${i}`)
+	.join(';')}}>>`)
+cases.set('union-200', `const p=union([${repeat(width, i => `literal(${i})`)
+	.join(',')}])\ntype Assert=Check<Eq<Output<typeof p>,${repeat(width, i => i)
+	.join('|')}>>`)
+cases.set('nested-50', `const p=${'array('.repeat(50)}literal('x')${')'.repeat(50)}\ntype Assert=Check<Eq<Output<typeof p>,'x'${'[]'.repeat(50)}>>`)
+
+for (const size of [16, 128]) {
+	const factories = repeat(size, i => `const f${i}=createStepFactory('f${i}',{mode:'sync'}).description('Synthetic factory').interfaces<{input:number,output:number,failures:{e${i}:{value:number}}}>().failures({e${i}:{description:'failure'}}).implement(({step})=>()=>step(({value,success,fail})=>value>=0?success(value):fail('e${i}',{value}))).done()`)
+	const methods = `const methods={${repeat(size, i => `f${i}`)
+		.join(',')}}`
+	const authoring = [factories.join('\n'), methods].join('\n')
+	cases.set(`factory-author-${size}`, authoring)
+	cases.set(`factory-registry-${size}`, `${authoring}
+const p=createBuilder({mode:'sync',methods}).input<number>().${repeat(size, i => `f${i}()`)
+	.join('.')}
+type Assert=Check<Eq<Extract<ReturnType<typeof p.execute>,{ok:true}>['value'],number>>
+type Errors=Extract<ReturnType<typeof p.execute>,{ok:false}>['error']['code']
+type FailureAssert=Check<Eq<Errors,${repeat(size, i => `'e${i}'`)
+	.join('|')}>>
+`)
+}
+
+const metrics = []
+function metric(output, name, suffix = '') {
+	const match = output.match(new RegExp(`^${name}:\\s+([\\d.]+)${suffix}\\s*$`, 'm'))
+	assert(match, `Missing compiler metric: ${name}`)
+	return Number(match[1])
+}
+await withConsumer((directory) => {
+	for (const [name, source] of cases) {
+		const fixture = join(directory, `${name}.mts`)
+		writeFileSync(fixture, `${prelude + source}\n`)
+		// Keep each fixture isolated to prevent compiler cache reuse across sizes.
+		// skipLibCheck measures consumer inference; package-smoke checks declarations without it.
+		const output = execFileSync(process.execPath, [compiler, '--ignoreConfig', '--strict', '--noEmit', '--noUncheckedSideEffectImports', '--module', 'nodenext', '--target', 'es2022', '--skipLibCheck', '--extendedDiagnostics', fixture], { cwd: directory, encoding: 'utf8', timeout: 60_000, stdio: ['ignore', 'pipe', 'inherit'] })
+		const row = { name, types: metric(output, 'Types'), instantiations: metric(output, 'Instantiations'), memoryKiB: metric(output, 'Memory used', 'K'), checkSeconds: metric(output, 'Check time', 's') }
+		metrics.push(row)
+		process.stdout.write(`${name}: ${row.instantiations} instantiations, ${row.checkSeconds}s\n`)
+	}
+})
+writeReport('scalability.json', { compiler: compilerVersion, node: process.version, cases: metrics })
+process.stdout.write(`Verified ${metrics.length} public type scalability fixtures.\n`)

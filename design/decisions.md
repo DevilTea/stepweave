@@ -22,3 +22,13 @@ References: [Topic 25](https://github.com/DevilTea/deviltea-labs/discussions/106
 - Migrate Valchecker by semantics and shared abstractions, track intentional differences rather than promising one-to-one compatibility.
 
 References: [Topic 35](https://github.com/DevilTea/deviltea-labs/discussions/106#discussioncomment-20231782), [Topic 36](https://github.com/DevilTea/deviltea-labs/discussions/106#discussioncomment-20232840), [Topic 37](https://github.com/DevilTea/deviltea-labs/discussions/106#discussioncomment-20234100).
+
+## Engineering baselines (EB1–EB5; accepted 2026-12-08)
+
+- EB1: collect implementation coverage in CI; no initial numerical gate.
+- EB2: progressively use seeded property-based tests for shared invariants alongside examples.
+- EB3: enforce correctness and compilability of fixed public type scalability fixtures in CI, record compiler diagnostics without timing thresholds.
+- EB4: report minified bundle size and delta for stable public consumer scenarios in CI, preserve existing hard tree-shaking assertions; no initial size threshold.
+- EB5: runtime benchmarks run independently from the normal CI gate; keep samples and environment metadata. Defer lazy builder materialization and JIT until justified by measured use cases.
+
+See [engineering baseline](engineering-baseline.md) for measurement evidence and limitations.

@@ -1,0 +1,80 @@
+# Valchecker migration inventory (initial classification)
+
+Status: initial inventory only. The exact inventory was verified against 115 Step Unit implementations at [Valchecker 38a7163](https://github.com/DevilTea/valchecker/tree/38a71630495b4a0f23bcc04d501810cfcd9e7b6c/packages/internal/src/steps). Group labels derive from the legacy Step documentation metadata. The mappings and migration order below are research candidates, not approved public contracts or claims of behavioral equivalence. Detailed source/tests/failure payload audit remains per group.
+
+## Existing concepts (8)
+
+| Legacy Step | Stepweave candidate |
+| --- | --- |
+| `string` | `string` |
+| `literal` | `literal` |
+| `array` | `array` |
+| `object` | `object` |
+| `union` | `union` |
+| `isLengthAtLeast` | `minLength` |
+| `toTrimmed` | `trim` |
+| `toUppercase` | `toUppercase` |
+
+## Core capability mappings (5)
+
+| Legacy Step | Existing capability / proposed mapping |
+| --- | --- |
+| `check` | transformToResult / validation factory (type guards and callback semantics need review) |
+| `transform` | transform / transformAsync and Result-returning variants |
+| `fallback` | recover / recoverToResult (legacy fatal internal issues differ from Stepweave Result failures) |
+| `use` | builder.use / pipeline.asStep |
+| `toAsync` | explicit async pipeline mode |
+
+## Type-level / recursion decisions (4)
+
+| Legacy Step | Research question |
+| --- | --- |
+| `any` | `input<any>()` vs an explicit identity Step |
+| `unknown` | `input<unknown>()` vs an explicit identity Step |
+| `as` | type-only assertion; decide whether to offer a dedicated escape hatch |
+| `generic` | lazy / recursive schemas; ownership, recursion and explicit execution mode require design |
+
+## Remaining built-in candidates (98)
+
+| Legacy category / section | Count | Legacy Step names | Main migration concern |
+| --- | ---: | --- | --- |
+| formats/parsed | 8 | `isEmail`, `isEmoji`, `isIp`, `isIsoDate`, `isIsoDateTime`, `isIsoTime`, `isJwt`, `isUrl` | Parser invariants, grammar, dependency/security review. |
+| formats/pattern | 9 | `isBase64`, `isBase64Url`, `isCuid2`, `isHex`, `isHostname`, `isMac`, `isNanoid`, `isUlid`, `isUuid` | Pure predicates; standards, exact boundaries and adversarial input. |
+| primitives/date | 3 | `date`, `isAfter`, `isBefore` | Valid Date boundary and strict comparison; invalid bounds need policy. |
+| primitives/equality-and-narrowing | 5 | `isDefined`, `isEqualTo`, `isNonNull`, `isNonNullish`, `isOneOf` | Input-dependent narrowing, literal unions, Object.is. |
+| primitives/initial | 7 | `bigint`, `boolean`, `never`, `null`, `number`, `symbol`, `undefined` | Contract-first predicates; preserve JavaScript type distinctions. |
+| primitives/json | 1 | `json` | JSON parse acceptance without transformation. |
+| primitives/length-and-inclusion | 8 | `isEmpty`, `isEndingWith`, `isIncluding`, `isLengthAtMost`, `isLengthExactly`, `isMatching`, `isNotEmpty`, `isStartingWith` | Observed property snapshot and receiver-dependent semantics. |
+| primitives/loose | 3 | `looseBigint`, `looseBoolean`, `looseNumber` | Explicit coercion policy and parser behavior; not native conversion. |
+| primitives/numeric | 9 | `isAtLeast`, `isAtMost`, `isFinite`, `isGreaterThan`, `isInteger`, `isLessThan`, `isMultipleOf`, `isNaN`, `isSafeInteger` | Preserve current input type; number/bigint compatibility, NaN and tolerance. |
+| primitives/template-literal | 1 | `templateLiteral` | TypeScript template checker semantics and runtime matching. |
+| structures/collections | 4 | `map`, `record`, `set`, `tuple` | Traversal, uniqueness, missing positions, record key domains; sync/async. |
+| structures/composition | 2 | `intersection`, `variant` | Discriminator selection, intersection merge and conflicts. |
+| structures/instances | 3 | `blob`, `file`, `instance` | Feature-detected globals and constructor checks. |
+| structures/media-type | 1 | `isMimeType` | MIME matching and wildcard policy. |
+| structures/objects | 2 | `looseObject`, `strictObject` | Own-key traversal; unknown property policy and data path. |
+| structures/size-and-membership | 5 | `isIncludingKey`, `isIncludingValue`, `isSizeAtLeast`, `isSizeAtMost`, `isSizeExactly` | Member/size semantics; Map equality, getter snapshot. |
+| transforms/array | 5 | `toFiltered`, `toLength`, `toMapped`, `toSliced`, `toSorted` | Callback behavior, ordering, uniqueness and mutation policy. |
+| transforms/collection | 7 | `toArray`, `toEntries`, `toKeys`, `toMappedKeys`, `toMappedValues`, `toSize`, `toValues` | Map/Set projection and collision semantics. |
+| transforms/general-conversion | 1 | `toString` | User-defined method invocation and thrown exceptions. |
+| transforms/json | 3 | `toJSONString`, `toJSONValue`, `toStrictJSONString` | Native versus strict serialization, cyclic/non-JSON values and errors. |
+| transforms/primitive-conversion | 6 | `toBigint`, `toBoolean`, `toDate`, `toMappedBoolean`, `toNumber`, `toSafeNumber` | Native coercion vs explicit normalization; exception policy. |
+| transforms/string | 5 | `toLowercase`, `toNormalized`, `toSplit`, `toTrimmedEnd`, `toTrimmedStart` | Native string operations and parameter semantics. |
+
+## Known differences, verified from source
+
+- Legacy `isLengthAtLeast` captures the observed length in its failure payload. Current `minLength` reports value and minimum only. Do not infer compatibility from the similar predicate.
+- Legacy `array`, `object`, and `union` accept potentially async children and expose a maybe-async operation mode; the current Stepweave built-ins are explicitly sync. Legacy structural options and message handling differ. Do not silently introduce implicit async or copy the old Result representation.
+- Legacy `number` accepts every JavaScript number including NaN and infinities; finite/integer checks are separate. Preserve the distinction if this semantic candidate is accepted.
+- Legacy `isMultipleOf` has an explicit finite-number tolerance algorithm and separate bigint behavior. It is not a trivial remainder predicate; audit edge cases before implementing.
+- Legacy `generic` can defer schema construction at execution time; a configured Stepweave Definition owns its runtime association, so recursion requires a dedicated design review.
+
+## Suggested migration order (not approved yet)
+
+1. Primitive predicates: bigint, boolean, number, null, undefined, symbol, never. Validate the distinction between accepting all numbers and refining finite/safe/integer numbers. Also review literal equality semantics and failure names independently from legacy message IDs.
+2. Dependent predicates and pure text transforms: numeric bounds/narrowing, length, inclusion and string operations. Establish how to retain input types and snapshot observed failure payloads; no copied legacy callback helpers.
+3. Structural composition: tuple/set/map/record/object variants, intersection/variant. Reuse shared traversal/issue projection only where semantics justify it; explicitly decide async, collision and unknown-key policies.
+4. Coercion, callbacks and parsed formats: prioritize observable benefits; preserve explicit exception vs declared failure policy; review platform and standards before implementation.
+5. Type-only helpers, recursion and lazy/async composition: separate API decisions; do not migrate automatically.
+
+For each group, record source revision, behavior and edge cases from source and tests, candidate name, success output, own failure codes/payload, child roles, dependent/generic/overload requirements, intentional differences and verification plan. Only accepted contracts become canonical decisions.
