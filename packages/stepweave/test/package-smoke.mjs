@@ -1,0 +1,146 @@
+/* eslint-disable antfu/no-top-level-await -- Standalone contract runner awaits bundler verification before cleanup. */
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { copyFileSync, cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import process from 'node:process'
+import { fileURLToPath } from 'node:url'
+import { build } from 'vite'
+
+const directory = fileURLToPath(new URL('..', import.meta.url))
+const require = createRequire(import.meta.url)
+const tsc = require.resolve('typescript/bin/tsc')
+const work = mkdtempSync(join(tmpdir(), 'stepweave-consumer-'))
+function run(command, args, cwd = work) {
+	execFileSync(command, args, { cwd, stdio: 'inherit', timeout: 120_000 })
+}
+async function bundle(file, source) {
+	const entry = join(work, file)
+	writeFileSync(entry, source)
+	const result = await build({
+		root: work,
+		configFile: false,
+		logLevel: 'silent',
+		build: { write: false, minify: false, lib: { entry, formats: ['es'], fileName: 'bundle' } },
+	})
+	const output = (Array.isArray(result) ? result : [result]).flatMap(item => item.output)
+	const chunks = output.filter(item => item.type === 'chunk')
+	assert.equal(chunks.length, 1)
+	return chunks[0].code
+}
+function compile(file) {
+	run(process.execPath, [tsc, '--ignoreConfig', '--strict', '--noUncheckedSideEffectImports', '--noEmit', '--target', 'es2022', '--module', 'nodenext', file])
+}
+try {
+	run('pnpm', ['pack', '--pack-destination', work], directory)
+	const [file, ...other] = readdirSync(work)
+		.filter(name => name.endsWith('.tgz'))
+	assert(file)
+	assert.equal(other.length, 0)
+	const artifact = join(work, file)
+	run('pnpm', ['exec', 'publint', 'run', artifact], directory)
+	const manifest = JSON.parse(execFileSync('tar', ['-xOf', artifact, 'package/package.json'], { encoding: 'utf8' }))
+	assert.equal(manifest.name, 'stepweave')
+	assert.deepEqual(manifest.exports, JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')).exports)
+	assert.equal(Object.keys(manifest.dependencies ?? {}).length, 0)
+	assert.equal(manifest.peerDependenciesMeta['@standard-schema/spec'].optional, true)
+	copyFileSync(join(directory, '../../pnpm-workspace.yaml'), join(work, 'pnpm-workspace.yaml'))
+	copyFileSync(join(directory, '../../.npmrc'), join(work, '.npmrc'))
+	const consumer = { name: 'stepweave-smoke', private: true, type: 'module', packageManager: 'pnpm@10.34.4', dependencies: { stepweave: `file:./${file}` } }
+	const install = () => {
+		writeFileSync(join(work, 'package.json'), JSON.stringify(consumer))
+		run('pnpm', ['install', '--prefer-offline', '--ignore-scripts', '--strict-peer-dependencies'])
+	}
+	install()
+	assert.equal(existsSync(join(work, 'node_modules/@standard-schema/spec')), false)
+	writeFileSync(join(work, 'core.mts'), `
+import {createBuilder, createPipeline, success, type Result, type Step} from 'stepweave'
+import {trim} from 'stepweave/steps'
+import {string, literal, object, array, union, minLength} from 'stepweave/validation'
+const p=createPipeline({mode:'sync',steps:[string(),trim(),minLength(2)]})
+const q=createBuilder({mode:'sync'}).input<readonly [1,2]>().use(minLength(2))
+const s:Result<readonly [1,2],unknown>=q.execute([1,2])
+const o=object({name: string(), items:array(literal(2)), kind:union([literal('a'),literal('b')])})
+const v:Result<{name:string;items:2[];kind:'a'|'b'},unknown>=o.run(success({}))
+const fluent=createBuilder({mode:'sync',methods:{string,trim,minLength,literal,object,array,union}})
+const f=fluent.input().literal('ok').minLength(2)
+const g=fluent.input().object({name:string(),items:array(literal(2)),kind:union([literal('a'),literal('b')])})
+type Eq<A,B>=(<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2)?true:false
+type Check<T extends true>=T
+type _F=Check<Eq<Extract<ReturnType<typeof f.execute>,{ok:true}>['value'],'ok'>>
+type _G=Check<Eq<Extract<ReturnType<typeof g.execute>,{ok:true}>['value'],{name:string;items:2[];kind:'a'|'b'}>>
+// @ts-expect-error manual step construction lacks private contract
+const fake:Step<unknown,string,never>={mode:'sync',channel:'success',definition:string().definition,run:()=>success('fake')}
+// @ts-expect-error wrong fluent input
+fluent.input().literal(1).minLength(2)
+// @ts-expect-error obsolete helper is not exported
+import {fromFactory} from 'stepweave'
+void [f,g,fake,fromFactory]
+// @ts-expect-error invalid downstream contract
+createPipeline({mode:'sync',steps:[literal(1),trim()]})
+// @ts-expect-error async helper is unavailable
+createBuilder({mode:'sync'}).input<string>().transformAsync(async x=>x)
+// @ts-expect-error no public internal imports
+import 'stepweave/internal/core'
+void [p,s,v]
+`)
+	compile('core.mts')
+	writeFileSync(join(work, 'smoke.mjs'), `
+import assert from 'node:assert/strict'
+import { createBuilder, createPipeline, success, transformToResult } from 'stepweave'
+import { trim } from 'stepweave/steps'
+import { string, minLength, object, literal, union, array } from 'stepweave/validation'
+import { toStandardSchema } from 'stepweave/standard-schema'
+const p=createPipeline({mode:'sync',steps:[string(),trim(),minLength(2)]})
+assert.deepEqual(p.execute(' ok '),success('ok'))
+assert.deepEqual(object({kind:union([literal('a'),literal('b')])}).run(success({kind:'b'})),success({kind:'b'}))
+assert.deepEqual(toStandardSchema(p, i=>i.cause.code)['~standard'].validate('x'),{issues:[{message:'tooShort',path:[]}]})
+const fluent=createBuilder({mode:'sync',methods:{string,trim,minLength,literal,object,array,union}})
+assert.deepEqual(fluent.input().string().trim().minLength(2).execute(' ok '),success('ok'))
+assert.deepEqual(fluent.input().object({kind:union([literal('a'),literal('b')]),tags:array(string())}).execute({kind:'a',tags:['x']}),success({kind:'a',tags:['x']}))
+const owned=string()
+assert.throws(()=>createPipeline({mode:'sync',steps:[{...owned}]}),/unowned configured Step/)
+assert.throws(()=>array({...owned}),/unowned configured Step/)
+const {string:foreignString}=await import('./foreign-dist/validation.mjs')
+assert.throws(()=>createPipeline({mode:'sync',steps:[foreignString()]}),/unowned configured Step/)
+assert.throws(()=>array(foreignString()),/unowned configured Step/)
+assert.deepEqual(createPipeline({mode:'sync',steps:[transformToResult(x=>foreignString().run(success(x)))]}).execute('x'),success('x'))
+assert.equal('getOperationIdentity' in await import('stepweave'),false)
+assert.equal('fromFactory' in await import('stepweave'),false)
+await assert.rejects(import('stepweave/internal/core'),{code:'ERR_PACKAGE_PATH_NOT_EXPORTED'})
+`)
+	cpSync(join(work, 'node_modules/stepweave/dist'), join(work, 'foreign-dist'), { recursive: true })
+	run(process.execPath, ['smoke.mjs'])
+	const inlineBundle = await bundle('inline-bundle.mjs', 'import {createPipeline,transform} from \'stepweave\'; export const p=createPipeline({mode:\'sync\',steps:[transform(x=>x+1)]})')
+	assert.match(inlineBundle, /transform/)
+	assert.doesNotMatch(inlineBundle, /handleResultAsync|notArray|notText/)
+	const validationBundle = await bundle('validation-bundle.mjs', 'import {createPipeline} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createPipeline({mode:\'sync\',steps:[string()]})')
+	assert.match(validationBundle, /notText/)
+	assert.doesNotMatch(validationBundle, /notArray|notLiteral|handleResultAsync/)
+	const registryBundle = await bundle('registry-bundle.mjs', 'import {createBuilder} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createBuilder({mode:\'sync\',methods:{string}}).input().string()')
+	assert.match(registryBundle, /notText/)
+	assert.doesNotMatch(registryBundle, /notArray|notLiteral/)
+	writeFileSync(join(work, 'bundled.mjs'), registryBundle)
+	writeFileSync(join(work, 'bundled-test.mjs'), 'import assert from \'node:assert/strict\'; import {p} from \'./bundled.mjs\'; assert.deepEqual(p.execute(\'hi\'),{ok:true,value:\'hi\'})')
+	run(process.execPath, ['bundled-test.mjs'])
+	consumer.dependencies['@standard-schema/spec'] = '1.1.0'
+	install()
+	writeFileSync(join(work, 'schema.mts'), `
+import type {StandardSchemaV1} from '@standard-schema/spec'
+import {createPipeline} from 'stepweave'
+import {string, minLength} from 'stepweave/validation'
+import {toStandardSchema} from 'stepweave/standard-schema'
+const pipeline=createPipeline({mode:'sync',steps:[string(),minLength(2)]})
+const schema=toStandardSchema(pipeline, issue=>issue.cause.code)
+const standard:StandardSchemaV1<unknown,string>=schema
+const exact:StandardSchemaV1.Result<string>=schema['~standard'].validate(1)
+void [standard,exact]
+`)
+	compile('schema.mts')
+	process.stdout.write('Verified packed Stepweave runtime, declarations, optional peer, tree shaking, and export boundaries.\n')
+}
+finally {
+	rmSync(work, { recursive: true, force: true })
+}

@@ -1,0 +1,5 @@
+{
+	"extends": "@deviltea/tsconfig/node-bundler",
+	"compilerOptions": { "allowUnreachableCode": true, "noUnusedLocals": false },
+	"include": ["src/**/*.ts"]
+}
