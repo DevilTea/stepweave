@@ -86,7 +86,7 @@ try {
 	writeFileSync(join(work, 'core.mts'), `
 import {createBuilder, createPipeline, success, type Result, type Step} from 'stepweave'
 import {trim} from 'stepweave/steps'
-import {string, literal, object, array, union, minLength, number, bigint, boolean, symbol, never, unknown, type Issues} from 'stepweave/validation'
+import {string, literal, object, array, union, minLength, number, bigint, boolean, symbol, never, unknown, atLeast, atMost, greaterThan, lessThan, finite, integer, safeInteger, isNaN, type Issues} from 'stepweave/validation'
 const p=createPipeline({mode:'sync',steps:[string(),trim(),minLength(2)]})
 const q=createBuilder({mode:'sync'}).input<readonly [1,2]>().use(minLength(2))
 const s:Result<readonly [1,2],unknown>=q.execute([1,2])
@@ -121,6 +121,124 @@ type _FailingItems=Check<Eq<ReturnType<typeof failingItems.execute>,Result<numbe
 type _IdentityItems=Check<Eq<ReturnType<typeof identityItems.run<never>>,Result<unknown[],Issues<Cause<'notArray'>>>>>
 const directArray=array(unknown())
 type _DirectArray=Check<Eq<ReturnType<typeof directArray.run<never>>,Result<unknown[],Issues<Cause<'notArray'>>>>>
+
+const numeric = createBuilder({mode:'sync',methods:{atLeast,atMost,greaterThan,lessThan,finite,integer,safeInteger,isNaN}})
+const atLeastDirect=atLeast(3).run(success(2 as const))
+const atLeastBig=atLeast(3n).run(success(4n as const))
+const atLeastFluent=numeric.input<2>().atLeast(3)
+const atLeastBigFluent=numeric.input<4n>().atLeast(3n)
+type AtLeastCause<V,N>={readonly code:'notAtLeast',readonly payload:{value:V,minimum:N}}
+type _AtLeastDirect=Check<Eq<typeof atLeastDirect,Result<2,Issues<AtLeastCause<2,3>>>>>
+type _AtLeastBig=Check<Eq<typeof atLeastBig,Result<4n,Issues<AtLeastCause<4n,3n>>>>>
+type _AtLeastFluent=Check<Eq<ReturnType<typeof atLeastFluent.execute>,typeof atLeastDirect>>
+type _AtLeastBigFluent=Check<Eq<ReturnType<typeof atLeastBigFluent.execute>,typeof atLeastBig>>
+// @ts-expect-error mismatched numeric kind
+atLeast(3n).run(success(2))
+// @ts-expect-error mismatched fluent kind
+numeric.input<number>().atLeast(3n)
+// @ts-expect-error mixed kind input
+numeric.input<number|bigint>().atLeast(3)
+// @ts-expect-error ambiguous bound
+atLeast(3 as number|bigint)
+// @ts-expect-error ambiguous spread
+atLeast(...([3] as [number]|[bigint]))
+// @ts-expect-error mismatched tuple
+createPipeline({mode:'sync',steps:[bigint(),atLeast(3)]})
+const atMostDirect=atMost(3).run(success(2 as const))
+const atMostBig=atMost(3n).run(success(4n as const))
+const atMostFluent=numeric.input<2>().atMost(3)
+const atMostBigFluent=numeric.input<4n>().atMost(3n)
+type AtMostCause<V,N>={readonly code:'notAtMost',readonly payload:{value:V,maximum:N}}
+type _AtMostDirect=Check<Eq<typeof atMostDirect,Result<2,Issues<AtMostCause<2,3>>>>>
+type _AtMostBig=Check<Eq<typeof atMostBig,Result<4n,Issues<AtMostCause<4n,3n>>>>>
+type _AtMostFluent=Check<Eq<ReturnType<typeof atMostFluent.execute>,typeof atMostDirect>>
+type _AtMostBigFluent=Check<Eq<ReturnType<typeof atMostBigFluent.execute>,typeof atMostBig>>
+// @ts-expect-error mismatched numeric kind
+atMost(3n).run(success(2))
+// @ts-expect-error mismatched fluent kind
+numeric.input<number>().atMost(3n)
+// @ts-expect-error mixed kind input
+numeric.input<number|bigint>().atMost(3)
+// @ts-expect-error ambiguous bound
+atMost(3 as number|bigint)
+// @ts-expect-error ambiguous spread
+atMost(...([3] as [number]|[bigint]))
+// @ts-expect-error mismatched tuple
+createPipeline({mode:'sync',steps:[bigint(),atMost(3)]})
+const greaterThanDirect=greaterThan(3).run(success(2 as const))
+const greaterThanBig=greaterThan(3n).run(success(4n as const))
+const greaterThanFluent=numeric.input<2>().greaterThan(3)
+const greaterThanBigFluent=numeric.input<4n>().greaterThan(3n)
+type GreaterThanCause<V,N>={readonly code:'notGreaterThan',readonly payload:{value:V,minimum:N}}
+type _GreaterThanDirect=Check<Eq<typeof greaterThanDirect,Result<2,Issues<GreaterThanCause<2,3>>>>>
+type _GreaterThanBig=Check<Eq<typeof greaterThanBig,Result<4n,Issues<GreaterThanCause<4n,3n>>>>>
+type _GreaterThanFluent=Check<Eq<ReturnType<typeof greaterThanFluent.execute>,typeof greaterThanDirect>>
+type _GreaterThanBigFluent=Check<Eq<ReturnType<typeof greaterThanBigFluent.execute>,typeof greaterThanBig>>
+// @ts-expect-error mismatched numeric kind
+greaterThan(3n).run(success(2))
+// @ts-expect-error mismatched fluent kind
+numeric.input<number>().greaterThan(3n)
+// @ts-expect-error mixed kind input
+numeric.input<number|bigint>().greaterThan(3)
+// @ts-expect-error ambiguous bound
+greaterThan(3 as number|bigint)
+// @ts-expect-error ambiguous spread
+greaterThan(...([3] as [number]|[bigint]))
+// @ts-expect-error mismatched tuple
+createPipeline({mode:'sync',steps:[bigint(),greaterThan(3)]})
+const lessThanDirect=lessThan(3).run(success(2 as const))
+const lessThanBig=lessThan(3n).run(success(4n as const))
+const lessThanFluent=numeric.input<2>().lessThan(3)
+const lessThanBigFluent=numeric.input<4n>().lessThan(3n)
+type LessThanCause<V,N>={readonly code:'notLessThan',readonly payload:{value:V,maximum:N}}
+type _LessThanDirect=Check<Eq<typeof lessThanDirect,Result<2,Issues<LessThanCause<2,3>>>>>
+type _LessThanBig=Check<Eq<typeof lessThanBig,Result<4n,Issues<LessThanCause<4n,3n>>>>>
+type _LessThanFluent=Check<Eq<ReturnType<typeof lessThanFluent.execute>,typeof lessThanDirect>>
+type _LessThanBigFluent=Check<Eq<ReturnType<typeof lessThanBigFluent.execute>,typeof lessThanBig>>
+// @ts-expect-error mismatched numeric kind
+lessThan(3n).run(success(2))
+// @ts-expect-error mismatched fluent kind
+numeric.input<number>().lessThan(3n)
+// @ts-expect-error mixed kind input
+numeric.input<number|bigint>().lessThan(3)
+// @ts-expect-error ambiguous bound
+lessThan(3 as number|bigint)
+// @ts-expect-error ambiguous spread
+lessThan(...([3] as [number]|[bigint]))
+// @ts-expect-error mismatched tuple
+createPipeline({mode:'sync',steps:[bigint(),lessThan(3)]})
+const finiteDirect=finite().run(success(2 as const))
+const finiteFluent=numeric.input<2>().finite()
+type _FiniteDirect=Check<Eq<typeof finiteDirect,Result<2,Issues<{readonly code:'notFinite',readonly payload:{value:2}}>>>>
+type _FiniteFluent=Check<Eq<ReturnType<typeof finiteFluent.execute>,typeof finiteDirect>>
+// @ts-expect-error only supports numbers
+finite().run(success(1n))
+// @ts-expect-error unknown input
+numeric.input().finite()
+const integerDirect=integer().run(success(2 as const))
+const integerFluent=numeric.input<2>().integer()
+type _IntegerDirect=Check<Eq<typeof integerDirect,Result<2,Issues<{readonly code:'notInteger',readonly payload:{value:2}}>>>>
+type _IntegerFluent=Check<Eq<ReturnType<typeof integerFluent.execute>,typeof integerDirect>>
+// @ts-expect-error only supports numbers
+integer().run(success(1n))
+// @ts-expect-error unknown input
+numeric.input().integer()
+const safeIntegerDirect=safeInteger().run(success(2 as const))
+const safeIntegerFluent=numeric.input<2>().safeInteger()
+type _SafeIntegerDirect=Check<Eq<typeof safeIntegerDirect,Result<2,Issues<{readonly code:'notSafeInteger',readonly payload:{value:2}}>>>>
+type _SafeIntegerFluent=Check<Eq<ReturnType<typeof safeIntegerFluent.execute>,typeof safeIntegerDirect>>
+// @ts-expect-error only supports numbers
+safeInteger().run(success(1n))
+// @ts-expect-error unknown input
+numeric.input().safeInteger()
+const isNaNDirect=isNaN().run(success(2 as const))
+const isNaNFluent=numeric.input<2>().isNaN()
+type _IsNaNDirect=Check<Eq<typeof isNaNDirect,Result<2,Issues<{readonly code:'notNaN',readonly payload:{value:2}}>>>>
+type _IsNaNFluent=Check<Eq<ReturnType<typeof isNaNFluent.execute>,typeof isNaNDirect>>
+// @ts-expect-error only supports numbers
+isNaN().run(success(1n))
+// @ts-expect-error unknown input
+numeric.input().isNaN()
 
 // @ts-expect-error manual step construction lacks private contract
 const fake:Step<unknown,string,never>={mode:'sync',channel:'success',definition:string().definition,run:()=>success('fake')}
@@ -167,16 +285,19 @@ await assert.rejects(import('stepweave/internal/core'),{code:'ERR_PACKAGE_PATH_N
 	if (!runtimeOnly) {
 		const inlineBundle = await bundle('inline-bundle.mjs', 'import {createPipeline,transform} from \'stepweave\'; export const p=createPipeline({mode:\'sync\',steps:[transform(x=>x+1)]})')
 		assert.match(inlineBundle, /transform/)
-		assert.doesNotMatch(inlineBundle, /handleResultAsync|notArray|notText|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|Accept any value/)
+		assert.doesNotMatch(inlineBundle, /handleResultAsync|notArray|notText|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|Accept any value/)
 		const validationBundle = await bundle('validation-bundle.mjs', 'import {createPipeline} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createPipeline({mode:\'sync\',steps:[string()]})')
 		assert.match(validationBundle, /notText/)
-		assert.doesNotMatch(validationBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|Accept any value|handleResultAsync/)
+		assert.doesNotMatch(validationBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|Accept any value|handleResultAsync/)
 		const registryBundle = await bundle('registry-bundle.mjs', 'import {createBuilder} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createBuilder({mode:\'sync\',methods:{string}}).input().string()')
 		assert.match(registryBundle, /notText/)
-		assert.doesNotMatch(registryBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|Accept any value/)
+		assert.doesNotMatch(registryBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|Accept any value/)
 		const numberBundle = await bundle('number-bundle.mjs', 'import {number} from \'stepweave/validation\'; export const step=number()')
 		assert.match(numberBundle, /notNumber/)
-		assert.doesNotMatch(numberBundle, /notText|notArray|notLiteral|notBigint|notBoolean|notSymbol|neverAccepted|Accept any value/)
+		assert.doesNotMatch(numberBundle, /notText|notArray|notLiteral|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|Accept any value/)
+		const rangeBundle = await bundle('range-bundle.mjs', 'import {atLeast} from \'stepweave/validation\'; export const step=atLeast(3)')
+		assert.match(rangeBundle, /notAtLeast/)
+		assert.doesNotMatch(rangeBundle, /notNumber|notBigint|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notText|notArray|neverAccepted|Accept any value/)
 		writeFileSync(join(work, 'bundled.mjs'), registryBundle)
 		writeFileSync(join(work, 'bundled-test.mjs'), 'import assert from \'node:assert/strict\'; import {p} from \'./bundled.mjs\'; assert.deepEqual(p.execute(\'hi\'),{ok:true,value:\'hi\'})')
 		run(process.execPath, ['bundled-test.mjs'])

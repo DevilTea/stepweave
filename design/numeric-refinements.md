@@ -1,12 +1,12 @@
 # Numeric refinement migration
 
-Status: research/proposal, not accepted public contracts. Source: Valchecker `38a71630495b4a0f23bcc04d501810cfcd9e7b6c`, Stepweave `07e2484` (merged PR #2). The merged engineering and primitive baseline passed [PR CI](https://github.com/DevilTea/stepweave/actions/runs/48092102850) and [main CI](https://github.com/DevilTea/stepweave/actions/runs/48092611216), including Node 24 full checks and Node 22 exact-tarball runtime. No release.
+Status: NR1–NR3 accepted 2026-12-08; research evidence below precedes implementation. Source: Valchecker `38a71630495b4a0f23bcc04d501810cfcd9e7b6c`, Stepweave `07e2484` (merged PR #2). The merged engineering and primitive baseline passed [PR CI](https://github.com/DevilTea/stepweave/actions/runs/48092102850) and [main CI](https://github.com/DevilTea/stepweave/actions/runs/48092611216), including Node 24 full checks and Node 22 exact-tarball runtime. No release.
 
-## NR1 — candidate range and property contracts
+## NR1 — accepted range and property contracts
 
 These are sync success-channel refinements: caller supplies an already typed numeric input; compose with number() or bigint() at an unknown-input boundary. Output preserves the current input type (including literals, same-kind unions and branded numbers), not the operand type or a broad primitive. No coercion. Framework execution routes existing failures around success callbacks; these steps do not add an unknown-input primitive check.
 
-| Legacy | Candidate factory | Operand and predicate | Own failure |
+| Legacy | Factory | Operand and predicate | Own failure |
 | --- | --- | --- | --- |
 | isAtLeast | atLeast | minimum; value >= minimum | notAtLeast |
 | isAtMost | atMost | maximum; value <= maximum | notAtMost |
@@ -85,6 +85,15 @@ The actual legacy helper was extracted from source and transpiled/executed uncha
 
 The absolute floor makes tiny nonzero values match zero multiples; the magnitude tolerance can exceed the spacing between multiples and then accept fractional or nondivisible integers. Do not copy this implicitly. Exact binary remainder is deterministic but rejects decimal values such as 0.3 / 0.1; explicit approximate semantics need a bounded tolerance policy and further oracle-based tests. Recommend separate research before choosing the contract, preserving exact bigint and invalid-divisor construction checks. No implemented multipleOf yet.
 
-## Next
+## Implementation plan (historical)
 
 Obtain decisions on names/failure payloads, strict kind handling and splitting multipleOf research. After acceptance, implement eight units through standard scaffolding, use the fixed baseline and packed declaration checks, then PR/CI/merge. Do not alter core or introduce numerical tolerance by implication.
+
+## Implementation verification (2026-12-08)
+
+NR1–NR3 implemented. Eight Step Units with individual boundary tests, declared failure inventory, exact type tests, and example/documentation; a shared composition suite exercises prior failure forwarding, nested path, async builder and 200 generated number pairs plus 200 generated bigint pairs. The packed declaration consumer tests positive direct and registered signatures for all eight factories and negative numeric-kind/ambiguous-operand cases, including spread tuples. Packed tree-shaking checks exclude unselected refinements and primitive factories. No Core, runtime dependency, or divisibility implementation change.
+
+- Full Node 24.20.0 pnpm check passed: 81 tests in 36 files, 15 scalability fixtures, 8 bundle scenarios, lint, 22 executable documentation examples, docs build, and packed contract tests.
+- Node 22.22.1 passed runtime verification of the same tarball with and without the optional peer, including all 22 examples.
+- Coverage: statements 96.03%, branches 92.20%, functions 99.44%, lines 95.33%; all eight new runtime implementations report 100% on all four metrics.
+- All 15 fixed type fixtures retain the exact historical instantiation counts. Six non-expansion bundle scenarios remain unchanged; all-validation is 4700 bytes gzip (+367 versus PM1–PM4, +621 versus R3), all-public is 6434 bytes (+372 versus PM1–PM4, +614 versus R3).

@@ -30,6 +30,43 @@
         ]
       },
       {
+        "text": "numeric",
+        "items": [
+          {
+            "text": "atLeast",
+            "link": "/reference/validation/numeric/atLeast"
+          },
+          {
+            "text": "atMost",
+            "link": "/reference/validation/numeric/atMost"
+          },
+          {
+            "text": "finite",
+            "link": "/reference/validation/numeric/finite"
+          },
+          {
+            "text": "greaterThan",
+            "link": "/reference/validation/numeric/greaterThan"
+          },
+          {
+            "text": "integer",
+            "link": "/reference/validation/numeric/integer"
+          },
+          {
+            "text": "isNaN",
+            "link": "/reference/validation/numeric/isNaN"
+          },
+          {
+            "text": "lessThan",
+            "link": "/reference/validation/numeric/lessThan"
+          },
+          {
+            "text": "safeInteger",
+            "link": "/reference/validation/numeric/safeInteger"
+          }
+        ]
+      },
+      {
         "text": "primitives",
         "items": [
           {

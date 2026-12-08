@@ -1,0 +1,1 @@
+Accepts finite primitive numbers (including fractions, signed zero and subnormal numbers). Rejects NaN and both infinities. Requires an already typed number; compose with `number()` for unknown input. Preserves the original value, input type, and precise failure payload.

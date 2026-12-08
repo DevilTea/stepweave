@@ -41,3 +41,11 @@ See [engineering baseline](engineering-baseline.md) for measurement evidence and
 - PM4: author each primitive directly with the existing contract-first validation Factory; no additional typeof abstraction.
 
 See [primitive migration](primitive-migration.md) for evidence and composition behavior.
+
+## Numeric refinements (NR1–NR3; accepted 2026-12-08)
+
+- NR1: add atLeast, atMost, greaterThan, lessThan, finite, integer, safeInteger and isNaN. All are sync and dependent on the current typed input. Range payloads preserve the value and configured bound types; property payloads preserve the value type. Declare notAtLeast, notAtMost, notGreaterThan, notLessThan, notFinite, notInteger, notSafeInteger and notNaN respectively. Native comparison and Number predicate behavior applies, including NaN, infinities and signed zero.
+- NR2: ranges require a statically known common numeric kind (number or bigint); same-kind literal unions and branded input remain supported. Use explicit Generic + Dependent authoring and Fluent overrides for ranges, automatically inferred Dependent authoring for number-only properties. Share only private type helpers; no Core API change.
+- NR3: defer multipleOf until exact and approximate numerical semantics have been separately researched. Do not silently copy the legacy tolerance.
+
+See [numeric refinement migration](numeric-refinements.md) for design evidence.

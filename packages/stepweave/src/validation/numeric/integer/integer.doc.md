@@ -1,0 +1,1 @@
+Uses Number.isInteger, including large integral represented numbers outside the safe integer range. Rejects fractional numbers, NaN and infinities. Requires an already typed number; compose with `number()` for unknown input. Preserves the original value, input type, and precise failure payload.
