@@ -32,3 +32,12 @@ References: [Topic 35](https://github.com/DevilTea/deviltea-labs/discussions/106
 - EB5: runtime benchmarks run independently from the normal CI gate; keep samples and environment metadata. Defer lazy builder materialization and JIT until justified by measured use cases.
 
 See [engineering baseline](engineering-baseline.md) for measurement evidence and limitations.
+
+## Primitive migration (PM1–PM4; accepted 2026-12-08)
+
+- PM1: add sync, parameterless, unknown-input factories number, bigint, boolean, symbol, never and unknown. The first five declare notNumber, notBigint, notBoolean, notSymbol and neverAccepted respectively, with original-value payloads. Unknown declares no failures. Preserve primitive identity, reject boxed values in type predicates and keep numeric refinements separate.
+- PM2: use literal(null) and literal(undefined); defer distinct null/undefined factories and any().
+- PM3: preserve the precise own failure type for array children that cannot fail, using the minimal error-generic default of never.
+- PM4: author each primitive directly with the existing contract-first validation Factory; no additional typeof abstraction.
+
+See [primitive migration](primitive-migration.md) for evidence and composition behavior.

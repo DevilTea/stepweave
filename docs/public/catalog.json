@@ -42,6 +42,38 @@
   {
     "domain": "validation",
     "group": "primitives",
+    "name": "bigint",
+    "mode": "sync",
+    "description": "Bigint",
+    "ownFailures": {
+      "notBigint": {
+        "description": "Expected bigint"
+      }
+    },
+    "signatures": [
+      "(): Step<unknown, bigint, Issues<{ readonly code: \"notBigint\"; readonly payload: { value: unknown; }; }>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "primitives",
+    "name": "boolean",
+    "mode": "sync",
+    "description": "Boolean",
+    "ownFailures": {
+      "notBoolean": {
+        "description": "Expected boolean"
+      }
+    },
+    "signatures": [
+      "(): Step<unknown, boolean, Issues<{ readonly code: \"notBoolean\"; readonly payload: { value: unknown; }; }>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "primitives",
     "name": "literal",
     "mode": "sync",
     "description": "Expected literal",
@@ -52,6 +84,38 @@
     },
     "signatures": [
       "<const A extends [expected: Literal]>(...params: A): Step<unknown, (readonly unknown[] & A)[0], Issues<{ readonly code: \"notLiteral\"; readonly payload: { value: unknown; expected: (readonly unknown[] & A)[0]; }; }>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "primitives",
+    "name": "never",
+    "mode": "sync",
+    "description": "Reject every value",
+    "ownFailures": {
+      "neverAccepted": {
+        "description": "No value is accepted"
+      }
+    },
+    "signatures": [
+      "(): Step<unknown, never, Issues<{ readonly code: \"neverAccepted\"; readonly payload: { value: unknown; }; }>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "primitives",
+    "name": "number",
+    "mode": "sync",
+    "description": "Number",
+    "ownFailures": {
+      "notNumber": {
+        "description": "Expected number"
+      }
+    },
+    "signatures": [
+      "(): Step<unknown, number, Issues<{ readonly code: \"notNumber\"; readonly payload: { value: unknown; }; }>, \"sync\">"
     ],
     "representativeChildRoles": []
   },
@@ -73,6 +137,34 @@
   },
   {
     "domain": "validation",
+    "group": "primitives",
+    "name": "symbol",
+    "mode": "sync",
+    "description": "Symbol",
+    "ownFailures": {
+      "notSymbol": {
+        "description": "Expected symbol"
+      }
+    },
+    "signatures": [
+      "(): Step<unknown, symbol, Issues<{ readonly code: \"notSymbol\"; readonly payload: { value: unknown; }; }>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "primitives",
+    "name": "unknown",
+    "mode": "sync",
+    "description": "Accept any value",
+    "ownFailures": {},
+    "signatures": [
+      "(): Step<unknown, unknown, never, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
     "group": "structures",
     "name": "array",
     "mode": "sync",
@@ -83,7 +175,7 @@
       }
     },
     "signatures": [
-      "<O, E>(item: Step<unknown, O, Issues<E>, \"sync\">, policy?: Policy | undefined): Step<unknown, O[], Issues<Causes<Bound<ArrayContract, { O: O; E: E; }>>>, \"sync\">"
+      "<O, E = never>(item: Step<unknown, O, Issues<E>, \"sync\">, policy?: Policy | undefined): Step<unknown, O[], Issues<Causes<Bound<ArrayContract, { O: O; E: E; }>>>, \"sync\">"
     ],
     "representativeChildRoles": [
       "item"

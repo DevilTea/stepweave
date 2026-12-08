@@ -33,12 +33,36 @@
         "text": "primitives",
         "items": [
           {
+            "text": "bigint",
+            "link": "/reference/validation/primitives/bigint"
+          },
+          {
+            "text": "boolean",
+            "link": "/reference/validation/primitives/boolean"
+          },
+          {
             "text": "literal",
             "link": "/reference/validation/primitives/literal"
           },
           {
+            "text": "never",
+            "link": "/reference/validation/primitives/never"
+          },
+          {
+            "text": "number",
+            "link": "/reference/validation/primitives/number"
+          },
+          {
             "text": "string",
             "link": "/reference/validation/primitives/string"
+          },
+          {
+            "text": "symbol",
+            "link": "/reference/validation/primitives/symbol"
+          },
+          {
+            "text": "unknown",
+            "link": "/reference/validation/primitives/unknown"
           }
         ]
       },

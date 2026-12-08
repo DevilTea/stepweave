@@ -1,6 +1,7 @@
 # Valchecker migration inventory (initial classification)
 
 Status: initial inventory only. The exact inventory was verified against 115 Step Unit implementations at [Valchecker 38a7163](https://github.com/DevilTea/valchecker/tree/38a71630495b4a0f23bcc04d501810cfcd9e7b6c/packages/internal/src/steps). Group labels derive from the legacy Step documentation metadata. The mappings and migration order below are research candidates, not approved public contracts or claims of behavioral equivalence. Detailed source/tests/failure payload audit remains per group.
+Update: PM1–PM4 are accepted and implemented locally; see [primitive migration](primitive-migration.md). The tables below preserve the original 115-unit classification, not the current remaining count.
 
 ## Existing concepts (8)
 
