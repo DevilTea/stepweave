@@ -1,0 +1,136 @@
+import type { ArgumentsDependent, Dependent, Own, Result } from './index'
+import type { Issues, ValidationContract } from './validation-authoring'
+import { createValidationStepFactory } from './validation-authoring'
+import { createBuilder, failure, success } from './index'
+import { expect, it } from 'vitest'
+
+type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+type Check<T extends true> = T
+type Key = 'length' | 'size'
+interface Failure<V, K> { notEmpty: { value: V, property: K, observed: number } }
+interface Empty extends ValidationContract, Dependent, ArgumentsDependent {
+  params: [property: Key]
+  input: Record<Extract<this['args'][0], Key>, number> & ({ length: number } | { size: number })
+  output: this['currentInput']
+  failures: Failure<this['currentInput'], this['args'][0]>
+}
+const empty = createValidationStepFactory('empty', { mode: 'sync' })
+  .description('Empty')
+  .interfaces<Empty>()
+  .failures({ notEmpty: { description: 'Expected zero' } })
+  .dependent()
+  .implement(({ step }) => <const A extends Empty['params']>(...args: A) => step<A>(({ value, success, fail }) => {
+    const property = args[0] as Extract<A[0], Key>
+    const observed = value[property]
+    return observed === 0 ? success(value) : fail('notEmpty', { value, property: args[0], observed })
+  }))
+  .done()
+interface NonEmptyFailure<V, K> { notNonEmpty: { value: V, property: K, observed: number } }
+interface NonEmpty extends ValidationContract, Dependent, ArgumentsDependent {
+  params: [property: Key]
+  input: Record<Extract<this['args'][0], Key>, number> & ({ length: number } | { size: number })
+  output: this['currentInput']
+  failures: NonEmptyFailure<this['currentInput'], this['args'][0]>
+}
+const notEmpty = createValidationStepFactory('notEmpty', { mode: 'sync' })
+  .description('Non-empty')
+  .interfaces<NonEmpty>()
+  .failures({ notNonEmpty: { description: 'Expected positive measurement' } })
+  .dependent()
+  .implement(({ step }) => <const A extends NonEmpty['params']>(...args: A) => step<A>(({ value, success, fail }) => {
+    const property = args[0] as Extract<A[0], Key>
+    const observed = value[property]
+    return observed > 0 ? success(value) : fail('notNonEmpty', { value, property: args[0], observed })
+  }))
+  .done()
+interface MinFailure<V, N> { notMinLength: { value: V, minimum: N, length: number } }
+interface Min extends ValidationContract, Dependent, ArgumentsDependent {
+  params: [minimum: number]
+  input: { length: number }
+  output: this['currentInput']
+  failures: MinFailure<this['currentInput'], this['args'][0]>
+}
+const min = createValidationStepFactory('minLength', { mode: 'sync' })
+  .description('minimum')
+  .interfaces<Min>()
+  .failures({ notMinLength: { description: 'Expected minimum' } })
+  .dependent()
+  .implement(({ step }) => <const A extends Min['params']>(...args: A) => step<A>(({ value, success, fail }) => {
+    const length = value.length
+    return length >= args[0] ? success(value) : fail('notMinLength', { value, minimum: args[0], length })
+  }))
+  .done()
+it('key and bound inference', () => {
+  const b = createBuilder({ mode: 'sync', methods: { empty, min } })
+  const p = b.input<readonly ['a']>().min(2)
+  type _P = Check<Eq<ReturnType<typeof p.execute>, Result<readonly ['a'], Issues<Own<MinFailure<readonly ['a'], 2>>>>>>
+  const e = b.input<Set<string>>().empty('size')
+  type _E = Check<Eq<ReturnType<typeof e.execute>, Result<Set<string>, Issues<Own<Failure<Set<string>, 'size'>>>>>>
+  const direct = empty('length').run(success('' as const))
+  type _D = Check<Eq<typeof direct, Result<'', Issues<Own<Failure<'', 'length'>>>>>>
+  expect(direct.ok).toBe(true)
+  const both = { length: 1, size: 0 }
+  expect(empty('length').run(success(both)).ok).toBe(false)
+  expect(empty('size').run(success(both)).ok).toBe(true)
+  function checkSelected(selected: Key) {
+    expect(empty(selected).run(success(both)).ok).toBe(selected === 'size')
+    expect(b.input<typeof both>().empty(selected).execute(both).ok).toBe(selected === 'size')
+  }
+  checkSelected('length')
+  checkSelected('size')
+  const selected = 'length' as Key
+  if (false) {
+    // @ts-expect-error no measurement
+    b.input<number>().empty('length')
+    // @ts-expect-error wrong property
+    b.input<Set<string>>().empty('length')
+    // @ts-expect-error wrong property
+    empty('size').run(success(''))
+    // @ts-expect-error union key requires both
+    empty(selected).run(success(''))
+    // @ts-expect-error union key requires both
+    b.input<string>().empty(selected)
+    // @ts-expect-error wrong bound
+    b.input<string>().min(2n)
+    // @ts-expect-error wrong input
+    b.input<Set<string>>().min(1)
+  }
+})
+
+it('native measurements and snapshot payloads', () => {
+  expect(min(2).run(success('😀'))).toEqual(success('😀'))
+  expect(min(2).run(success(Array(2))).ok).toBe(true)
+  expect(min(2).run(success(new Uint8Array(2))).ok).toBe(true)
+  expect(min(2).run(success((a: unknown, b: unknown) => [a, b])).ok).toBe(true)
+  expect(empty('size').run(success(new Map())).ok).toBe(true)
+  expect(empty('size').run(success(new Set([1]))).ok).toBe(false)
+  expect(empty('size').run(success(new Blob([]))).ok).toBe(true)
+  let reads = 0
+  const value = { get length() { throw new Error('unselected property') }, get size() { reads++; return 2 } }
+  const sizeOnly: { size: number } = value
+  const failed = empty('size').run(success(sizeOnly))
+  expect(failed).toEqual(failure([{ path: [], cause: { code: 'notEmpty', payload: { value, property: 'size', observed: 2 } } }]))
+  expect(reads).toBe(1)
+  const measured = { get length() { return ++reads } }
+  const mismatch = min(4).run(success(measured))
+  expect(mismatch).toEqual(failure([{ path: [], cause: { code: 'notMinLength', payload: { value: measured, minimum: 4, length: 2 } } }]))
+  expect(reads).toBe(2)
+  for (const observed of [NaN, -1, -0, 0.5, Infinity, -Infinity]) {
+    for (const bound of [NaN, -1, 0, 0.5, Infinity, -Infinity]) {
+      expect(min(bound).run(success({ length: observed })).ok).toBe(observed >= bound)
+    }
+    expect(empty('size').run(success({ size: observed })).ok).toBe(observed === 0)
+    expect(notEmpty('size').run(success({ size: observed })).ok).toBe(observed > 0)
+  }
+  expect(notEmpty('length').run(success({ length: 0.5 })).ok).toBe(true)
+  expect(notEmpty('size').definition.failures).toEqual(['notNonEmpty'])
+  expect(empty('size').definition.params).toEqual(['size'])
+  expect(empty('size').definition.failures).toEqual(['notEmpty'])
+  expect(min(3).definition.params).toEqual([3])
+})
+
+it('fluent method names do not collide with builder members', () => {
+  const b = createBuilder({ mode: 'sync', methods: { length: min, size: empty, notEmpty } })
+  expect(b.input<string>().length(2).notEmpty('length').execute('ab')).toEqual(success('ab'))
+  expect(b.input<Set<number>>().size('size').execute(new Set())).toEqual(success(new Set()))
+})
