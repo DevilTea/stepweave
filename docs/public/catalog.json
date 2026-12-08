@@ -154,6 +154,22 @@
   {
     "domain": "validation",
     "group": "numeric",
+    "name": "multipleOf",
+    "mode": "sync",
+    "description": "Exact multiple of the divisor",
+    "ownFailures": {
+      "notMultipleOf": {
+        "description": "Expected an exact multiple of the divisor"
+      }
+    },
+    "signatures": [
+      "<const N extends Numeric>(divisor: N & SingleNumericKind<N>): DependentStep<Bound<MultipleOfContract, { N: N; }>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "numeric",
     "name": "safeInteger",
     "mode": "sync",
     "description": "Safe integer",

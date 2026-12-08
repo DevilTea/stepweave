@@ -49,3 +49,9 @@ See [primitive migration](primitive-migration.md) for evidence and composition b
 - NR3: defer multipleOf until exact and approximate numerical semantics have been separately researched. Do not silently copy the legacy tolerance.
 
 See [numeric refinement migration](numeric-refinements.md) for design evidence.
+
+## Divisibility (MO1; accepted 2026-12-08)
+
+- Add sync, dependent `multipleOf(divisor)` preserving the original input type and value; require the same statically determined numeric kind as NR2. Declare `notMultipleOf: { value: V, divisor: N }`. Bigint uses exact integer remainder; number uses exact mathematical divisibility of the canonical decimal representations of the runtime numbers (`String(value)` and `String(divisor)`), without tolerance. Preserve signed zero, reject nonfinite input as a normal failure. A zero or nonfinite divisor throws TypeError at configuration; negative nonzero divisors are allowed. Only the configured divisor belongs in Definition params; decimal precomputation is private. No approximate mode, external dependency, Core change, or JSON Schema adapter.
+
+See [divisibility contract research](divisibility-contract.md) for evidence and limitations.

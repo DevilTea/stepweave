@@ -86,7 +86,7 @@ try {
 	writeFileSync(join(work, 'core.mts'), `
 import {createBuilder, createPipeline, success, type Result, type Step} from 'stepweave'
 import {trim} from 'stepweave/steps'
-import {string, literal, object, array, union, minLength, number, bigint, boolean, symbol, never, unknown, atLeast, atMost, greaterThan, lessThan, finite, integer, safeInteger, isNaN, type Issues} from 'stepweave/validation'
+import {string, literal, object, array, union, minLength, number, bigint, boolean, symbol, never, unknown, atLeast, atMost, greaterThan, lessThan, finite, integer, safeInteger, isNaN, multipleOf, type Issues} from 'stepweave/validation'
 const p=createPipeline({mode:'sync',steps:[string(),trim(),minLength(2)]})
 const q=createBuilder({mode:'sync'}).input<readonly [1,2]>().use(minLength(2))
 const s:Result<readonly [1,2],unknown>=q.execute([1,2])
@@ -122,7 +122,7 @@ type _IdentityItems=Check<Eq<ReturnType<typeof identityItems.run<never>>,Result<
 const directArray=array(unknown())
 type _DirectArray=Check<Eq<ReturnType<typeof directArray.run<never>>,Result<unknown[],Issues<Cause<'notArray'>>>>>
 
-const numeric = createBuilder({mode:'sync',methods:{atLeast,atMost,greaterThan,lessThan,finite,integer,safeInteger,isNaN}})
+const numeric = createBuilder({mode:'sync',methods:{atLeast,atMost,greaterThan,lessThan,finite,integer,safeInteger,isNaN,multipleOf}})
 const atLeastDirect=atLeast(3).run(success(2 as const))
 const atLeastBig=atLeast(3n).run(success(4n as const))
 const atLeastFluent=numeric.input<2>().atLeast(3)
@@ -240,6 +240,38 @@ isNaN().run(success(1n))
 // @ts-expect-error unknown input
 numeric.input().isNaN()
 
+
+const multipleDirect=multipleOf(3).run(success(6 as const))
+const multipleBig=multipleOf(3n).run(success(4n as const))
+const multipleFluent=numeric.input<6>().multipleOf(3)
+const multipleBigFluent=numeric.input<4n>().multipleOf(3n)
+type MultipleCause<V,N>={readonly code:'notMultipleOf',readonly payload:{value:V,divisor:N}}
+type _MultipleDirect=Check<Eq<typeof multipleDirect,Result<6,Issues<MultipleCause<6,3>>>>>
+type _MultipleBig=Check<Eq<typeof multipleBig,Result<4n,Issues<MultipleCause<4n,3n>>>>>
+type _MultipleFluent=Check<Eq<ReturnType<typeof multipleFluent.execute>,typeof multipleDirect>>
+type _MultipleBigFluent=Check<Eq<ReturnType<typeof multipleBigFluent.execute>,typeof multipleBig>>
+const brand=6 as number&{readonly brand:unique symbol}
+const brandedMultiple=multipleOf(3 as 3|5).run(success(brand))
+type _MultipleBrand=Check<Eq<typeof brandedMultiple,Result<typeof brand,Issues<MultipleCause<typeof brand,3|5>>>>>
+const multiplePipeline=createPipeline({mode:'sync',steps:[number(),multipleOf(0.1)]})
+// @ts-expect-error mismatched numeric kind
+multipleOf(3n).run(success(2))
+// @ts-expect-error mismatched fluent kind
+numeric.input<number>().multipleOf(3n)
+// @ts-expect-error mixed kind input
+numeric.input<number|bigint>().multipleOf(3)
+// @ts-expect-error unknown input
+numeric.input().multipleOf(3)
+// @ts-expect-error ambiguous bound
+multipleOf(3 as number|bigint)
+// @ts-expect-error ambiguous spread
+multipleOf(...([3] as [number]|[bigint]))
+// @ts-expect-error mismatched tuple
+createPipeline({mode:'sync',steps:[bigint(),multipleOf(3)]})
+// @ts-expect-error mismatched fluent use
+numeric.input<number>().use(multipleOf(3n))
+void multiplePipeline
+
 // @ts-expect-error manual step construction lacks private contract
 const fake:Step<unknown,string,never>={mode:'sync',channel:'success',definition:string().definition,run:()=>success('fake')}
 // @ts-expect-error wrong fluent input
@@ -260,7 +292,7 @@ void [p,s,v]
 import assert from 'node:assert/strict'
 import { createBuilder, createPipeline, success, transformToResult } from 'stepweave'
 import { trim } from 'stepweave/steps'
-import { string, minLength, object, literal, union, array } from 'stepweave/validation'
+import { string, minLength, object, literal, union, array, number, multipleOf } from 'stepweave/validation'
 import { toStandardSchema } from 'stepweave/standard-schema'
 const p=createPipeline({mode:'sync',steps:[string(),trim(),minLength(2)]})
 assert.deepEqual(p.execute(' ok '),success('ok'))
@@ -269,6 +301,20 @@ assert.deepEqual(toStandardSchema(p, i=>i.cause.code)['~standard'].validate('x')
 const fluent=createBuilder({mode:'sync',methods:{string,trim,minLength,literal,object,array,union}})
 assert.deepEqual(fluent.input().string().trim().minLength(2).execute(' ok '),success('ok'))
 assert.deepEqual(fluent.input().object({kind:union([literal('a'),literal('b')]),tags:array(string())}).execute({kind:'a',tags:['x']}),success({kind:'a',tags:['x']}))
+const numericPipeline=createPipeline({mode:'sync',steps:[number(),multipleOf(0.1)]})
+assert.deepEqual(numericPipeline.execute(0.3),success(0.3))
+assert.deepEqual(numericPipeline.execute(0.1+0.2),{ok:false,error:[{path:[],cause:{code:'notMultipleOf',payload:{value:0.30000000000000004,divisor:0.1}}}]})
+assert.equal(multipleOf(3).run(success(1e16)).ok,false)
+assert.equal(multipleOf(100).run(success(1000000000000000100)).ok,true)
+assert.equal(multipleOf(128).run(success(1000000000000000100)).ok,false)
+assert.equal(multipleOf(Number.MIN_VALUE).run(success(1)).ok,true)
+assert.equal(multipleOf(1).run(success(Number.MIN_VALUE)).ok,false)
+assert.ok(Object.is(multipleOf(0.1).run(success(-0)).value,-0))
+assert.deepEqual(multipleOf(3n).run(success(3n*10n**100n)),success(3n*10n**100n))
+assert.throws(()=>multipleOf(-0),TypeError)
+assert.throws(()=>multipleOf(0n),TypeError)
+assert.throws(()=>multipleOf(Infinity),TypeError)
+assert.deepEqual(createBuilder({mode:'sync',methods:{multipleOf}}).input().use(number()).multipleOf(0.1).execute(0.3),success(0.3))
 const owned=string()
 assert.throws(()=>createPipeline({mode:'sync',steps:[{...owned}]}),/unowned configured Step/)
 assert.throws(()=>array({...owned}),/unowned configured Step/)
@@ -285,19 +331,22 @@ await assert.rejects(import('stepweave/internal/core'),{code:'ERR_PACKAGE_PATH_N
 	if (!runtimeOnly) {
 		const inlineBundle = await bundle('inline-bundle.mjs', 'import {createPipeline,transform} from \'stepweave\'; export const p=createPipeline({mode:\'sync\',steps:[transform(x=>x+1)]})')
 		assert.match(inlineBundle, /transform/)
-		assert.doesNotMatch(inlineBundle, /handleResultAsync|notArray|notText|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|Accept any value/)
+		assert.doesNotMatch(inlineBundle, /handleResultAsync|notArray|notText|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|Accept any value/)
 		const validationBundle = await bundle('validation-bundle.mjs', 'import {createPipeline} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createPipeline({mode:\'sync\',steps:[string()]})')
 		assert.match(validationBundle, /notText/)
-		assert.doesNotMatch(validationBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|Accept any value|handleResultAsync/)
+		assert.doesNotMatch(validationBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|Accept any value|handleResultAsync/)
 		const registryBundle = await bundle('registry-bundle.mjs', 'import {createBuilder} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createBuilder({mode:\'sync\',methods:{string}}).input().string()')
 		assert.match(registryBundle, /notText/)
-		assert.doesNotMatch(registryBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|Accept any value/)
+		assert.doesNotMatch(registryBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|Accept any value/)
 		const numberBundle = await bundle('number-bundle.mjs', 'import {number} from \'stepweave/validation\'; export const step=number()')
 		assert.match(numberBundle, /notNumber/)
-		assert.doesNotMatch(numberBundle, /notText|notArray|notLiteral|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|Accept any value/)
+		assert.doesNotMatch(numberBundle, /notText|notArray|notLiteral|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|Accept any value/)
 		const rangeBundle = await bundle('range-bundle.mjs', 'import {atLeast} from \'stepweave/validation\'; export const step=atLeast(3)')
 		assert.match(rangeBundle, /notAtLeast/)
-		assert.doesNotMatch(rangeBundle, /notNumber|notBigint|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notText|notArray|neverAccepted|Accept any value/)
+		assert.doesNotMatch(rangeBundle, /notNumber|notBigint|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|notText|notArray|neverAccepted|Accept any value/)
+		const multipleBundle = await bundle('multiple-bundle.mjs', 'import {multipleOf} from \'stepweave/validation\'; export const step=multipleOf(0.1)')
+		assert.match(multipleBundle, /notMultipleOf/)
+		assert.doesNotMatch(multipleBundle, /notNumber|notBigint|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notText|notArray|neverAccepted|Accept any value/)
 		writeFileSync(join(work, 'bundled.mjs'), registryBundle)
 		writeFileSync(join(work, 'bundled-test.mjs'), 'import assert from \'node:assert/strict\'; import {p} from \'./bundled.mjs\'; assert.deepEqual(p.execute(\'hi\'),{ok:true,value:\'hi\'})')
 		run(process.execPath, ['bundled-test.mjs'])
