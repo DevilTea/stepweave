@@ -98,4 +98,4 @@ NR1–NR3 implemented. Eight Step Units with individual boundary tests, declared
 - Coverage: statements 96.03%, branches 92.20%, functions 99.44%, lines 95.33%; all eight new runtime implementations report 100% on all four metrics.
 - All 15 fixed type fixtures retain the exact historical instantiation counts. Six non-expansion bundle scenarios remain unchanged; all-validation is 4700 bytes gzip (+367 versus PM1–PM4, +621 versus R3), all-public is 6434 bytes (+372 versus PM1–PM4, +614 versus R3).
 
-Follow-up: [divisibility contract research](divisibility-contract.md) evaluates exact binary and canonical decimal semantics, rounded division and bounded approximation against independent reference predicates. The proposed multipleOf contract remains pending acceptance.
+Follow-up: [divisibility contract research](divisibility-contract.md) evaluates exact binary and canonical decimal semantics, rounded division and bounded approximation against independent reference predicates. MO1 has since been accepted and supersedes the deferral.

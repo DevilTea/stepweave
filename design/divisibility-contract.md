@@ -1,6 +1,6 @@
 # Divisibility contract research
 
-Status: proposal only, pending acceptance. NR3 deferred multipleOf; no public Step, Core change, or accepted decision is introduced here. Baselines: Stepweave main `e9bb25a`, Valchecker `38a71630495b4a0f23bcc04d501810cfcd9e7b6c`.
+Status: MO1 accepted 2026-12-08; the following research precedes implementation. Baselines: Stepweave main `e9bb25a`, Valchecker `38a71630495b4a0f23bcc04d501810cfcd9e7b6c`.
 
 ## Semantics
 
@@ -62,7 +62,7 @@ Standalone configured-predicate microbenchmark, 4096 values per group, fixed div
 
 Node 22.22.1 decimal candidate: 61 / 687 / 2,047 ns respectively. Timing is indicative, not a gate: implementations have different semantics, the microbenchmark excludes Step/Definition construction and pipeline overhead, and no bundled Step has been measured. Avoid premature optimizations; the safe-integer path is justified because exact integer and canonical decimal semantics agree within that domain. Never use binary remainder as an unrestricted positive shortcut for decimal validation (the 128 case above disproves that optimization).
 
-## Proposed contract (MO1)
+## Accepted contract (MO1)
 
 - `multipleOf(divisor)`: synchronous success-channel refinement, preserves original input including same-kind literal/brand and signed zero. Same static numeric-kind restriction as NR2, exact configured divisor type.
 - `bigint`: exact native remainder. `number`: exact canonical decimal semantics, defined by String(value) and String(divisor); no epsilon and no automatic rounding of arithmetic results.
@@ -77,4 +77,13 @@ For a JSON-compatible finite number input and divisor interpreted as their canon
 
 ### Acceptance and implementation
 
-MO1 is a public semantic choice, not an accepted decision. Exact canonical decimal is recommended for common validation and canonical JSON Schema interoperability despite slower fractional validation and loss of exact binary arithmetic semantics. Exact binary is a defensible alternative for an IEEE-754-oriented general-purpose primitive, but does not meet the usual decimal validation expectation. Do not adopt an inferred hybrid. After acceptance, implement a single Step Unit, with precise direct/fluent/tuple and packed declaration tests, invalid configuration, finite/nonfinite values, signed zeros, negative divisors, huge bigint, known disagreements and seeded reference checks; run the full check and Node 22 exact-tarball verification before PR/merge.
+MO1 was accepted after the research above. Exact canonical decimal is recommended for common validation and canonical JSON Schema interoperability despite slower fractional validation and loss of exact binary arithmetic semantics. Exact binary is a defensible alternative for an IEEE-754-oriented general-purpose primitive, but does not meet the usual decimal validation expectation. Do not adopt an inferred hybrid. Implementation plan: a single Step Unit, with precise direct/fluent/tuple and packed declaration tests, invalid configuration, finite/nonfinite values, signed zeros, negative divisors, huge bigint, known disagreements and seeded reference checks; run the full check and Node 22 exact-tarball verification before PR/merge.
+
+## Implementation verification (2026-12-08)
+
+The Step Unit implements the accepted contract with private canonical-decimal parsing, precomputed divisor coefficient/exponent, native safe-integer and bigint remainder paths, and no type assertions or Core/dependency changes. It uses the existing range authoring type helpers and explicit Fluent override.
+
+- Node 24.20.0 full `pnpm check` passed: 87 tests in 37 files, 15 public type fixtures, 8 bundle scenarios, docs/build/lint and 23 executable documentation examples, exact tarball contract and selective tree-shaking checks. The new six tests include named regression cases, configuration errors, precise input and divisor types, issue provenance, and seeded independent decimal-oracle and bigint properties.
+- Node 22.22.1 verified the same tarball with and without optional peer, including all 23 examples. Re-running the research corpus with its decimal predicate replaced by the built public `multipleOf(d).run(success(v)).ok` (excluding benchmark timings) also gave 0 mismatches on 119,488 pairs under Node 24.
+- Coverage: statements 96.29%, branches 92.92%, functions 99.46%, lines 95.68%; all four metrics for multipleOf.ts are 100%.
+- All 15 selected fixed type fixtures retain their historical exact instantiation counts. Six existing selective bundle scenarios remain unchanged; all-validation is 5,124 B gzip (+424 versus NR1–NR3, +1,045 versus R3); all-public is 6,845 B (+411 versus NR1–NR3, +1,025 versus R3).
