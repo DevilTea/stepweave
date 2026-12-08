@@ -1,5 +1,12 @@
 {
 	"extends": "@deviltea/tsconfig/neutral",
-	"include": ["src/**/*.ts"],
-	"exclude": ["src/**/*.unit.test.ts"]
+	"include": [
+		"src/**/*.ts"
+	],
+	"exclude": [
+		"src/**/*.unit.test.ts",
+		"src/**/*.types.test.ts",
+		"src/**/*.examples.ts",
+		"src/**/*.bench.ts"
+	]
 }

@@ -1,0 +1,24 @@
+# Accepted design decisions
+
+The original authority is [DevilTea Labs Discussion #106](https://github.com/DevilTea/deviltea-labs/discussions/106). This file is the concise current direction at the standalone migration, not a replacement for original evidence or detailed historical proposals. Later accepted decisions take precedence over earlier proposals.
+
+## Architecture
+
+- Stepweave is a general-purpose, extensible typed Result pipeline. Validation and transformation are applications, not the definition of core.
+- Step execution modes are explicit; sync pipelines accept only sync Steps; async pipelines may use both. Success, failure and whole-Result channels are explicit. Failures are typed values, distinct from thrown exceptions.
+- Named reusable Steps are factory-authored, contract-first with phased type-state guidance, explicit declared own failure codes and descriptions. Configured steps are immutable framework-owned objects with structural metadata and Result-to-Result runtime references; factory identity is distinct from configured Definition identity.
+- Direct factory registration; infer fixed, input-dependent and supported argument-dependent signatures. Authors may supply trusted type-only Fluent overrides for complex generics/overloads; native registry entries and use(factory(...args)) remain available. No separate fromFactory, Emit or mandatory alternate signature DSL.
+- Composition uses declared child roles and shared execution primitives; own/child/forward/project policy and failure origin remain distinct. Validation projects typed own failures and nested child errors into issue paths and provenance; Standard Schema is an adapter.
+- Definition-derived execution; in-process runtime association is private, not executable serialized data. Foreign runtime objects are rejected at ownership boundaries; explicit callback bridging is possible. Original implementation-source inspection is diagnostic only. JSON Schema, JIT, general analysis and configuration-free FactoryDescriptor remain future work, not guaranteed features.
+
+References: [Topic 25](https://github.com/DevilTea/deviltea-labs/discussions/106#discussioncomment-20197896), [Topic 30](https://github.com/DevilTea/deviltea-labs/discussions/106#discussioncomment-20226596), [Topic 31](https://github.com/DevilTea/deviltea-labs/discussions/106#discussioncomment-20226685), [Topic 32](https://github.com/DevilTea/deviltea-labs/discussions/106#discussioncomment-20228858), [Topic 33](https://github.com/DevilTea/deviltea-labs/discussions/106#discussioncomment-20228996), [Topic 34](https://github.com/DevilTea/deviltea-labs/discussions/106#discussioncomment-20229777).
+
+## Engineering environment (EE1–EE5, ED1–ED5, SC1–SC4)
+
+- Independent public MIT repository, one publishable package with subpaths, private docs workspace. Preserve runtime ownership and selective tree shaking.
+- Colocate source, runtime test, executable example and narrative; optional type contracts/benchmarks as appropriate. Shared logic and composition tests have their own boundaries.
+- Source-driven inventory generates deterministic static exports and reference/sidebar/catalog. The configured Definition in a tested example is authoritative for own failures and mode; public built declarations provide factory signatures; Markdown adds semantics. Defer configuration-free descriptors until a real consumer needs them.
+- Validate source test contracts, types, independently compiled snippets, public built examples, docs, exact tarball, export boundaries/optional peer/runtime ownership/tree shaking. Benchmarks and deeper checks risk-based. Preserve original dependency safety policy and inherited lock resolutions.
+- Migrate Valchecker by semantics and shared abstractions, track intentional differences rather than promising one-to-one compatibility.
+
+References: [Topic 35](https://github.com/DevilTea/deviltea-labs/discussions/106#discussioncomment-20231782), [Topic 36](https://github.com/DevilTea/deviltea-labs/discussions/106#discussioncomment-20232840), [Topic 37](https://github.com/DevilTea/deviltea-labs/discussions/106#discussioncomment-20234100).

@@ -1,0 +1,64 @@
+[
+  {
+    "text": "steps",
+    "items": [
+      {
+        "text": "text",
+        "items": [
+          {
+            "text": "toUppercase",
+            "link": "/reference/steps/text/toUppercase"
+          },
+          {
+            "text": "trim",
+            "link": "/reference/steps/text/trim"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "text": "validation",
+    "items": [
+      {
+        "text": "length",
+        "items": [
+          {
+            "text": "minLength",
+            "link": "/reference/validation/length/minLength"
+          }
+        ]
+      },
+      {
+        "text": "primitives",
+        "items": [
+          {
+            "text": "literal",
+            "link": "/reference/validation/primitives/literal"
+          },
+          {
+            "text": "string",
+            "link": "/reference/validation/primitives/string"
+          }
+        ]
+      },
+      {
+        "text": "structures",
+        "items": [
+          {
+            "text": "array",
+            "link": "/reference/validation/structures/array"
+          },
+          {
+            "text": "object",
+            "link": "/reference/validation/structures/object"
+          },
+          {
+            "text": "union",
+            "link": "/reference/validation/structures/union"
+          }
+        ]
+      }
+    ]
+  }
+]

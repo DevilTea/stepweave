@@ -1,0 +1,32 @@
+blockExoticSubdeps: true
+minimumReleaseAge: 4320
+minimumReleaseAgeExcludePrune: true
+minimumReleaseAgeExclude:
+  - '@deviltea/eslint-config'
+  - '@deviltea/tsconfig'
+shellEmulator: true
+trustPolicy: no-downgrade
+strictDepBuilds: true
+packages:
+  - packages/*
+  - docs
+overrides:
+  nanoid: 3.3.18
+catalog:
+  '@deviltea/eslint-config': 9.0.0
+  '@deviltea/tsconfig': 1.0.0
+  '@standard-schema/spec': ^1.1.0
+  '@types/node': ^24.19.2
+  eslint: 10.15.0
+  publint: ^0.3.25
+  tsdown: ^0.23.7
+  typescript: ^6.0.3
+  vite: ^8.3.8
+  vitepress: 2.0.0-alpha.20
+  vitest: 5.1.1
+  vue: ^3.5.46
+ignoredBuiltDependencies:
+  - esbuild
+  - simple-git-hooks
+  - unrs-resolver
+onlyBuiltDependencies: []

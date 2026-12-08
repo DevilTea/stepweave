@@ -1,0 +1,128 @@
+[
+  {
+    "domain": "steps",
+    "group": "text",
+    "name": "toUppercase",
+    "mode": "sync",
+    "description": "Converts a string to uppercase.",
+    "ownFailures": {},
+    "signatures": [
+      "(): Step<string, string, never, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "text",
+    "name": "trim",
+    "mode": "sync",
+    "description": "Trim surrounding whitespace.",
+    "ownFailures": {},
+    "signatures": [
+      "(): Step<string, string, never, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "length",
+    "name": "minLength",
+    "mode": "sync",
+    "description": "Min",
+    "ownFailures": {
+      "tooShort": {
+        "description": "Too short"
+      }
+    },
+    "signatures": [
+      "(minimum: number): DependentStep<Min, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "primitives",
+    "name": "literal",
+    "mode": "sync",
+    "description": "Expected literal",
+    "ownFailures": {
+      "notLiteral": {
+        "description": "Value does not match the expected literal"
+      }
+    },
+    "signatures": [
+      "<const A extends [expected: Literal]>(...params: A): Step<unknown, (readonly unknown[] & A)[0], Issues<{ readonly code: \"notLiteral\"; readonly payload: { value: unknown; expected: (readonly unknown[] & A)[0]; }; }>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "primitives",
+    "name": "string",
+    "mode": "sync",
+    "description": "String",
+    "ownFailures": {
+      "notText": {
+        "description": "Expected string"
+      }
+    },
+    "signatures": [
+      "(): Step<unknown, string, Issues<{ readonly code: \"notText\"; readonly payload: { value: unknown; }; }>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "structures",
+    "name": "array",
+    "mode": "sync",
+    "description": "Array",
+    "ownFailures": {
+      "notArray": {
+        "description": "Expected array"
+      }
+    },
+    "signatures": [
+      "<O, E>(item: Step<unknown, O, Issues<E>, \"sync\">, policy?: Policy | undefined): Step<unknown, O[], Issues<Causes<Bound<ArrayContract, { O: O; E: E; }>>>, \"sync\">"
+    ],
+    "representativeChildRoles": [
+      "item"
+    ]
+  },
+  {
+    "domain": "validation",
+    "group": "structures",
+    "name": "object",
+    "mode": "sync",
+    "description": "Validate declared own properties",
+    "ownFailures": {
+      "notObject": {
+        "description": "Expected a non-array object"
+      },
+      "missingKey": {
+        "description": "Missing required own property"
+      }
+    },
+    "signatures": [
+      "<const S extends Shape>(shape: S, policy?: Policy | undefined): Step<unknown, ShapeOutput<S>, Issues<Causes<Bound<ObjectContract, { O: ShapeOutput<S>; C: IssueCause<ErrorOf<S[keyof S]>>; }>>>, \"sync\">"
+    ],
+    "representativeChildRoles": [
+      "name"
+    ]
+  },
+  {
+    "domain": "validation",
+    "group": "structures",
+    "name": "union",
+    "mode": "sync",
+    "description": "First successful branch",
+    "ownFailures": {},
+    "signatures": [
+      "<const B extends Branches>(branches: B): Step<unknown, BranchOutput<B>, [IssueCause<ErrorOf<B[number]>>] extends [never] ? never : Issues<IssueCause<ErrorOf<B[number]>>>, \"sync\">"
+    ],
+    "representativeChildRoles": [
+      "0",
+      "1"
+    ]
+  }
+]

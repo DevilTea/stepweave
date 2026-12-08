@@ -1,0 +1,14 @@
+{
+	"name": "stepweave-docs",
+	"type": "module",
+	"private": true,
+	"scripts": {
+		"dev": "vitepress dev .",
+		"build": "vitepress build ."
+	},
+	"devDependencies": {
+		"vite": "catalog:",
+		"vitepress": "catalog:",
+		"vue": "catalog:"
+	}
+}

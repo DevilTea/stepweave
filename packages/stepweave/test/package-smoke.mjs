@@ -55,6 +55,24 @@ try {
 	}
 	install()
 	assert.equal(existsSync(join(work, 'node_modules/@standard-schema/spec')), false)
+	// Run and compile every first-party documentation example against the exact installed tarball.
+	const examples = readdirSync(join(directory, 'src'), { recursive: true })
+		.filter(file => file.endsWith('.examples.ts'))
+	const snippets = []
+	for (const [index, file] of examples.entries()) {
+		const source = readFileSync(join(directory, 'src', file), 'utf8')
+		const name = `doc-example-${index}.mts`
+		writeFileSync(join(work, name), source)
+		run(process.execPath, [name])
+		const match = source.match(/\/\/ #region usage\n([\s\S]*?)\/\/ #endregion usage/)
+		assert(match, file)
+		const snippet = `doc-snippet-${index}.mts`
+		writeFileSync(join(work, snippet), match[1])
+		snippets.push(snippet)
+	}
+	run(process.execPath, [tsc, '--ignoreConfig', '--strict', '--noUncheckedSideEffectImports', '--noEmit', '--target', 'es2022', '--module', 'nodenext', ...snippets])
+	process.stdout.write(`Verified ${examples.length} documentation examples against exact tarball.\n`)
+
 	writeFileSync(join(work, 'core.mts'), `
 import {createBuilder, createPipeline, success, type Result, type Step} from 'stepweave'
 import {trim} from 'stepweave/steps'

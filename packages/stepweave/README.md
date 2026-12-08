@@ -2,7 +2,7 @@
 
 Typed, inspectable Result pipelines. Validation is one application of the core, not a requirement for using it.
 
-**Status:** R3 implementation baseline, not a released package. Public names and contracts are subject to review before the first release. See [design discussion #106](https://github.com/DevilTea/deviltea-labs/discussions/106).
+**Status:** Standalone R3-based development baseline, not a released package. Public names and contracts are subject to review before the first release. See the [original design discussion #106](https://github.com/DevilTea/deviltea-labs/discussions/106).
 
 ## Compose and execute
 

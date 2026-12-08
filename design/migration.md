@@ -1,0 +1,20 @@
+# Migration and roadmap
+
+## Provenance
+
+Imported `packages/stepweave` byte-for-byte from the local DevilTea Labs R3 commit `0286305ccc468e3663bfb4eae82620eac10661e3`, branch `feat/stepweave-r2`. The original commit is not a published remote commit. The initial independent Git commit preserves the snapshot; the following commit adds the verified standalone scaffold. Original project decisions are preserved in [Discussion #106](https://github.com/DevilTea/deviltea-labs/discussions/106). Original Labs branch is retained, not merged or rewritten.
+
+Valchecker is the legacy behavioral reference, not a dependency. Research baseline: `DevilTea/valchecker` main `38a71630495b4a0f23bcc04d501810cfcd9e7b6c`, 115 Step units. Do not assume all legacy steps, names, payloads or semantics map one-to-one.
+
+## Current scope
+
+- R3 core and seven built-in factories retained; pilot `toUppercase` added to exercise the new Step Unit workflow.
+- Standalone Workspace, generated reference and catalog, verified example/packed consumer workflow.
+- Dependency configuration preserves minimum release age, trust no-downgrade and inherited resolutions; initial fresh resolution was blocked by a docsearch trust downgrade. Do not relax the policy.
+
+## Next milestones
+
+1. Establish baseline coverage, runtime/type/compiler/bundle budgets and refine composition/guide tests.
+2. Inventory all Valchecker Steps, map existing semantics, expected failures, edge cases and deliberate changes; migrate representative groups by common abstractions. Avoid copying legacy helpers that are already core operations.
+3. Expand built-ins and authoring catalogue, verify at scale. Define analysis contracts for JSON Schema/AI/JIT when actual use cases warrant.
+4. Release readiness and first npm publication are separate decisions; no npm release, GitHub Pages deployment or trusted-publishing setup authorized by migration alone.

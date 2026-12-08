@@ -5,23 +5,65 @@
 	"description": "Typed Result pipelines with inspectable Step definitions.",
 	"author": "DevilTea",
 	"license": "MIT",
-	"homepage": "https://github.com/DevilTea/deviltea-labs/tree/main/packages/stepweave#readme",
-	"repository": { "type": "git", "url": "git+https://github.com/DevilTea/deviltea-labs.git", "directory": "packages/stepweave" },
-	"bugs": { "url": "https://github.com/DevilTea/deviltea-labs/issues" },
+	"homepage": "https://github.com/DevilTea/stepweave#readme",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/DevilTea/stepweave.git",
+		"directory": "packages/stepweave"
+	},
+	"bugs": {
+		"url": "https://github.com/DevilTea/stepweave/issues"
+	},
 	"sideEffects": false,
 	"exports": {
-		".": { "types": "./dist/index.d.mts", "import": "./dist/index.mjs" },
-		"./steps": { "types": "./dist/steps.d.mts", "import": "./dist/steps.mjs" },
-		"./validation": { "types": "./dist/validation.d.mts", "import": "./dist/validation.mjs" },
-		"./standard-schema": { "types": "./dist/standard-schema.d.mts", "import": "./dist/standard-schema.mjs" }
+		".": {
+			"types": "./dist/index.d.mts",
+			"import": "./dist/index.mjs"
+		},
+		"./steps": {
+			"types": "./dist/steps.d.mts",
+			"import": "./dist/steps.mjs"
+		},
+		"./validation": {
+			"types": "./dist/validation.d.mts",
+			"import": "./dist/validation.mjs"
+		},
+		"./standard-schema": {
+			"types": "./dist/standard-schema.d.mts",
+			"import": "./dist/standard-schema.mjs"
+		}
 	},
 	"main": "./dist/index.mjs",
 	"types": "./dist/index.d.mts",
-	"files": ["dist"],
-	"engines": { "node": "^22.22.1 || ^24.11.0" },
-	"scripts": { "build": "tsdown", "typecheck": "tsc --noEmit -p tsconfig.test.json", "test:contracts": "node test/package-smoke.mjs" },
-	"peerDependencies": { "@standard-schema/spec": "^1.1.0" },
-	"peerDependenciesMeta": { "@standard-schema/spec": { "optional": true } },
-	"devDependencies": { "@deviltea/tsconfig": "workspace:^", "@standard-schema/spec": "catalog:", "@types/node": "catalog:", "tsdown": "catalog:", "typescript": "catalog:", "vitest": "catalog:" },
-	"publishConfig": { "access": "public" }
+	"files": [
+		"dist"
+	],
+	"engines": {
+		"node": "^22.22.1 || ^24.11.0"
+	},
+	"scripts": {
+		"build": "tsdown",
+		"typecheck": "tsc --noEmit -p tsconfig.test.json",
+		"test:contracts": "node test/package-smoke.mjs"
+	},
+	"peerDependencies": {
+		"@standard-schema/spec": "^1.1.0"
+	},
+	"peerDependenciesMeta": {
+		"@standard-schema/spec": {
+			"optional": true
+		}
+	},
+	"devDependencies": {
+		"@deviltea/tsconfig": "catalog:",
+		"@standard-schema/spec": "catalog:",
+		"@types/node": "catalog:",
+		"tsdown": "catalog:",
+		"typescript": "catalog:",
+		"vite": "catalog:",
+		"vitest": "catalog:"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
 }
