@@ -26,13 +26,13 @@ it('inferred fixed and argument-dependent factory registration', () => {
 		.input()
 		.lit('foo')
 		.minLength(2)
-	type _P = Check<Eq<ReturnType<typeof p.execute>, Result<'foo', Own<Invalid<'foo'>> | Issues<Own<{ tooShort: { value: 'foo', minimum: number } }>>>>>
+	type _P = Check<Eq<ReturnType<typeof p.execute>, Result<'foo', Own<Invalid<'foo'>> | Issues<Own<{ notMinLength: { value: 'foo', minimum: 2, length: number } }>>>>>
 	assert.deepEqual(p.execute('foo'), success('foo'))
 	const built = createBuilder({ mode: 'sync', methods: { literal, minLength } })
 	const literalP = built.input()
 		.literal('hi')
 		.minLength(1)
-	type _LiteralDomain = Check<Eq<ReturnType<typeof literalP.execute>, Result<'hi', Issues<Own<{ notLiteral: { value: unknown, expected: 'hi' } }>> | Issues<Own<{ tooShort: { value: 'hi', minimum: number } }>>>>>
+	type _LiteralDomain = Check<Eq<ReturnType<typeof literalP.execute>, Result<'hi', Issues<Own<{ notLiteral: { value: unknown, expected: 'hi' } }>> | Issues<Own<{ notMinLength: { value: 'hi', minimum: 1, length: number } }>>>>>
 	assert.deepEqual(literalP.execute('hi'), success('hi'))
 	if (false) {
 		// @ts-expect-error not a literal
@@ -44,7 +44,7 @@ it('inferred fixed and argument-dependent factory registration', () => {
 	const arr = arrBuilder.input()
 		.array(string(), 'collect-all')
 		.minLength(1)
-	type _Arr = Check<Eq<ReturnType<typeof arr.execute>, Result<string[], Issues<Own<{ notArray: { value: unknown } }> | Own<{ notText: { value: unknown } }>> | Issues<Own<{ tooShort: { value: string[], minimum: number } }>>>>>
+	type _Arr = Check<Eq<ReturnType<typeof arr.execute>, Result<string[], Issues<Own<{ notArray: { value: unknown } }> | Own<{ notText: { value: unknown } }>> | Issues<Own<{ notMinLength: { value: string[], minimum: 1, length: number } }>>>>>
 	assert.deepEqual(arr.execute(['a']), success(['a']))
 	const complex = createBuilder({ mode: 'sync', methods: { literal, array, object, union, minLength } })
 	const o = complex.input()
@@ -55,7 +55,7 @@ it('inferred fixed and argument-dependent factory registration', () => {
 	const u = complex.input()
 		.union([literal('a'), literal('b')])
 		.minLength(1)
-	type _Union = Check<Eq<ReturnType<typeof u.execute>, Result<'a' | 'b', Issues<Own<{ notLiteral: { value: unknown, expected: 'a' } }> | Own<{ notLiteral: { value: unknown, expected: 'b' } }>> | Issues<Own<{ tooShort: { value: 'a' | 'b', minimum: number } }>>>>>
+	type _Union = Check<Eq<ReturnType<typeof u.execute>, Result<'a' | 'b', Issues<Own<{ notLiteral: { value: unknown, expected: 'a' } }> | Own<{ notLiteral: { value: unknown, expected: 'b' } }>> | Issues<Own<{ notMinLength: { value: 'a' | 'b', minimum: 1, length: number } }>>>>>
 	assert.deepEqual(u.execute('b'), success('b'))
 	interface Missing<T, X> { missing: { value: T, expected: X } }
 	interface Contains extends Dependent, ArgumentsDependent { params: [expected: unknown], input: readonly unknown[], output: this['currentInput'], failures: Missing<this['currentInput'], this['args'][0]> }
@@ -70,7 +70,7 @@ it('inferred fixed and argument-dependent factory registration', () => {
 	const contain = containBuilder.input<readonly ['x', 'y']>()
 		.contains('z')
 		.minLength(1)
-	type _Contains = Check<Eq<ReturnType<typeof contain.execute>, Result<readonly ['x', 'y'], Own<Missing<readonly ['x', 'y'], 'z'>> | Issues<Own<{ tooShort: { value: readonly ['x', 'y'], minimum: number } }>>>>>
+	type _Contains = Check<Eq<ReturnType<typeof contain.execute>, Result<readonly ['x', 'y'], Own<Missing<readonly ['x', 'y'], 'z'>> | Issues<Own<{ notMinLength: { value: readonly ['x', 'y'], minimum: 1, length: number } }>>>>>
 	assert.equal(contain.execute(['x', 'y']).ok, false)
 	if (false) {
 		// @ts-expect-error invalid input

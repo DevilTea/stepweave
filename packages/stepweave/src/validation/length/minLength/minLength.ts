@@ -1,13 +1,22 @@
-import type { Dependent } from '../../../index'
+import type { ArgumentsDependent, Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
+import type { LengthBearing } from '../../measurement/shared'
 import { createValidationStepFactory } from '../../../validation-authoring'
 
-interface MinFailure<T> { tooShort: { value: T, minimum: number } }
-interface Min extends ValidationContract, Dependent { params: [minimum: number], input: { length: number }, output: this['currentInput'], failures: MinFailure<this['currentInput']> }
+interface MinLengthFailure<V, N> { notMinLength: { value: V, minimum: N, length: number } }
+interface MinLengthContract extends ValidationContract, Dependent, ArgumentsDependent {
+	params: [minimum: number]
+	input: LengthBearing
+	output: this['currentInput']
+	failures: MinLengthFailure<this['currentInput'], this['args'][0]>
+}
 export const minLength = /* @__PURE__ */ createValidationStepFactory('minLength', { mode: 'sync' })
-	.description('Min')
-	.interfaces<Min>()
-	.failures({ tooShort: { description: 'Too short' } })
+	.description('Expected length at least the minimum')
+	.interfaces<MinLengthContract>()
+	.failures({ notMinLength: { description: 'Expected length at least the minimum' } })
 	.dependent()
-	.implement(({ step }) => minimum => step(({ value, success, fail }) => value.length >= minimum ? success(value) : fail('tooShort', { value, minimum })))
+	.implement(({ step }) => <const A extends MinLengthContract['params']>(...args: A) => step<A>(({ value, success, fail }) => {
+		const length = value.length
+		return length >= args[0] ? success(value) : fail('notMinLength', { value, minimum: args[0], length })
+	}))
 	.done()

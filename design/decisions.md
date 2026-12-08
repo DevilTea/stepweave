@@ -55,3 +55,11 @@ See [numeric refinement migration](numeric-refinements.md) for design evidence.
 - Add sync, dependent `multipleOf(divisor)` preserving the original input type and value; require the same statically determined numeric kind as NR2. Declare `notMultipleOf: { value: V, divisor: N }`. Bigint uses exact integer remainder; number uses exact mathematical divisibility of the canonical decimal representations of the runtime numbers (`String(value)` and `String(divisor)`), without tolerance. Preserve signed zero, reject nonfinite input as a normal failure. A zero or nonfinite divisor throws TypeError at configuration; negative nonzero divisors are allowed. Only the configured divisor belongs in Definition params; decimal precomputation is private. No approximate mode, external dependency, Core change, or JSON Schema adapter.
 
 See [divisibility contract research](divisibility-contract.md) for evidence and limitations.
+
+## Measurement refinements (LR1–LR3; accepted 2026-12-09)
+
+- LR1: six synchronous dependent refinements minLength/maxLength/length and minSize/maxSize/size, requiring the corresponding structural numeric property. Preserve original typed input and object identity; use native >=, <= and ===, including NaN, infinities and signed zero, without imposing extra bound policy. Read the property once and report its numerical snapshot with the literal bound and original value. Declare notMinLength/notMaxLength/notLength and notMinSize/notMaxSize/notSize. This deliberately replaces the pre-release tooShort contract.
+- LR2: empty(property) and notEmpty(property) require an explicit length or size key; a union key requires both capabilities. Compare the selected observation to zero (=== and > respectively); no hidden key precedence or fallback. Declare notEmpty/notNonEmpty with { value: V, property: K, observed: number }. Keep key in Definition params.
+- LR3: keep each contract and factory explicit; share only private measurement capability types. Use ArgumentsDependent + Dependent with inferred fluent types; selected-key implementation has a localized generic key assertion, not a public override. No Core or new public measurement abstraction. Structural JavaScript length is not universally equivalent to JSON Schema string length.
+
+See [measurement refinement research](measurement-refinements.md) for evidence and tradeoffs.

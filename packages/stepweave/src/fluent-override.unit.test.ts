@@ -23,7 +23,7 @@ it('author-owned fluent types and trusted override boundary', async () => {
 	const r = b.input()
 		.echo('hello')
 		.minLength(1)
-	type _Echo = Check<Eq<ReturnType<typeof r.execute>, Result<'hello', import('./validation').Issues<Own<{ tooShort: { value: 'hello', minimum: number } }>>>>>
+	type _Echo = Check<Eq<ReturnType<typeof r.execute>, Result<'hello', import('./validation').Issues<Own<{ notMinLength: { value: 'hello', minimum: 1, length: number } }>>>>>
 	assert.deepEqual(r.execute(null), success('hello'))
 	assert.deepEqual(echo('hello')
 		.run(success(null)), unadapted('hello')
@@ -45,7 +45,7 @@ it('author-owned fluent types and trusted override boundary', async () => {
 		.convert()
 		.minLength(1)
 	type _C = Check<Eq<ReturnType<typeof c.execute>, Result<number, never>>>
-	type _N = Check<Eq<ReturnType<typeof n.execute>, Result<string, import('./validation').Issues<Own<{ tooShort: { value: string, minimum: number } }>>>>>
+	type _N = Check<Eq<ReturnType<typeof n.execute>, Result<string, import('./validation').Issues<Own<{ notMinLength: { value: string, minimum: 1, length: number } }>>>>>
 	assert.deepEqual(c.execute('abc'), success(3))
 	assert.deepEqual(n.execute(12), success('12'))
 	interface Fixed { input: number, output: number, params: [n: number] }
@@ -94,7 +94,7 @@ it('author-owned fluent types and trusted override boundary', async () => {
 		.input()
 		.asyncStep()
 		.minLength(1)
-	type _Async = Check<Eq<ReturnType<typeof ap.execute>, Promise<Result<string, import('./validation').Issues<Own<{ tooShort: { value: string, minimum: number } }>>>>>>
+	type _Async = Check<Eq<ReturnType<typeof ap.execute>, Promise<Result<string, import('./validation').Issues<Own<{ notMinLength: { value: string, minimum: 1, length: number } }>>>>>>
 	assert.deepEqual(await ap.execute(null), success('ok'))
 	if (false) {
 		// @ts-expect-error override cannot change runtime mode
@@ -114,7 +114,7 @@ it('author-owned fluent types and trusted override boundary', async () => {
 		.minLength(1)
 	const on = ob.input()
 		.echo(1)
-	type _OS = Check<Eq<ReturnType<typeof os.execute>, Result<string, import('./validation').Issues<Own<{ tooShort: { value: string, minimum: number } }>>>>>
+	type _OS = Check<Eq<ReturnType<typeof os.execute>, Result<string, import('./validation').Issues<Own<{ notMinLength: { value: string, minimum: 1, length: number } }>>>>>
 	type _ON = Check<Eq<ReturnType<typeof on.execute>, Result<number, never>>>
 	assert.deepEqual(os.execute(null), success('x'))
 	assert.deepEqual(on.execute(null), success(1))

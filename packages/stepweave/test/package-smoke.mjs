@@ -86,7 +86,7 @@ try {
 	writeFileSync(join(work, 'core.mts'), `
 import {createBuilder, createPipeline, success, type Result, type Step} from 'stepweave'
 import {trim} from 'stepweave/steps'
-import {string, literal, object, array, union, minLength, number, bigint, boolean, symbol, never, unknown, atLeast, atMost, greaterThan, lessThan, finite, integer, safeInteger, isNaN, multipleOf, type Issues} from 'stepweave/validation'
+import {string, literal, object, array, union, minLength, maxLength, length, minSize, maxSize, size, empty, notEmpty, number, bigint, boolean, symbol, never, unknown, atLeast, atMost, greaterThan, lessThan, finite, integer, safeInteger, isNaN, multipleOf, type Issues} from 'stepweave/validation'
 const p=createPipeline({mode:'sync',steps:[string(),trim(),minLength(2)]})
 const q=createBuilder({mode:'sync'}).input<readonly [1,2]>().use(minLength(2))
 const s:Result<readonly [1,2],unknown>=q.execute([1,2])
@@ -98,6 +98,23 @@ const g=fluent.input().object({name:string(),items:array(literal(2)),kind:union(
 type Eq<A,B>=(<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2)?true:false
 type Check<T extends true>=T
 type _F=Check<Eq<Extract<ReturnType<typeof f.execute>,{ok:true}>['value'],'ok'>>
+type _MinLength=Check<Eq<ReturnType<typeof f.execute>,Result<'ok',Issues<{readonly code:'notLiteral',readonly payload:{value:unknown,expected:'ok'}}> | Issues<{readonly code:'notMinLength',readonly payload:{value:'ok',minimum:2,length:number}}>>>>
+const measurements=createBuilder({mode:'sync',methods:{minLength,maxLength,length,minSize,maxSize,size,empty,notEmpty}})
+const sized=measurements.input<Set<number>>().minSize(1).maxSize(3).size(2).notEmpty('size')
+const directEmpty=empty('length').run(success('' as const))
+type _Empty=Check<Eq<typeof directEmpty,Result<'',Issues<{readonly code:'notEmpty',readonly payload:{value:'',property:'length',observed:number}}>>>>
+const emptyFluent=measurements.input<''>().empty('length')
+type _EmptyFluent=Check<Eq<ReturnType<typeof emptyFluent.execute>,typeof directEmpty>>
+const lengthChain=measurements.input<string>().minLength(1).maxLength(3).length(2).notEmpty('length')
+const key='length' as 'length'|'size'
+// @ts-expect-error dynamically selected key requires both properties
+empty(key).run(success(''))
+// @ts-expect-error dynamically selected key requires both properties
+measurements.input<string>().empty(key)
+// @ts-expect-error incompatible key
+measurements.input<Set<number>>().notEmpty('length')
+// @ts-expect-error incompatible measurement
+measurements.input<number>().minLength(1)
 type _G=Check<Eq<Extract<ReturnType<typeof g.execute>,{ok:true}>['value'],{name:string;items:2[];kind:'a'|'b'}>>
 type Cause<K extends string>={readonly code:K,readonly payload:{value:unknown}}
 const primitives=createBuilder({mode:'sync',methods:{number,bigint,boolean,symbol,never,unknown,array}})
@@ -292,15 +309,21 @@ void [p,s,v]
 import assert from 'node:assert/strict'
 import { createBuilder, createPipeline, success, transformToResult } from 'stepweave'
 import { trim } from 'stepweave/steps'
-import { string, minLength, object, literal, union, array, number, multipleOf } from 'stepweave/validation'
+import { string, minLength, object, literal, union, array, number, multipleOf, empty, notEmpty, size } from 'stepweave/validation'
 import { toStandardSchema } from 'stepweave/standard-schema'
 const p=createPipeline({mode:'sync',steps:[string(),trim(),minLength(2)]})
 assert.deepEqual(p.execute(' ok '),success('ok'))
 assert.deepEqual(object({kind:union([literal('a'),literal('b')])}).run(success({kind:'b'})),success({kind:'b'}))
-assert.deepEqual(toStandardSchema(p, i=>i.cause.code)['~standard'].validate('x'),{issues:[{message:'tooShort',path:[]}]})
+assert.deepEqual(toStandardSchema(p, i=>i.cause.code)['~standard'].validate('x'),{issues:[{message:'notMinLength',path:[]}]})
 const fluent=createBuilder({mode:'sync',methods:{string,trim,minLength,literal,object,array,union}})
 assert.deepEqual(fluent.input().string().trim().minLength(2).execute(' ok '),success('ok'))
 assert.deepEqual(fluent.input().object({kind:union([literal('a'),literal('b')]),tags:array(string())}).execute({kind:'a',tags:['x']}),success({kind:'a',tags:['x']}))
+assert.deepEqual(minLength(3).run(success('ab')),{ok:false,error:[{path:[],cause:{code:'notMinLength',payload:{value:'ab',minimum:3,length:2}}}]})
+const dual={length:1,size:0}
+assert.deepEqual(empty('size').run(success(dual)),success(dual))
+assert.deepEqual(empty('length').run(success(dual)),{ok:false,error:[{path:[],cause:{code:'notEmpty',payload:{value:dual,property:'length',observed:1}}}]})
+assert.deepEqual(notEmpty('length').run(success(dual)),success(dual))
+assert.deepEqual(size(1).run(success(new Set([1]))),success(new Set([1])))
 const numericPipeline=createPipeline({mode:'sync',steps:[number(),multipleOf(0.1)]})
 assert.deepEqual(numericPipeline.execute(0.3),success(0.3))
 assert.deepEqual(numericPipeline.execute(0.1+0.2),{ok:false,error:[{path:[],cause:{code:'notMultipleOf',payload:{value:0.30000000000000004,divisor:0.1}}}]})

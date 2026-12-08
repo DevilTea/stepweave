@@ -24,8 +24,29 @@
         "text": "length",
         "items": [
           {
+            "text": "length",
+            "link": "/reference/validation/length/length"
+          },
+          {
+            "text": "maxLength",
+            "link": "/reference/validation/length/maxLength"
+          },
+          {
             "text": "minLength",
             "link": "/reference/validation/length/minLength"
+          }
+        ]
+      },
+      {
+        "text": "measurement",
+        "items": [
+          {
+            "text": "empty",
+            "link": "/reference/validation/measurement/empty"
+          },
+          {
+            "text": "notEmpty",
+            "link": "/reference/validation/measurement/notEmpty"
           }
         ]
       },
@@ -104,6 +125,23 @@
           {
             "text": "unknown",
             "link": "/reference/validation/primitives/unknown"
+          }
+        ]
+      },
+      {
+        "text": "size",
+        "items": [
+          {
+            "text": "maxSize",
+            "link": "/reference/validation/size/maxSize"
+          },
+          {
+            "text": "minSize",
+            "link": "/reference/validation/size/minSize"
+          },
+          {
+            "text": "size",
+            "link": "/reference/validation/size/size"
           }
         ]
       },

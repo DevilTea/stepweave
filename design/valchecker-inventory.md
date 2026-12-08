@@ -3,6 +3,7 @@
 Status: initial inventory only. The exact inventory was verified against 115 Step Unit implementations at [Valchecker 38a7163](https://github.com/DevilTea/valchecker/tree/38a71630495b4a0f23bcc04d501810cfcd9e7b6c/packages/internal/src/steps). Group labels derive from the legacy Step documentation metadata. The mappings and migration order below are research candidates, not approved public contracts or claims of behavioral equivalence. Detailed source/tests/failure payload audit remains per group.
 Update: PM1–PM4 are accepted and implemented locally; see [primitive migration](primitive-migration.md). The tables below preserve the original 115-unit classification, not the current remaining count.
 NR1–NR3 migrate eight numeric refinement units; MO1 migrates the ninth, multipleOf, with intentional exact canonical decimal semantics. See [numeric refinement migration](numeric-refinements.md) and [divisibility contract research](divisibility-contract.md).
+LR1–LR3 migrate seven additional measurement units and revise the existing minLength contract; see [measurement refinement research](measurement-refinements.md).
 
 ## Existing concepts (8)
 
@@ -65,7 +66,7 @@ NR1–NR3 migrate eight numeric refinement units; MO1 migrates the ninth, multip
 
 ## Known differences, verified from source
 
-- Legacy `isLengthAtLeast` captures the observed length in its failure payload. Current `minLength` reports value and minimum only. Do not infer compatibility from the similar predicate.
+- Legacy `isLengthAtLeast` captures the observed length in its failure payload. The initial Stepweave `minLength` reported value and minimum only; LR1 restores the observed length and exact bound type, using the new notMinLength code. Do not infer compatibility from the similar predicate.
 - Legacy `array`, `object`, and `union` accept potentially async children and expose a maybe-async operation mode; the current Stepweave built-ins are explicitly sync. Legacy structural options and message handling differ. Do not silently introduce implicit async or copy the old Result representation.
 - Legacy `number` accepts every JavaScript number including NaN and infinities; finite/integer checks are separate. Preserve the distinction if this semantic candidate is accepted.
 - Legacy `isMultipleOf` has an explicit finite-number tolerance algorithm and separate bigint behavior. It is not a trivial remainder predicate; audit edge cases before implementing.
