@@ -72,6 +72,8 @@ LR1–LR3 migrate seven additional measurement units and revise the existing min
 - Legacy `isMultipleOf` has an explicit finite-number tolerance algorithm and separate bigint behavior. It is not a trivial remainder predicate; audit edge cases before implementing.
 - Legacy `generic` can defer schema construction at execution time; a configured Stepweave Definition owns its runtime association, so recursion requires a dedicated design review.
 
+- MR1–MR4 replace legacy inclusion dispatch with includes, has and hasValue; add startsWith, endsWith and matches. RegExp configuration is snapshotted to source/flags while preserving literal authoring syntax.
+
 ## Suggested migration order (not approved yet)
 
 1. Primitive predicates: bigint, boolean, number, null, undefined, symbol, never. Validate the distinction between accepting all numbers and refining finite/safe/integer numbers. Also review literal equality semantics and failure names independently from legacy message IDs.

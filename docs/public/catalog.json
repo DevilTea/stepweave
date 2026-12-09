@@ -105,6 +105,54 @@
   },
   {
     "domain": "validation",
+    "group": "membership",
+    "name": "has",
+    "mode": "sync",
+    "description": "Has",
+    "ownFailures": {
+      "notHas": {
+        "description": "Not present"
+      }
+    },
+    "signatures": [
+      "<const A extends [expected: unknown]>(...params: A): DependentStep<AtArgs<Has, A>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "membership",
+    "name": "hasValue",
+    "mode": "sync",
+    "description": "Has value",
+    "ownFailures": {
+      "notHasValue": {
+        "description": "Value not present"
+      }
+    },
+    "signatures": [
+      "<const A extends [expected: unknown]>(...params: A): DependentStep<AtArgs<HasValue, A>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "membership",
+    "name": "includes",
+    "mode": "sync",
+    "description": "Includes",
+    "ownFailures": {
+      "notIncludes": {
+        "description": "Not included"
+      }
+    },
+    "signatures": [
+      "<const A extends [expected: unknown, position?: number | undefined]>(...params: A): DependentStep<AtArgs<Includes, A>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
     "group": "numeric",
     "name": "atLeast",
     "mode": "sync",
@@ -472,5 +520,53 @@
       "0",
       "1"
     ]
+  },
+  {
+    "domain": "validation",
+    "group": "text",
+    "name": "endsWith",
+    "mode": "sync",
+    "description": "Ends with",
+    "ownFailures": {
+      "notEndsWith": {
+        "description": "Suffix mismatch"
+      }
+    },
+    "signatures": [
+      "<const A extends [suffix: string, endPosition?: number | undefined]>(...params: A): DependentStep<AtArgs<EndsWith, A>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "text",
+    "name": "matches",
+    "mode": "sync",
+    "description": "Pattern matching",
+    "ownFailures": {
+      "notMatches": {
+        "description": "Pattern mismatch"
+      }
+    },
+    "signatures": [
+      "(pattern: RegExp): DependentStep<MatchContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "text",
+    "name": "startsWith",
+    "mode": "sync",
+    "description": "Starts with",
+    "ownFailures": {
+      "notStartsWith": {
+        "description": "Prefix mismatch"
+      }
+    },
+    "signatures": [
+      "<const A extends [prefix: string, position?: number | undefined]>(...params: A): DependentStep<AtArgs<StartsWith, A>, \"sync\">"
+    ],
+    "representativeChildRoles": []
   }
 ]

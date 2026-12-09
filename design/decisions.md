@@ -63,3 +63,12 @@ See [divisibility contract research](divisibility-contract.md) for evidence and 
 - LR3: keep each contract and factory explicit; share only private measurement capability types. Use ArgumentsDependent + Dependent with inferred fluent types; selected-key implementation has a localized generic key assertion, not a public override. No Core or new public measurement abstraction. Structural JavaScript length is not universally equivalent to JSON Schema string length.
 
 See [measurement refinement research](measurement-refinements.md) for evidence and tradeoffs.
+
+## Membership and text refinements (MR1–MR4; accepted 2026-12-09)
+
+- MR1: synchronous identity refinements includes(expected, position?) and has(expected) delegate to structural function-property capabilities, checking the operand against the receiver contravariantly. Preserve receiver binding, native semantics and omitted argument arity. Fail with notIncludes: { value, expected, position } and notHas: { value, expected }.
+- MR2: hasValue(expected) scans finite values(): Iterable<unknown> once using SameValueZero; accept any expected value, preserve identity, and declare notHasValue: { value, expected }. No deep equality or narrowing.
+- MR3 (revised): startsWith(prefix, position?) and endsWith(suffix, endPosition?) delegate to native string methods, retain input and argument types, and declare notStartsWith/notEndsWith. matches(pattern: RegExp) accepts a same-realm RegExp and captures source and flags once at configuration. Only the normalized string tuple belongs in Definition.params; privately compile from that snapshot and reset lastIndex to zero per execution. Declare notMatches: { value, source: string, flags: string }; reject invalid pattern configuration with exceptions. No caller RegExp is held or mutated. No direct string overload or general snapshot API.
+- MR4: infer fluent signatures from existing dependent contracts; share private search and optional argument type helpers. The normalized matches factory uses a private registered authoring adapter, not a Core API change. Definition params are not universally public factory arguments or portable JSON.
+
+See [membership and text refinement research](membership-text-refinements.md) for evidence and tradeoffs; the revised MR3 supersedes the original string/flags proposal.
