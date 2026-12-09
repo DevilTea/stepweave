@@ -120,6 +120,10 @@
             "link": "/reference/validation/primitives/boolean"
           },
           {
+            "text": "defined",
+            "link": "/reference/validation/primitives/defined"
+          },
+          {
             "text": "literal",
             "link": "/reference/validation/primitives/literal"
           },
@@ -128,8 +132,20 @@
             "link": "/reference/validation/primitives/never"
           },
           {
+            "text": "nonNull",
+            "link": "/reference/validation/primitives/nonNull"
+          },
+          {
+            "text": "nonNullish",
+            "link": "/reference/validation/primitives/nonNullish"
+          },
+          {
             "text": "number",
             "link": "/reference/validation/primitives/number"
+          },
+          {
+            "text": "oneOf",
+            "link": "/reference/validation/primitives/oneOf"
           },
           {
             "text": "string",

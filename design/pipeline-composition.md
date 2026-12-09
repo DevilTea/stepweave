@@ -1,6 +1,6 @@
 # Direct Pipeline composition research
 
-Status: proposed refinement of EN4 (2026-12-09). User direction: research accepting Pipeline directly in composition, without a callback authoring form. Baselines: Stepweave main 7fe176c; equality-narrowing research 1bec1c2. No production implementation or new accepted contract yet.
+Status: accepted 2026-12-09 (PC1–PC3). Historical research below; production implementation integrates EN4. Research baselines: Stepweave main 7fe176c; equality-narrowing research 1bec1c2.
 
 ## PC1 — Direct configured Pipeline as validation child
 
@@ -8,11 +8,15 @@ Recommend accepting the existing configured synchronous Step or Pipeline (includ
 
 ```ts
 const v = createBuilder({
-  mode: 'sync',
-  methods: { string, trim, minLength, array, object, union, literal },
+	mode: 'sync',
+	methods: { string, trim, minLength, array, object, union, literal },
 })
-const name = v.input().string().trim().minLength(3)
-const items = v.input().array(name)
+const name = v.input()
+	.string()
+	.trim()
+	.minLength(3)
+const items = v.input()
+	.array(name)
 const person = object({ name, status: literal('active') })
 const alternative = union([literal('auto'), name])
 const plain = array(createPipeline({ mode: 'sync', steps: [string(), trim()] }))

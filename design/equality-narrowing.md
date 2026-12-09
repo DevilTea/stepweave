@@ -1,6 +1,6 @@
 # Equality and narrowing research
 
-Status: proposed, not accepted (2026-12-09). Baselines: Stepweave main 7fe176c; Valchecker 38a71630495b4a0f23bcc04d501810cfcd9e7b6c.
+Status: accepted 2026-12-09 (EN1–EN4). Historical research below; production implementation follows the accepted contracts. Research baselines: Stepweave main 7fe176c; Valchecker 38a71630495b4a0f23bcc04d501810cfcd9e7b6c.
 
 ## Legacy and current contracts
 

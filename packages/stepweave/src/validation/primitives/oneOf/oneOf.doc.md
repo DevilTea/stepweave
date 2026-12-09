@@ -1,0 +1,1 @@
+Accepts a nonempty list of primitive expectations using Object.is. Narrows the current input to the union of expectations; preserves signed zero, NaN and symbol identity. Candidate order and duplicates are retained; invalid configuration throws TypeError.

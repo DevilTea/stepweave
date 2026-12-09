@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { createPipeline } from 'stepweave'
 import { array, string } from 'stepweave/validation'
 
-const step = array(string(), 'collect-all')
+const item = createPipeline({ mode: 'sync', steps: [string()] })
+const step = array(item, 'collect-all')
 const pipeline = createPipeline({ mode: 'sync', steps: [step] })
 const result = pipeline.execute(['a', 'b'])
 // #endregion usage

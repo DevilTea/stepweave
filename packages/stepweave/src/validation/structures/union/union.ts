@@ -1,11 +1,12 @@
 import type { Bound, Configured, ErrorOf, FinalError, Generic, Output, Step } from '../../../index'
 import type { FluentOverride, Next } from '../../../internal/pipeline'
 import type { Issues, ValidationContract } from '../../../validation-authoring'
-import type { Cause, ValidationChild } from '../../shared'
+import type { Cause, ChildStep, ValidationChild } from '../../shared'
 import { createValidationStepFactory, flattenIssues, prependBranch } from '../../../validation-authoring'
+import { normalizeValidationChild } from '../../shared'
 
 type Branches = readonly [ValidationChild, ...ValidationChild[]]
-type BranchOutput<B extends Branches> = B[number] extends infer S ? S extends Step<unknown, infer O, unknown> ? O : never : never
+type BranchOutput<B extends Branches> = Output<ChildStep<B[number]>>
 type UnionChildren<O, C> = Readonly<Record<string, Step<unknown, O, Issues<C>>>>
 interface UnionContract extends ValidationContract, Generic<{ O: unknown, C: unknown }> {
 	input: unknown
@@ -27,7 +28,7 @@ export const union = /* @__PURE__ */ createValidationStepFactory('union', { mode
 		for (let i = 0; i < branches.length; i++) {
 			if (!Object.hasOwn(branches, i))
 				throw new TypeError('Expected nonempty dense branches')
-			entries[String(i)] = branches[i] as Step<unknown, O, Issues<C>>
+			entries[String(i)] = normalizeValidationChild(branches[i]!) as Step<unknown, O, Issues<C>>
 		}
 		const keys = Object.keys(entries)
 		return step<{ O: O, C: C }>({ children: entries, execute: ({ value, success, failWith, children }) => {

@@ -84,9 +84,9 @@ try {
 	process.stdout.write(`Verified ${examples.length} documentation examples against exact tarball.\n`)
 
 	writeFileSync(join(work, 'core.mts'), `
-import {createBuilder, createPipeline, success, type Result, type Step} from 'stepweave'
+import {createBuilder, createPipeline, success, type Result, type Step, type Input, type Output, type ErrorOf} from 'stepweave'
 import {trim} from 'stepweave/steps'
-import {string, literal, object, array, union, minLength, maxLength, length, minSize, maxSize, size, empty, notEmpty, includes, has, hasValue, startsWith, endsWith, matches, number, bigint, boolean, symbol, never, unknown, atLeast, atMost, greaterThan, lessThan, finite, integer, safeInteger, isNaN, multipleOf, type Issues} from 'stepweave/validation'
+import {defined, nonNull, nonNullish, oneOf, string, literal, object, array, union, minLength, maxLength, length, minSize, maxSize, size, empty, notEmpty, includes, has, hasValue, startsWith, endsWith, matches, number, bigint, boolean, symbol, never, unknown, atLeast, atMost, greaterThan, lessThan, finite, integer, safeInteger, isNaN, multipleOf, type Issues} from 'stepweave/validation'
 const p=createPipeline({mode:'sync',steps:[string(),trim(),minLength(2)]})
 const q=createBuilder({mode:'sync'}).input<readonly [1,2]>().use(minLength(2))
 const s:Result<readonly [1,2],unknown>=q.execute([1,2])
@@ -97,8 +97,46 @@ const f=fluent.input().literal('ok').minLength(2)
 const g=fluent.input().object({name:string(),items:array(literal(2)),kind:union([literal('a'),literal('b')])})
 type Eq<A,B>=(<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2)?true:false
 type Check<T extends true>=T
+const directChild=fluent.input().string().trim().minLength(3)
+const pipelineDirectArray=array(directChild)
+const pipelineExplicitArray=array(directChild.asStep())
+type _PipelineDirectArray=Check<Eq<typeof pipelineDirectArray,typeof pipelineExplicitArray>>
+const fluentArray=fluent.input().array(directChild)
+const explicitFluentArray=fluent.input().array(directChild.asStep())
+type _DirectFluentArray=Check<Eq<ReturnType<typeof fluentArray.execute>,ReturnType<typeof explicitFluentArray.execute>>>
+const noFailureArray=array(fluent.input())
+type _NoFailureArray=Check<Eq<typeof noFailureArray,ReturnType<typeof array<unknown,never>>>>
+const directObject=object({name:directChild,kind:literal('a')})
+const explicitObject=object({name:directChild.asStep(),kind:literal('a')})
+type _DirectObject=Check<Eq<ReturnType<typeof directObject.run>,ReturnType<typeof explicitObject.run>>>
+const directUnion=union([number(),directChild])
+const explicitUnion=union([number(),directChild.asStep()])
+type _DirectUnion=Check<Eq<ReturnType<typeof directUnion.run>,ReturnType<typeof explicitUnion.run>>>
+// @ts-expect-error typed input is not unknown
+array(fluent.input<string>().trim())
+// @ts-expect-error async Pipeline not accepted
+array(createBuilder({mode:'async'}).input())
+// @ts-expect-error non-validation failures not accepted
+array(fluent.input().transformToResult(()=>({ok:false,error:'bad'} as const)))
 type _F=Check<Eq<Extract<ReturnType<typeof f.execute>,{ok:true}>['value'],'ok'>>
 type _MinLength=Check<Eq<ReturnType<typeof f.execute>,Result<'ok',Issues<{readonly code:'notLiteral',readonly payload:{value:unknown,expected:'ok'}}> | Issues<{readonly code:'notMinLength',readonly payload:{value:'ok',minimum:2,length:number}}>>>>
+const equality=createBuilder({mode:'sync',methods:{defined,nonNull,nonNullish,oneOf,literal,array,object,union}})
+const narrowed=equality.input<'a'|'b'|null>().nonNullish().literal('a' as string)
+type _Narrow=Check<Eq<Extract<ReturnType<typeof narrowed.execute>,{ok:true}>['value'],'a'|'b'>>
+const candidate=oneOf('a',2)
+type _CandidateInput=Check<Eq<Input<typeof candidate>,unknown>>
+type _CandidateOutput=Check<Eq<Output<typeof candidate>,'a'|2>>
+type _CandidateError=Check<Eq<ErrorOf<typeof candidate>,Issues<{readonly code:'notOneOf',readonly payload:{value:unknown,expectedValues:readonly ('a'|2)[]}}>>>
+const mixedShape=object({entry:array(candidate), name:directChild, data:nonNullish()})
+type _MixedShape=Check<Eq<Output<typeof mixedShape>,{entry:('a'|2)[],name:string,data:NonNullable<unknown>}>>
+const mixedUnion=equality.input().union([literal('a'),equality.input().oneOf(2,3)])
+type _MixedUnion=Check<Eq<Extract<ReturnType<typeof mixedUnion.execute>,{ok:true}>['value'],'a'|2|3>>
+// @ts-expect-error nonempty candidates required
+oneOf()
+// @ts-expect-error primitive candidates only
+literal({})
+// @ts-expect-error unknown-input children cannot require length
+array(minLength(2))
 const measurements=createBuilder({mode:'sync',methods:{minLength,maxLength,length,minSize,maxSize,size,empty,notEmpty}})
 const sized=measurements.input<Set<number>>().minSize(1).maxSize(3).size(2).notEmpty('size')
 const directEmpty=empty('length').run(success('' as const))
@@ -333,7 +371,7 @@ void [p,s,v]
 import assert from 'node:assert/strict'
 import { createBuilder, createPipeline, success, transformToResult } from 'stepweave'
 import { trim } from 'stepweave/steps'
-import { string, minLength, object, literal, union, array, number, multipleOf, empty, notEmpty, size, includes, has, hasValue, startsWith, endsWith, matches } from 'stepweave/validation'
+import { defined, nonNull, nonNullish, oneOf, string, minLength, object, literal, union, array, number, multipleOf, empty, notEmpty, size, includes, has, hasValue, startsWith, endsWith, matches } from 'stepweave/validation'
 import { toStandardSchema } from 'stepweave/standard-schema'
 const p=createPipeline({mode:'sync',steps:[string(),trim(),minLength(2)]})
 assert.deepEqual(p.execute(' ok '),success('ok'))
@@ -341,6 +379,20 @@ assert.deepEqual(object({kind:union([literal('a'),literal('b')])}).run(success({
 assert.deepEqual(toStandardSchema(p, i=>i.cause.code)['~standard'].validate('x'),{issues:[{message:'notMinLength',path:[]}]})
 const fluent=createBuilder({mode:'sync',methods:{string,trim,minLength,literal,object,array,union}})
 assert.deepEqual(fluent.input().string().trim().minLength(2).execute(' ok '),success('ok'))
+const directChild=fluent.input().string().trim().minLength(3)
+assert.deepEqual(fluent.input().array(directChild).execute([' abc ']),success(['abc']))
+assert.deepEqual(array(directChild).run(success([' x '])),array(directChild.asStep()).run(success([' x '])))
+assert.deepEqual(object({name:directChild}).run(success({name:' abc '})),success({name:'abc'}))
+assert.deepEqual(union([literal('auto'),directChild]).run(success(' abc ')),success('abc'))
+assert.throws(()=>array({...directChild}),/unowned configured Step/)
+assert.deepEqual(array(oneOf('a',2)).run(success(['a',2])),success(['a',2]))
+assert.deepEqual(object({data:nonNullish(),name:directChild}).run(success({data:0,name:' abc '})),success({data:0,name:'abc'}))
+assert.throws(()=>array({...literal(1)}),/unowned configured Step/)
+assert.throws(()=>literal(),TypeError)
+assert.throws(()=>oneOf(),TypeError)
+assert.equal(oneOf(NaN,-0).run(success(0)).ok,false)
+assert.deepEqual(defined().run(success(null)),success(null))
+assert.deepEqual(nonNull().run(success(undefined)),success(undefined))
 assert.deepEqual(fluent.input().object({kind:union([literal('a'),literal('b')]),tags:array(string())}).execute({kind:'a',tags:['x']}),success({kind:'a',tags:['x']}))
 assert.deepEqual(minLength(3).run(success('ab')),{ok:false,error:[{path:[],cause:{code:'notMinLength',payload:{value:'ab',minimum:3,length:2}}}]})
 const dual={length:1,size:0}
@@ -382,9 +434,13 @@ assert.deepEqual(createBuilder({mode:'sync',methods:{multipleOf}}).input().use(n
 const owned=string()
 assert.throws(()=>createPipeline({mode:'sync',steps:[{...owned}]}),/unowned configured Step/)
 assert.throws(()=>array({...owned}),/unowned configured Step/)
-const {string:foreignString}=await import('./foreign-dist/validation.mjs')
+const {string:foreignString,literal:foreignLiteral}=await import('./foreign-dist/validation.mjs')
 assert.throws(()=>createPipeline({mode:'sync',steps:[foreignString()]}),/unowned configured Step/)
 assert.throws(()=>array(foreignString()),/unowned configured Step/)
+assert.throws(()=>array(foreignLiteral(1)),/unowned configured Step/)
+const {createPipeline:foreignPipeline}=await import('./foreign-dist/index.mjs')
+const foreignChild=foreignPipeline({mode:'sync',steps:[foreignString()]})
+assert.throws(()=>array(foreignChild),/unowned configured Step/)
 assert.deepEqual(createPipeline({mode:'sync',steps:[transformToResult(x=>foreignString().run(success(x)))]}).execute('x'),success('x'))
 assert.equal('getOperationIdentity' in await import('stepweave'),false)
 assert.equal('fromFactory' in await import('stepweave'),false)

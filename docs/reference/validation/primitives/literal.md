@@ -2,7 +2,7 @@
 
 Expected literal
 
-Compares a value with the configured literal using Object.is.
+Compares a primitive value with the configured literal using Object.is. Narrows the current input to its intersection with the expected type, preserving the original value (including signed zero, NaN, and symbol identity). Explicit undefined is valid; missing arguments, extra arguments or nonprimitive expectations throw TypeError.
 
 **Execution mode:** sync
 
@@ -20,7 +20,7 @@ const result = pipeline.execute('a')
 ## Factory signature
 
 ```ts
-<const A extends [expected: Literal]>(...params: A): Step<unknown, (readonly unknown[] & A)[0], Issues<{ readonly code: "notLiteral"; readonly payload: { value: unknown; expected: (readonly unknown[] & A)[0]; }; }>, "sync">
+<const A extends [expected: Primitive]>(...params: A): DependentStep<AtArgs<LiteralContract, A>, "sync">
 ```
 
 ## Own failures

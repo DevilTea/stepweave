@@ -72,3 +72,18 @@ See [measurement refinement research](measurement-refinements.md) for evidence a
 - MR4: infer fluent signatures from existing dependent contracts; share private search and optional argument type helpers. The normalized matches factory uses a private registered authoring adapter, not a Core API change. Definition params are not universally public factory arguments or portable JSON.
 
 See [membership and text refinement research](membership-text-refinements.md) for evidence and tradeoffs; the revised MR3 supersedes the original string/flags proposal.
+
+## Equality and narrowing (EN1–EN4; accepted 2026-12-09)
+
+- EN1: synchronous dependent defined, nonNull and nonNullish accept unknown input and intersect the current input with the domain excluding undefined, null or both respectively. Treat any as unknown for narrowing. Declare notDefined, notNonNull and notNonNullish with exact rejected-value payloads. Preserve falsy values and identity.
+- EN2: literal(expected) becomes a dependent primitive equality predicate, using Object.is and retaining the original value. Output intersects the current input with the expectation; unrelated primitive comparisons may produce never. Keep notLiteral with typed value and expected. Reject wrong arity and nonprimitive configuration; explicit undefined is valid. No separate equalTo.
+- EN3: oneOf(first, ...rest) uses Object.is with a nonempty primitive tuple, preserving candidate order, duplicates and signed-zero distinction. Declare notOneOf with typed value and frozen expectedValues snapshot; output intersects current input with the candidate union. Reject invalid configuration.
+- EN4: public Input/Output/ErrorOf inspect dependent Steps at their declared input bound. Validation composition accepts branded dependent Steps admitting unknown and specializes once with forInput; check original ownership first. General Core composition still requires its existing Step contracts.
+
+## Direct Pipeline composition (PC1–PC3; accepted 2026-12-09)
+
+- PC1: array/object/union accept configured sync Pipeline and Builder children directly, with unknown input and Issues or never errors. Keep explicit asStep compatibility; no callback form or implicit promotion to async.
+- PC2: recognize owned Pipelines and Builders before normalizing once at configuration via asStep. Share the validation child normalization boundary with EN4. Preserve nested Definitions and execution associations; raw outer params need not equal the explicit asStep invocation or be JSON portable. Reject foreign, copied and fabricated objects.
+- PC3: infer the whole child then extract default-bound output and distributive cause union. Preserve array's explicit output/error overload and existing Core authoring boundaries.
+
+See [equality narrowing](equality-narrowing.md) and [Pipeline composition](pipeline-composition.md) for design evidence.

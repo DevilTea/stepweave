@@ -330,6 +330,22 @@
   {
     "domain": "validation",
     "group": "primitives",
+    "name": "defined",
+    "mode": "sync",
+    "description": "Defined",
+    "ownFailures": {
+      "notDefined": {
+        "description": "Expected defined"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<DefinedContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "primitives",
     "name": "literal",
     "mode": "sync",
     "description": "Expected literal",
@@ -339,7 +355,7 @@
       }
     },
     "signatures": [
-      "<const A extends [expected: Literal]>(...params: A): Step<unknown, (readonly unknown[] & A)[0], Issues<{ readonly code: \"notLiteral\"; readonly payload: { value: unknown; expected: (readonly unknown[] & A)[0]; }; }>, \"sync\">"
+      "<const A extends [expected: Primitive]>(...params: A): DependentStep<AtArgs<LiteralContract, A>, \"sync\">"
     ],
     "representativeChildRoles": []
   },
@@ -362,6 +378,38 @@
   {
     "domain": "validation",
     "group": "primitives",
+    "name": "nonNull",
+    "mode": "sync",
+    "description": "Non-null",
+    "ownFailures": {
+      "notNonNull": {
+        "description": "Expected non-null"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<NonNullContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "primitives",
+    "name": "nonNullish",
+    "mode": "sync",
+    "description": "Non-nullish",
+    "ownFailures": {
+      "notNonNullish": {
+        "description": "Expected non-nullish"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<NonNullishContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "primitives",
     "name": "number",
     "mode": "sync",
     "description": "Number",
@@ -372,6 +420,22 @@
     },
     "signatures": [
       "(): Step<unknown, number, Issues<{ readonly code: \"notNumber\"; readonly payload: { value: unknown; }; }>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "primitives",
+    "name": "oneOf",
+    "mode": "sync",
+    "description": "One of",
+    "ownFailures": {
+      "notOneOf": {
+        "description": "Expected one of"
+      }
+    },
+    "signatures": [
+      "<const A extends [first: Primitive, ...rest: Primitive[]]>(...params: A): DependentStep<AtArgs<OneOfContract, A>, \"sync\">"
     ],
     "representativeChildRoles": []
   },
@@ -479,7 +543,8 @@
       }
     },
     "signatures": [
-      "<O, E = never>(item: Step<unknown, O, Issues<E>, \"sync\">, policy?: Policy | undefined): Step<unknown, O[], Issues<Causes<Bound<ArrayContract, { O: O; E: E; }>>>, \"sync\">"
+      "<const S extends ValidationChild>(item: S, policy?: Policy | undefined): Step<unknown, Output<ChildStep<S>>[], Issues<Causes<Bound<ArrayContract, { O: Output<ChildStep<S>>; E: IssueCause<ErrorOf<ChildStep<S>>>; }>>>, \"sync\">",
+      "<O, E = never>(item: ValidationChild<O, E>, policy?: Policy | undefined): Step<unknown, O[], Issues<Causes<Bound<ArrayContract, { O: O; E: E; }>>>, \"sync\">"
     ],
     "representativeChildRoles": [
       "item"
@@ -500,7 +565,7 @@
       }
     },
     "signatures": [
-      "<const S extends Shape>(shape: S, policy?: Policy | undefined): Step<unknown, ShapeOutput<S>, Issues<Causes<Bound<ObjectContract, { O: ShapeOutput<S>; C: IssueCause<ErrorOf<S[keyof S]>>; }>>>, \"sync\">"
+      "<const S extends Shape>(shape: S, policy?: Policy | undefined): Step<unknown, ShapeOutput<S>, Issues<Causes<Bound<ObjectContract, { O: ShapeOutput<S>; C: IssueCause<ErrorOf<ChildStep<S[keyof S]>>>; }>>>, \"sync\">"
     ],
     "representativeChildRoles": [
       "name"
@@ -514,7 +579,7 @@
     "description": "First successful branch",
     "ownFailures": {},
     "signatures": [
-      "<const B extends Branches>(branches: B): Step<unknown, BranchOutput<B>, [IssueCause<ErrorOf<B[number]>>] extends [never] ? never : Issues<IssueCause<ErrorOf<B[number]>>>, \"sync\">"
+      "<const B extends Branches>(branches: B): Step<unknown, Output<ChildStep<B[number]>>, [IssueCause<ErrorOf<ChildStep<B[number]>>>] extends [never] ? never : Issues<IssueCause<ErrorOf<ChildStep<B[number]>>>>, \"sync\">"
     ],
     "representativeChildRoles": [
       "0",

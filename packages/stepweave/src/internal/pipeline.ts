@@ -14,6 +14,14 @@ type Allowed<M extends Mode> = [M] extends ['async'] ? Mode : 'sync'
 type Fold<V, E, M extends Mode, S extends readonly AnyStep[]> = S extends readonly [infer H extends AnyStep, ...infer T extends AnyStep[]] ? H['mode'] extends Allowed<M> ? Apply<V, E, H> extends infer N ? [N] extends [never] ? never : [N] extends [State<infer O, infer F>] ? Fold<O, F, M, T> : never : never : never : State<V, E>
 export interface Pipeline<I, O, E, M extends Mode> { readonly mode: M, readonly definition: PipelineDefinition, execute: (input: I) => Completion<M, Result<O, E>>, asStep: () => Step<I, O, E, M> }
 const nestedPipelineOperation = Symbol('pipeline.asStep')
+const ownedPipelines = new WeakSet<object>()
+function rememberPipeline<P extends object>(pipeline: P): P {
+	ownedPipelines.add(pipeline)
+	return pipeline
+}
+export function isOwnedPipeline(value: object): boolean {
+	return ownedPipelines.has(value)
+}
 function makePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]): Pipeline<any, any, any, M> {
 	if (mode !== 'sync' && mode !== 'async')
 		throw new TypeError('invalid pipeline mode')
@@ -40,7 +48,7 @@ function makePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]): Pipel
 		return r
 	}
 	const asStep = () => rememberRuntime(Object.freeze({ mode, channel: 'success', definition: Object.freeze({ operation: 'use', mode, channel: 'success', retainFailure: false, failureInventory: 'declared' as const, failures: Object.freeze([]), failurePolicy: 'forward', params: Object.freeze([]), children: Object.freeze([Object.freeze({ role: 'pipeline', definition })]) }), run: (r: Result<unknown, unknown>) => mode === 'async' ? (async () => r.ok ? await execute(r.value) : r)() : r.ok ? execute(r.value) : r }), nestedPipelineOperation) as unknown as Step<any, any, any, M>
-	return Object.freeze({ mode, definition, execute, asStep }) as Pipeline<any, any, any, M>
+	return rememberPipeline(Object.freeze({ mode, definition, execute, asStep })) as Pipeline<any, any, any, M>
 }
 type First<S> = S extends DependentStep<infer F, any> ? InputOf<F> : S extends Step<infer I, any, any, any> ? I : S extends RawStep<infer I, any, any, any, any, any> ? I : never
 export function createPipeline<M extends Mode, const S extends readonly [AnyStep, ...AnyStep[]]>(config: { mode: M, steps: S }&([First<S[0]>] extends [never] ? never : [Fold<First<S[0]>, never, M, S>] extends [never] ? never : unknown)): Pipeline<First<S[0]>, Fold<First<S[0]>, never, M, S>['value'], Fold<First<S[0]>, never, M, S>['error'], M> {
@@ -98,9 +106,9 @@ function createBuilderCore<M extends Mode, const R extends Registry = Record<nev
 			Object.defineProperty(proto, key, { value: entry.method })
 	}
 	function build(steps: readonly AnyStep[]): any {
-		return Object.freeze(Object.assign(Object.create(proto), makePipeline(mode, steps), { use(s: AnyStep) {
+		return rememberPipeline(Object.freeze(Object.assign(Object.create(proto), makePipeline(mode, steps), { use(s: AnyStep) {
 			return build([...steps, s])
-		} }))
+		} })))
 	}
 	return { input: <I = unknown>(): Builder<I, I, never, M, R> => build([]) }
 }

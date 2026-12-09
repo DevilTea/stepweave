@@ -13,6 +13,7 @@ Valchecker is the legacy behavioral reference, not a dependency. Research baseli
 - NR1–NR3 add eight numeric refinements. MO1 adds exact multipleOf; see [numeric refinement migration](numeric-refinements.md) and [divisibility contract research](divisibility-contract.md).
 - LR1–LR3 add seven measurement factories and replace the existing minLength failure contract; see [measurement refinement research](measurement-refinements.md).
 - MR1–MR4 add six membership/text refinements, including normalized RegExp metadata; see [membership and text refinement research](membership-text-refinements.md).
+- EN1–EN4 add defined, nonNull, nonNullish and oneOf, revise literal narrowing and default-bound type inspection; PC1–PC3 admit configured Pipelines and dependent Steps directly as validation children. See [equality narrowing](equality-narrowing.md) and [Pipeline composition](pipeline-composition.md).
 - Standalone Workspace, generated reference and catalog, verified example/packed consumer workflow.
 - Dependency configuration preserves minimum release age, trust no-downgrade and inherited resolutions; initial fresh resolution was blocked by a docsearch trust downgrade. Do not relax the policy.
 
