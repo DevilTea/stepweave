@@ -1,0 +1,220 @@
+import type { Bound, Configured, ErrorOf, Generic, Output, Result, Step } from './index'
+import type { FluentOverride, Next } from './internal/pipeline'
+import type { Policy } from './internal/visit'
+import type { Issues, ValidationContract } from './validation-authoring'
+import type { Cause, ChildStep, ValidationChild } from './validation/shared'
+import { expect, it } from 'vitest'
+import { createBuilder, failure, success } from './index'
+import { visitIndexed } from './internal/visit'
+import { array, boolean, literal, minLength, number, string, union } from './validation'
+import { createValidationStepFactory, flattenIssues, prependPath } from './validation-authoring'
+import { normalizeValidationChild } from './validation/shared'
+
+type Elements = readonly ValidationChild[]
+interface Layout { readonly prefix?: Elements, readonly rest: ValidationChild<readonly unknown[]>, readonly suffix?: Elements }
+type Config = Elements | Layout
+type Segment<S, K extends PropertyKey> = K extends keyof S ? (Extract<S[K], Elements> | (undefined extends S[K] ? readonly [] : never)) : readonly []
+type Prefix<S> = Segment<S, 'prefix'>
+type Suffix<S> = Segment<S, 'suffix'>
+type Outputs<T extends Elements> = { -readonly [K in keyof T]: Output<ChildStep<T[K]>> }
+type Spread<T> = T extends readonly unknown[] ? [...T] : never
+type TupleOutput<S extends Config> = S extends Elements ? Outputs<S> : S extends Layout ? [...Outputs<Prefix<S>>, ...Spread<Output<ChildStep<S['rest']>>>, ...Outputs<Suffix<S>>] : never
+type Kids<S extends Config> = S extends Elements ? S[number] : S extends Layout ? Prefix<S>[number] | Suffix<S>[number] | S['rest'] : never
+interface TupleContract extends ValidationContract, Generic<{ O: unknown, C: unknown }> {
+	input: unknown
+	output: this['generics']['O']
+	failures: {
+		notArray: { value: unknown }
+		notLength: { value: unknown[], expected: number, length: number }
+		notMinLength: { value: unknown[], minimum: number, length: number }
+	}
+	children: Readonly<Record<string, Step<unknown, unknown, Issues<this['generics']['C']>>>>
+	factory: <const S extends Config>(config: S, policy?: Policy) => TupleStep<S>
+}
+type TupleStep<S extends Config> = Configured<Bound<TupleContract, { O: TupleOutput<S>, C: Cause<Kids<S>> }>, 'sync'>
+interface TupleFluent extends FluentOverride { method: <const S extends Config>(config: S, policy?: Policy) => Next<this, Output<TupleStep<S>>, ErrorOf<TupleStep<S>>> }
+const tuple = createValidationStepFactory('tuple-probe', { mode: 'sync' })
+	.description('Tuple probe')
+	.interfaces<TupleContract>()
+	.failures({ notArray: { description: 'array' }, notLength: { description: 'length' }, notMinLength: { description: 'minimum length' } })
+	.implement(({ step }) => <const S extends Config>(config: S, policy: Policy = 'fail-fast') => {
+		type C = Cause<Kids<S>>
+		const isFixed = (c: Config): c is Elements => Array.isArray(c)
+		if (!isFixed(config) && (!config || typeof config !== 'object' || !Object.hasOwn(config, 'rest') || Reflect.ownKeys(config)
+			.some(k => !['prefix', 'suffix', 'rest'].includes(String(k))))) {
+			throw new TypeError('invalid layout')
+		}
+		const prefix = isFixed(config) ? config : config.prefix ?? []
+		const suffix = isFixed(config) ? [] : config.suffix ?? []
+		const rest = isFixed(config) ? undefined : config.rest
+		if (!isFixed(config) && !rest)
+			throw new TypeError('missing rest')
+		if (!Array.isArray(prefix) || !Array.isArray(suffix))
+			throw new TypeError('invalid segments')
+		const p = prefix.length
+		const s = suffix.length
+		const entries: Record<string, Step<unknown, unknown, Issues<C>>> = {}
+		const add = (part: string, children: Elements, count: number) => {
+			for (let i = 0; i < count; i++) {
+				if (!Object.hasOwn(children, i))
+					throw new TypeError('sparse configuration')
+				entries[`${part}:${i}`] = normalizeValidationChild(children[i]!) as Step<unknown, unknown, Issues<C>>
+			}
+		}
+		add('prefix', prefix, p)
+		if (rest)
+			entries.rest = normalizeValidationChild(rest) as Step<unknown, unknown, Issues<C>>
+		add('suffix', suffix, s)
+		return step<{ O: TupleOutput<S>, C: C }>({ children: entries, execute: ({ value, success, fail, failWith, children }) => {
+			if (!Array.isArray(value))
+				return fail('notArray', { value })
+			const length = value.length
+			if (!rest && length !== p)
+				return fail('notLength', { value, expected: p, length })
+			if (rest && length < p + s)
+				return fail('notMinLength', { value, minimum: p + s, length })
+			const out: unknown[] = []
+			const visited = visitIndexed(p + (rest ? 1 : 0) + s, (i) => {
+				if (rest && i === p) {
+					const segment: unknown[] = []
+					for (let j = p; j < length - s; j++) segment.push(value[j])
+					const result = children.rest!(segment)
+					if (!result.ok) {
+						const shift = (issue: Issues<C>[number]) => ({ ...issue, path: typeof issue.path[0] === 'number' ? [p + issue.path[0], ...issue.path.slice(1)] : issue.path, provenance: [{ kind: 'tuple-rest' as const, startIndex: p, endIndexExclusive: length - s }, ...(issue.provenance ?? [])] })
+						const [first, ...tail] = result.error
+						return failure([shift(first), ...tail.map(shift)] as const)
+					}
+					if (!Array.isArray(result.value))
+						throw new TypeError('rest contract violation')
+					const restLength = result.value.length
+					for (let j = 0; j < restLength; j++) out.push(result.value[j])
+				}
+				else {
+					const j = i < p ? i : i - p - 1
+					const index = i < p ? i : length - s + j
+					const result = children[(i < p ? 'prefix:' : 'suffix:') + j]!(value[index])
+					if (!result.ok)
+						return failure(prependPath(index, result.error))
+					out.push(result.value)
+				}
+				return { ok: true, value: undefined } as const
+			}, policy)
+			return visited.ok ? success(out as TupleOutput<S>) : failWith(flattenIssues(visited.error))
+		} })
+	})
+	.fluent<TupleFluent>()
+	.done()
+
+type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+type Check<T extends true> = T
+const v = createBuilder({ tuple, array, string, number, boolean, union, literal, minLength })
+it('fixed, variadic and shape-preserving rest compile and run', () => {
+	const a = v.tuple([v.string(), v.number()])
+	type _A = Check<Eq<Extract<ReturnType<typeof a.execute>, { ok: true }>['value'], [string, number]>>
+	const b = v.tuple({ prefix: [v.string()], rest: v.array(v.boolean()), suffix: [v.number()] })
+	type _B = Check<Eq<Extract<ReturnType<typeof b.execute>, { ok: true }>['value'], [string, ...boolean[], number]>>
+	const c = v.tuple({ rest: v.tuple([v.literal('x'), v.number()]) })
+	type _C = Check<Eq<Extract<ReturnType<typeof c.execute>, { ok: true }>['value'], ['x', number]>>
+	const d = v.tuple({ prefix: [v.string()], rest: v.array(v.number())
+		.transform(xs => xs.length ? [xs.length] as const : [] as const), suffix: [v.boolean()] })
+	type _D = Check<Eq<Extract<ReturnType<typeof d.execute>, { ok: true }>['value'], [string, boolean] | [string, number, boolean]>>
+	const optionalRest = v.array(v.boolean())
+	const optional: { prefix?: readonly [ReturnType<typeof v.string>], rest: typeof optionalRest } = { rest: optionalRest, prefix: [v.string()] }
+	const _optionalP = v.tuple(optional)
+	type _Optional = Check<Eq<Extract<ReturnType<typeof _optionalP.execute>, { ok: true }>['value'], [string, ...boolean[]] | boolean[]>>
+	const e = tuple([])
+	type _E = Check<Eq<Output<typeof e>, []>>
+	const f = v.tuple({ rest: v.union([v.tuple([]), v.tuple([v.boolean()])]) })
+	type _F = Check<Eq<Extract<ReturnType<typeof f.execute>, { ok: true }>['value'], [] | [boolean]>>
+	expect(a.execute(['a', 1]))
+		.toEqual(success(['a', 1]))
+	expect(b.execute(['a', true, false, 1]))
+		.toEqual(success(['a', true, false, 1]))
+	expect(c.execute(['x', 1]))
+		.toEqual(success(['x', 1]))
+	expect(d.execute(['a', 1, 2, 3, true]))
+		.toEqual(success(['a', 3, true]))
+	expect(f.execute([]))
+		.toEqual(success([]))
+	expect(f.execute([true]))
+		.toEqual(success([true]))
+	expect(e.run(success([])))
+		.toEqual(success([]))
+	expect(e.run(success([1])))
+		.toEqual(failure([{ path: [], cause: { code: 'notLength', payload: { value: [1], expected: 0, length: 1 } } }]))
+	expect(b.execute(['a']))
+		.toEqual(failure([{ path: [], cause: { code: 'notMinLength', payload: { value: ['a'], minimum: 2, length: 1 } } }]))
+	if (false) {
+		// @ts-expect-error rest must output array
+		v.tuple({ rest: v.string() })
+		// @ts-expect-error async pipeline
+		v.tuple([v.async()
+			.string()])
+		// @ts-expect-error malformed rest missing
+		v.tuple({ prefix: [v.string()] })
+		// @ts-expect-error tuple elements must be configured child
+		v.tuple(['...'])
+		// @ts-expect-error typed-input-only child
+		v.tuple([v.input<string>()
+			.minLength(1)])
+	}
+})
+it('project failures with absolute indices, preserve rest-level failure and fail-fast', () => {
+	const config = { prefix: [v.string()], rest: v.array(v.boolean(), 'collect-all'), suffix: [v.number()] } as const
+	const p = v.tuple(config, 'collect-all')
+	type _P = Check<Eq<ReturnType<typeof p.execute>, Result<Output<ReturnType<typeof tuple<typeof config>>>, ErrorOf<ReturnType<typeof tuple<typeof config>>>>>>
+	expect(p.execute([1, 'x', 'y', false]))
+		.toEqual(failure([
+			{ path: [0], cause: { code: 'notText', payload: { value: 1 } } },
+			{ path: [1], cause: { code: 'notBoolean', payload: { value: 'x' } }, provenance: [{ kind: 'tuple-rest', startIndex: 1, endIndexExclusive: 3 }] },
+			{ path: [2], cause: { code: 'notBoolean', payload: { value: 'y' } }, provenance: [{ kind: 'tuple-rest', startIndex: 1, endIndexExclusive: 3 }] },
+			{ path: [3], cause: { code: 'notNumber', payload: { value: false } } },
+		]))
+	expect(v.tuple(config)
+		.execute([1, 'x', 'y', false]))
+		.toEqual(failure([{ path: [0], cause: { code: 'notText', payload: { value: 1 } } }]))
+	const rest = v.tuple({ prefix: [v.string()], rest: v.array(v.number())
+		.minLength(1) })
+	expect(rest.execute(['a']))
+		.toEqual(failure([{ path: [], cause: { code: 'notMinLength', payload: { value: [], minimum: 1, length: 0 } }, provenance: [{ kind: 'tuple-rest', startIndex: 1, endIndexExclusive: 1 }] }]))
+	const composed = v.tuple({ prefix: [v.string()], rest: v.array(v.union([v.boolean(), v.number()])) })
+	expect(composed.execute(['a', 'x']))
+		.toEqual(failure([
+			{ path: [1], cause: { code: 'notBoolean', payload: { value: 'x' } }, provenance: [{ kind: 'tuple-rest', startIndex: 1, endIndexExclusive: 2 }, { kind: 'union', branchIndex: 0 }] },
+			{ path: [1], cause: { code: 'notNumber', payload: { value: 'x' } }, provenance: [{ kind: 'tuple-rest', startIndex: 1, endIndexExclusive: 2 }, { kind: 'union', branchIndex: 1 }] },
+		]))
+	expect(() => v.tuple({ rest: v.array(v.boolean()), preffix: [] } as any))
+		.toThrow(/invalid layout/)
+	expect(p.definition.steps[0]!.children.map(c => c.role))
+		.toEqual(['prefix:0', 'rest', 'suffix:0'])
+})
+
+it('configuration is snapshotted and rest output violation is exceptional', () => {
+	const prefix = [string()]
+	const fixed = tuple(prefix)
+	prefix.push(string())
+	expect(fixed.run(success(['a'])))
+		.toEqual(success(['a']))
+	const sparse: ValidationChild[] = []
+	sparse.length = 1
+	expect(() => tuple(sparse))
+		.toThrow(/sparse configuration/)
+	expect(() => tuple({ prefix: [], rest: undefined } as any))
+		.toThrow(/missing rest/)
+	expect(() => tuple({ rest: v.string() } as any)
+		.run(success([]))).not.toThrow() // child fails normally
+	const invalidRest = v.array(v.number())
+		.transform(() => 42)
+	expect(() => tuple({ rest: invalidRest } as any)
+		.run(success([])))
+		.toThrow(/rest contract violation/)
+	const arr = ['a', 1, 2, true]
+	const mutate = v.string()
+		.transform((value) => {
+			arr.push(false)
+			return value
+		})
+	const sliced = v.tuple({ prefix: [mutate], rest: v.array(v.number()), suffix: [v.boolean()] })
+	expect(sliced.execute(arr))
+		.toEqual(success(['a', 1, 2, true]))
+})
