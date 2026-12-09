@@ -40,7 +40,7 @@ it('rejects foreign and copied steps in every composition boundary', () => {
 	const step = string()
 	const foreign = { ...step, run: () => success(123) } as unknown as typeof step
 	assert.throws(() => createPipeline({ mode: 'sync', steps: [foreign] }), /unowned configured Step/)
-	assert.throws(() => createBuilder({ mode: 'sync' })
+	assert.throws(() => createBuilder()
 		.input()
 		.use(foreign), /unowned configured Step/)
 	assert.throws(() => array(foreign), /unowned configured Step/)
@@ -84,6 +84,6 @@ it('distinguishes factory family and configured node identity, including namesak
 	assert.deepEqual(createPipeline({ mode: 'sync', steps: [unionView] })
 		.execute('a'), success('a'))
 })
-it('supports empty builders', () => assert.deepEqual(createBuilder({ mode: 'sync' })
+it('supports empty builders', () => assert.deepEqual(createBuilder()
 	.input<number>()
 	.execute(4), success(4)))

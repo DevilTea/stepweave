@@ -20,23 +20,22 @@ pipeline.execute(' hello ') // { ok: true, value: 'hello' }
 pipeline.definition
 ```
 
-Fluent builders are immutable and already executable. A registry contributes selectively registered methods; it is not a global singleton.
+Builder roots are reusable and immutable, and create independent executable Pipelines. Register only the methods you need; the registry is not a global singleton.
 
 ```ts
 import { createBuilder } from 'stepweave'
 import { trim } from 'stepweave/steps'
 import { minLength, string } from 'stepweave/validation'
 
-const base = createBuilder({
-	mode: 'sync',
-	methods: { string, trim, minLength },
-})
+const base = createBuilder({ string, trim })
+const validation = base.register({ minLength })
 
-const pipeline = base.input()
-	.string()
+const pipeline = validation.string()
 	.trim()
 	.minLength(3)
 ```
+
+Builder roots default to sync. Select async with `base.async()` before the first Step or `input<T>()`. First-Step invocation implicitly initializes unknown input; `input<T>()` explicitly chooses a typed input or creates an empty Pipeline. Only Pipelines expose execute, definition and asStep. Register extensions before choosing async or starting a Pipeline; duplicate and reserved method names are rejected. Extensions do not mutate the original registry. Native entries with an explicit Context receiver use the explicit input() entry point to preserve their native generic/overload signatures.
 
 Direct registration infers fixed, input-dependent, and supported argument-dependent factory signatures. Generic or overloaded factories that cannot be inferred precisely remain usable with `use(factory(...args))`. Authors can supply an optional type-only Fluent signature. Explicit native registry entries remain available for advanced integrations. There is no separate `fromFactory` adapter.
 
@@ -113,7 +112,7 @@ Named steps use declared failure codes with own, forward or project policy. Forw
 
 ## Validation
 
-`createValidationStepFactory` adapts the named authoring lifecycle. It derives nonempty issue lists from own and child causes. The representative sync factories are `string`, `literal`, `minLength`, `array`, `object` and `union`. Arrays and objects accept fail-fast or collect-all. Object validates declared required own keys (missing is distinct from present undefined), ignores extra keys, and reconstructs output. Union evaluates a nonempty ordered list of configured Steps until the first success, or gathers all branch issues; provenance uses branch indices separate from data paths. Use `pipeline.asStep()` for nested pipelines. These are not full Valchecker compatibility implementations.
+`createValidationStepFactory` adapts the named authoring lifecycle. It derives nonempty issue lists from own and child causes. The representative sync factories are `string`, `literal`, `minLength`, `array`, `object` and `union`. Arrays and objects accept fail-fast or collect-all. Object validates declared required own keys (missing is distinct from present undefined), ignores extra keys, and reconstructs output. Union evaluates a nonempty ordered list of configured Steps until the first success, or gathers all branch issues; provenance uses branch indices separate from data paths. Accept owned sync Pipelines directly as validation children, or use explicit `pipeline.asStep()`. These are not full Valchecker compatibility implementations.
 
 ```ts
 import { createPipeline } from 'stepweave'

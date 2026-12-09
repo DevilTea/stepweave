@@ -89,9 +89,8 @@ type InlineMethods<I, V, E, M extends Mode, R extends Registry> = {
 	handleResultAsync: <O = never, F = never>(fn: (r: Result<V, E>) => Result<O, F> | PromiseLike<Result<O, F>>) => Builder<I, O, F, M, R>
 } : Record<never, never>)
 export type Builder<I, V, E, M extends Mode, R extends Registry> = Context<I, V, E, M, R> & InlineMethods<I, V, E, M, R>&(string extends keyof R ? Record<never, never> : { [K in keyof R as R[K]['mode'] extends Allowed<M> ? Available<V, E, R[K]['requires']> extends true ? K : never : never]: R[K] extends FluentEntry<any> ? FluentMethod<I, V, E, M, R, R[K]> : R[K] extends ArgEntry<any, any, any, any> ? ArgMethod<I, V, E, M, R, R[K]> : R[K]['method'] })
-function createBuilderCore<M extends Mode, const R extends Registry = Record<never, never>>(config: { mode: M, methods?: R }) {
+function createBuilderCore<M extends Mode, R extends Registry>(mode: M, registry: R) {
 	const proto = Object.create(null)
-	const mode = config.mode
 	for (const [key, helper] of Object.entries(helpers)) {
 		if (mode === 'async' || !key.endsWith('Async')) {
 			Object.defineProperty(proto, key, { value(this: { use: (s: any) => any }, fn: any) {
@@ -99,9 +98,7 @@ function createBuilderCore<M extends Mode, const R extends Registry = Record<nev
 			} })
 		}
 	}
-	for (const [key, entry] of Object.entries(config.methods ?? {})) {
-		if (Object.hasOwn(helpers, key) || ['then', 'use', 'execute', 'mode', 'definition', 'asStep', 'input', '__proto__', 'constructor'].includes(key))
-			throw new TypeError('reserved name')
+	for (const [key, entry] of Object.entries(registry)) {
 		if (mode === 'async' || entry.mode === 'sync')
 			Object.defineProperty(proto, key, { value: entry.method })
 	}
@@ -110,7 +107,17 @@ function createBuilderCore<M extends Mode, const R extends Registry = Record<nev
 			return build([...steps, s])
 		} })))
 	}
-	return { input: <I = unknown>(): Builder<I, I, never, M, R> => build([]) }
+	const input = <I = unknown>(): Builder<I, I, never, M, R> => build([])
+	// Bind root invocation to an actual empty Pipeline, not to the registry root.
+	const root = Object.create(null)
+	for (const key of [...Object.getOwnPropertyNames(proto), 'use']) {
+		Object.defineProperty(root, key, { value: (...args: unknown[]) => {
+			const initial = build([])
+			return initial[key](...args)
+		} })
+	}
+	Object.defineProperty(root, 'input', { value: input })
+	return root
 }
 type AutoFactory = Fn & FactoryMeta<Mode> & AutoMeta
 type ArgFactory = Fn & FactoryMeta<Mode> & ArgMeta<any, any, any, any>
@@ -119,16 +126,55 @@ type RegistryInput = Record<string, Entry | AutoFactory | ArgFactory | TypedFlue
 type Gate<S> = S extends CaseStep<infer C, any> ? { value: C[keyof C]['input'] } : S extends DependentStep<infer F, any> ? { value: InputOf<F> } : S extends Step<infer I, any, any, any> ? { value: I } : S extends RecoveryStep<infer E, any, any, any, any> ? { error: E } : S extends RawStep<infer I, infer E, any, any, any, any> ? { value: I, error: E } : never
 interface AutoEntry<F extends AutoFactory> { mode: F[typeof factoryMode], requires: readonly [Gate<ReturnType<F>>], method: <I, V, E, M extends Mode, R extends Registry>(this: Context<I, V, E, M, R>, ...args: Parameters<F>) => Builder<I, Apply<V, E, ReturnType<F>>['value'], Apply<V, E, ReturnType<F>>['error'], M, R> }
 type Normalize<R extends RegistryInput> = { [K in keyof R]: R[K] extends FluentMeta<infer F, infer S, infer M> ? FluentEntry<F> & { mode: M, requires: readonly [Gate<S>] } : R[K] extends ArgMeta<infer F, infer M, infer C, infer K> ? ArgEntry<F, M, C, K> & { mode: M, requires: readonly [Gate<Configured<F, M, C, K>>] } : R[K] extends AutoFactory ? AutoEntry<R[K]> : R[K] extends Entry ? R[K] : never }
-export function createBuilder<M extends Mode, const R extends RegistryInput = Record<never, never>>(config: { mode: M, methods?: R }) {
-	const normalized: Registry = Object.fromEntries(Object.entries(config.methods ?? {})
-		.map(([key, f]) => {
-			if (typeof f !== 'function')
-				return [key, f]
+// Root methods reuse the same gates as a Pipeline initialized with unknown.
+type InitialMethods<M extends Mode, R extends RegistryInput> = InlineMethods<unknown, unknown, never, M, Normalize<R>> & Pick<Context<unknown, unknown, never, M, Normalize<R>>, 'use'> & (string extends keyof R ? Record<never, never> : {
+	[K in keyof R as Normalize<R>[K]['mode'] extends Allowed<M> ? Available<unknown, never, Normalize<R>[K]['requires']> extends true ? K : never : never]:
+	R[K] extends FluentMeta<any, any, any> ? FluentMethod<unknown, unknown, never, M, Normalize<R>, Normalize<R>[K]>
+		: R[K] extends ArgMeta<any, any, any, any> ? ArgMethod<unknown, unknown, never, M, Normalize<R>, Normalize<R>[K]>
+			: R[K] extends AutoFactory ? (...args: Parameters<R[K]>) => Builder<unknown, Apply<unknown, never, ReturnType<R[K]>>['value'], Apply<unknown, never, ReturnType<R[K]>>['error'], M, Normalize<R>>
+				// Native methods with an explicit Context receiver remain available via input().
+				: R[K] extends Entry ? unknown extends ThisParameterType<R[K]['method']> ? R[K]['method'] : never : never
+})
+const reservedNames = ['then', 'use', 'execute', 'mode', 'definition', 'asStep', 'input', 'async', 'register', '__proto__', 'constructor'] as const
+type ReservedName = keyof typeof helpers | typeof reservedNames[number]
+type Registration<R, A> = A & Record<Extract<keyof A, keyof R | ReservedName>, never>
+export type AsyncBuilderRoot<R extends RegistryInput> = InitialMethods<'async', R> & { input: <I = unknown>() => Builder<I, I, never, 'async', Normalize<R>> }
+export type BuilderRoot<R extends RegistryInput> = InitialMethods<'sync', R> & {
+	input: <I = unknown>() => Builder<I, I, never, 'sync', Normalize<R>>
+	async: () => AsyncBuilderRoot<R>
+	register: <const A extends RegistryInput>(entries: Registration<R, A>) => BuilderRoot<R & A>
+}
+function normalizeRegistry(entries: RegistryInput, previous: Registry = Object.create(null)): Registry {
+	const registry: Registry = Object.assign(Object.create(null), previous)
+	for (const [key, f] of Object.entries(entries)) {
+		if (Object.hasOwn(helpers, key) || (reservedNames as readonly string[]).includes(key))
+			throw new TypeError(`reserved name: ${key}`)
+		if (Object.hasOwn(registry, key))
+			throw new TypeError(`duplicate registration: ${key}`)
+		if (typeof f === 'function') {
 			if (!Object.hasOwn(f, factoryMode) || !getOperationIdentity(f))
 				throw new TypeError('unbranded factory')
-			return [key, { mode: f[factoryMode], method(this: { use: (s: AnyStep) => any }, ...args: unknown[]) {
+			registry[key] = Object.freeze({ mode: f[factoryMode], method(this: { use: (s: AnyStep) => any }, ...args: unknown[]) {
 				return this.use(f(...args))
-			} }]
-		}))
-	return createBuilderCore({ mode: config.mode, methods: normalized as Normalize<R> })
+			} })
+		}
+		else {
+			if (!f || (f.mode !== 'sync' && f.mode !== 'async') || typeof f.method !== 'function')
+				throw new TypeError('invalid registry entry')
+			registry[key] = Object.freeze({ mode: f.mode, method: f.method })
+		}
+	}
+	return Object.freeze(registry)
+}
+function createRoot<R extends RegistryInput>(registry: Registry): BuilderRoot<R> {
+	const root = createBuilderCore('sync', registry)
+	let asyncRoot: AsyncBuilderRoot<R> | undefined
+	Object.defineProperties(root, {
+		async: { value: () => asyncRoot ??= Object.freeze(createBuilderCore('async', registry)) as AsyncBuilderRoot<R> },
+		register: { value: (entries: RegistryInput) => createRoot(normalizeRegistry(entries, registry)) },
+	})
+	return Object.freeze(root) as BuilderRoot<R>
+}
+export function createBuilder<const R extends RegistryInput = Record<never, never>>(entries?: Registration<Record<never, never>, R>): BuilderRoot<R> {
+	return createRoot(normalizeRegistry(entries ?? {}))
 }

@@ -363,7 +363,7 @@ it('test contracts', async () => {
 		return this.use(vArray(item, policy))
 	}
 	const registry = { text, trim, length, array: { mode: 'sync' as const, method: arrayMethod } }
-	const author = createBuilder({ mode: 'sync', methods: registry })
+	const author = createBuilder(registry)
 	const fluent = author.input<unknown>()
 		.text()
 		.trim()
@@ -481,7 +481,7 @@ it('test contracts', async () => {
 		return this.use(mapping(map)
 			.asUnion())
 	}
-	const mappedBuilder = createBuilder({ mode: 'sync', methods: { mapItems: { mode: 'sync', method: mapMethod, ...requires<readonly [{ value: unknown[] }, { value: Set<unknown> }]>() } } })
+	const mappedBuilder = createBuilder({ mapItems: { mode: 'sync', method: mapMethod, ...requires<readonly [{ value: unknown[] }, { value: Set<unknown> }]>() } })
 	const mappedFluent = mappedBuilder.input<number[]>()
 		.mapItems(value => String(value))
 	type _V = Check<Eq<ReturnType<typeof mappedFluent.execute>, Result<string[]>>>
@@ -509,7 +509,7 @@ it('test contracts', async () => {
 		// @ts-expect-error overloaded run must use explicit checked specialization or conservative union adapter
 		createPipeline({ mode: 'sync', steps: [mapper] })
 		// @ts-expect-error do not infer from last overload in fluent use
-		createBuilder({ mode: 'sync' }).input<Set<number>>().use(mapper)
+		createBuilder().input<Set<number>>().use(mapper)
 	}
 	const wrongSync = textPhase.implement(({ step }) => () => step(() => Object.assign(success('x'), { then() {} })))
 		.done()

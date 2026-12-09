@@ -82,7 +82,7 @@ it('preserves literal, brand, same-kind union, fluent and tuple contracts', () =
 		.run(success(6 as const))
 	const big = multipleOf(3n)
 		.run(success(4n as const))
-	const fluent = createBuilder({ mode: 'sync', methods: { multipleOf } })
+	const fluent = createBuilder({ multipleOf })
 	const f = fluent.input<6>()
 		.multipleOf(3)
 	const b = fluent.input<4n>()
@@ -136,7 +136,8 @@ it('composes boundaries, nested issue paths, prior failures, and async builders'
 		.run(prior), prior)
 	const nested = object({ price: pipeline.asStep() })
 	assert.deepEqual(nested.run(success({ price: 0.31 })), failure([{ path: ['price'], cause: { code: 'notMultipleOf', payload: { value: 0.31, divisor: 0.1 } } }]))
-	const asyncBuilder = createBuilder({ mode: 'async', methods: { multipleOf } })
+	const asyncBuilder = createBuilder({ multipleOf })
+		.async()
 		.input<6>()
 		.multipleOf(3)
 	type _Async = Check<Eq<ReturnType<typeof asyncBuilder.execute>, Promise<Result<6, Issues<Cause<6, 3>>>>>>

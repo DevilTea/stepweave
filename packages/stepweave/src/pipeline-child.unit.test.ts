@@ -10,7 +10,7 @@ import { array, literal, minLength, number, object, string, union } from './vali
 type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
 type Check<T extends true> = T
 type NotArray = Own<{ notArray: { value: unknown } }>
-const v = createBuilder({ mode: 'sync', methods: { array, object, union, string, trim, minLength, number, literal } })
+const v = createBuilder({ array, object, union, string, trim, minLength, number, literal })
 
 it('direct and fluent array accept either builder or ordinary Pipeline', () => {
 	const item = v.input().string().trim().minLength(3)
@@ -86,7 +86,7 @@ it('retains ownership and mode boundaries', () => {
 	expect(() => object({ name: { ...ordinary } })).toThrow(/unowned configured Step/)
 	expect(() => union([fake])).toThrow(/unowned configured Step/)
 	expect(calls).toBe(0)
-	const asyncItem = createBuilder({ mode: 'async', methods: { string } }).input().string()
+	const asyncItem = createBuilder({ string }).async().input().string()
 	const typed = v.input<string>().trim()
 	const invalidIssue = v.input().transformToResult(() => failure('bad'))
 	if (false) {

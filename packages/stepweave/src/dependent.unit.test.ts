@@ -42,7 +42,7 @@ it('dependent-test contracts', async () => {
 	const composed = createPipeline({ mode: 'sync', steps: [literal(), minimum(2)] })
 	type _D = Check<Eq<ReturnType<typeof composed.execute>, Result<'foo', Own<MinFailures<'foo'>>>>>
 	assert.deepEqual(composed.execute(1), success('foo'))
-	const fluent = createBuilder({ mode: 'sync' })
+	const fluent = createBuilder()
 		.input<readonly [1, 2]>()
 		.use(minimum(3))
 	type _E = Check<Eq<ReturnType<typeof fluent.execute>, Result<readonly [1, 2], Own<MinFailures<readonly [1, 2]>>>>>
@@ -52,7 +52,7 @@ it('dependent-test contracts', async () => {
 			.forInput<T>())
 	}
 	const minEntry = { mode: 'sync', method: minMethod, ...requires<readonly [{ value: { length: number } }]>() } as const
-	const registered = createBuilder({ mode: 'sync', methods: { minLength: minEntry } })
+	const registered = createBuilder({ minLength: minEntry })
 	const f = registered.input<'foo'>()
 		.minLength(2)
 	type _F = Check<Eq<ReturnType<typeof f.execute>, Result<'foo', Own<MinFailures<'foo'>>>>>
@@ -67,7 +67,7 @@ it('dependent-test contracts', async () => {
 		// @ts-expect-error incompatible downstream dependent input
 		createPipeline({ mode: 'sync', steps: [createStepFactory('n', { mode: 'sync' }).description('n').interfaces<{ input: unknown, output: number }>().implement(({ step }) => () => step(({ success }) => success(1))).done()(), minimum(3)] })
 		// @ts-expect-error fluent use incompatible
-		createBuilder({ mode: 'sync' }).input<number>().use(minimum(2))
+		createBuilder().input<number>().use(minimum(2))
 		// @ts-expect-error method unavailable
 		registered.input<number>().minLength(1)
 		// @ts-expect-error author may not substitute broad output
@@ -91,7 +91,7 @@ it('dependent-test contracts', async () => {
 		.run(success([1, 2, 3] as const))
 	type _G = Check<Eq<typeof c, Result<readonly [1, 2, 3], Own<ContainsFailure<readonly [1, 2, 3], 2>>>>>
 	assert.deepEqual(c, success([1, 2, 3]))
-	const cp = createBuilder({ mode: 'sync' })
+	const cp = createBuilder()
 		.input<readonly ['a', 'b']>()
 		.use(contains('c'))
 	type _H = Check<Eq<ReturnType<typeof cp.execute>, Result<readonly ['a', 'b'], Own<ContainsFailure<readonly ['a', 'b'], 'c'>>>>>

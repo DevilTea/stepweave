@@ -71,7 +71,7 @@ await bench('nested-success', () => s.run(success(good)).value.tags.length)
 await bench('nested-collect-failure', () => s.run(success(bad)).error.length)
 for (const n of [10, 50, 100, 200]) {
 	const steps = Array.from({ length: n }, () => transform(inc))
-	const builder = createBuilder({ mode: 'sync' })
+	const builder = createBuilder()
 	await bench(`tuple-build-${n}`, () => createPipeline({ mode: 'sync', steps }).definition.steps.length)
 	await bench(`builder-append-${n}`, () => {
 		let b = builder.input()

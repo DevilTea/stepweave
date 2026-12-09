@@ -33,7 +33,7 @@ it('rejects nonmatching numbers with their original value', () => {
 it('preserves the dependent input type through direct and inferred fluent usage', () => {
 	const step = integer()
 	const direct = step.run(success(2 as const))
-	const fluent = createBuilder({ mode: 'sync', methods: { integer } })
+	const fluent = createBuilder({ integer })
 	const f = fluent.input<2>()
 		.integer()
 	type _Direct = Check<Eq<typeof direct, Result<2, Issues<Cause<2>>>>>

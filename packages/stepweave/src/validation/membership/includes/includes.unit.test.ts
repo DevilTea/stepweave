@@ -42,7 +42,7 @@ it('delegates to native or custom receiver, preserving arity and native position
 })
 
 it('checks operand compatibility and precise optional argument inference', () => {
-	const b = createBuilder({ mode: 'sync', methods: { includes } })
+	const b = createBuilder({ includes })
 	const direct = includes(2, -1).run(success([1, 2] as const))
 	const p = b.input<readonly [1, 2]>().includes(2, -1)
 	type _Direct = Check<Eq<typeof direct, Result<readonly [1, 2], Issues<Own<Cause<readonly [1, 2], 2, -1>>>>>>

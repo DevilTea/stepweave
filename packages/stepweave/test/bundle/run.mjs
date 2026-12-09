@@ -16,7 +16,7 @@ const cases = {
 	'inline-one': 'import {createPipeline,transform} from \'stepweave\'; export const p=createPipeline({mode:\'sync\',steps:[transform(x=>x+1)]})',
 	'string-only': 'import {createPipeline} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createPipeline({mode:\'sync\',steps:[string()]})',
 	'validation-three': 'import {createPipeline} from \'stepweave\'; import {string,minLength} from \'stepweave/validation\'; import {trim} from \'stepweave/steps\'; export const p=createPipeline({mode:\'sync\',steps:[string(),trim(),minLength(3)]})',
-	'fluent-three': 'import {createBuilder} from \'stepweave\'; import {string,minLength} from \'stepweave/validation\'; import {trim} from \'stepweave/steps\'; export const p=createBuilder({mode:\'sync\',methods:{string,trim,minLength}}).input().string().trim().minLength(3)',
+	'fluent-three': 'import {createBuilder} from \'stepweave\'; import {string,minLength} from \'stepweave/validation\'; import {trim} from \'stepweave/steps\'; export const p=createBuilder({string,trim,minLength}).input().string().trim().minLength(3)',
 	'nested-structure': 'import {object,string,array,literal,union} from \'stepweave/validation\'; export const p=object({name:string(),kind:union([literal(\'a\'),literal(\'b\')]),tags:array(string())},\'collect-all\')',
 	'all-validation': 'export * from \'stepweave/validation\'',
 	'all-core': 'export * from \'stepweave\'',

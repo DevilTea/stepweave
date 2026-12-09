@@ -31,7 +31,7 @@ it('uses native string positions and reports the exact configured parameters', (
 })
 
 it('infers literal and optional parameters consistently', () => {
-	const b = createBuilder({ mode: 'sync', methods: { startsWith } })
+	const b = createBuilder({ startsWith })
 	const direct = startsWith('ab', 1).run(success('zab' as const))
 	const p = b.input<'zab'>().startsWith('ab', 1)
 	type _Direct = Check<Eq<typeof direct, Result<'zab', Issues<Own<Cause<'zab', 'ab', 1>>>>>>

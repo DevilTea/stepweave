@@ -31,7 +31,7 @@ it('inline-test contracts', async () => {
 	const p = createPipeline({ mode: 'sync', steps: [choose, recover((e: { code: 'bad' }) => e.code.length)] })
 	type _T2 = Check<Eq<ReturnType<typeof p.execute>, Result<string | number, never>>>
 	assert.deepEqual(p.execute(0), success(3))
-	const b = createBuilder({ mode: 'sync' })
+	const b = createBuilder()
 		.input<number>()
 	const q = b.transformToResult(n => n > 0 ? success(String(n)) : failed)
 		.recover(e => e.code.length)
@@ -67,7 +67,7 @@ it('inline-test contracts', async () => {
 		throw thrown
 	})
 		.run(success(1)), e => e === thrown)
-	const asyncB = createBuilder({ mode: 'async' })
+	const asyncB = createBuilder().async()
 		.input<number>()
 	const aq = asyncB.transformAsync(async n => String(n))
 		.transformToResultAsync(async s => s.length ? success(promise) : failed)
@@ -99,7 +99,7 @@ it('inline-test contracts', async () => {
 	})
 		.run(success(1)), e => e === thrown)
 	assert.equal('transformAsync' in b, false)
-	assert.throws(() => createBuilder({ mode: 'sync', methods: { transform: { mode: 'sync', method() {} } } }), TypeError)
+	assert.throws(() => createBuilder({ transform: { mode: 'sync', method() {} } } as any), TypeError)
 	if (false) {
 		// @ts-expect-error async method unavailable
 		b.transformAsync(async n => n)
@@ -114,7 +114,7 @@ it('inline-test contracts', async () => {
 		// @ts-expect-error async Step in sync pipeline
 		b.use(transformAsync(async (n: number) => n))
 	}
-	const publicExample = createBuilder({ mode: 'sync' })
+	const publicExample = createBuilder()
 		.input<string>()
 		.transform(value => value.trim())
 		.transformToResult(value => value.length > 0 ? success(value) : failure({ code: 'empty' } as const))
