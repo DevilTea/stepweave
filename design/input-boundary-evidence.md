@@ -66,3 +66,34 @@ pnpm test:scalability
 ```
 
 Recommended next: resolve public evidence contract and concrete relation policy; tighten proof/metadata parity tests; then implement evidence independently before Record/Set/Map or tuple convenience changes.
+
+## BE4: isolated public declaration inference follow-up
+
+User asked whether static inference actually works, not only runtime allocation. Built the probe and compiled an isolated consumer with only its public package.json/dist (TypeScript 6.0.3, strict, noEmit). The fixture in experiments/input-boundary-consumer.ts.txt includes exact type equality assertions and negative diagnostic assertions. All passed.
+
+Observed type aliases:
+- Fixed: [1, 2, 3, 4]
+- Rest: [1, 2, ...number[], 3, 4]
+- Pair: number[]
+- PairBoundary.refined.take: 2 (literal; checked)
+- FixedArray: [...number[], string]
+- Sliced: [...(1 | 2)[], string]
+- Explicit: [1, string]
+- Allowed: [...number[], string]
+- MultipleRest: number[] (currently accepted by the compiler, rejected by the constructor).
+
+The fixed input allocation proof and output precision are independent. Current length(n) is an identity-output validation step, not a dependent output cardinality refinement. A callback returning slice() likewise produces an array, not a fixed-length tuple; a callback returning a const tuple retains precise output. An explicit take constrains allocation only; it does not assert child output cardinality. Do not claim fixed-length output from input evidence. Static rejection of multiple rest spreads and conflicting explicit allocation remains a separate potential improvement; current constructor checks still apply.
+
+The negative diagnostics establish rejected omission after unknown initial transform, unknown cardinality-changing transform, recovery, and explicit widening. The source-level record probe also already asserts exact Record<'a' | 'b', number> from a lowercasing pipeline followed by oneOf, with negative cases for arbitrary transforms and non-concrete witnesses. Record is not part of the published package yet.
+
+Reproduce after applying the BE3 patch and building:
+
+```sh
+d=$(mktemp -d)
+mkdir -p "$d/node_modules/stepweave"
+cp -r packages/stepweave/dist packages/stepweave/package.json "$d/node_modules/stepweave/"
+cp design/experiments/input-boundary-consumer.ts.txt "$d/probe.mts"
+pnpm exec tsc --ignoreConfig --strict --noEmit --module nodenext --target es2022 --skipLibCheck "$d/probe.mts"
+```
+
+No production source changes in this follow-up.
