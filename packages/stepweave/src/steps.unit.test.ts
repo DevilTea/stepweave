@@ -90,7 +90,7 @@ it('definition snapshots metadata, source is opt-in, builder is immutable', () =
 	assert.equal(s.definition.failureDocs?.bad?.description, 'Original')
 	assert(Object.isFrozen(s.definition.failureDocs?.bad))
 	assert.match(getImplementationSource(s.definition)?.execute ?? '', /success/)
-	const a = createBuilder({ mode: 'sync' })
+	const a = createBuilder()
 		.input<string>()
 	const b = a.use(trim())
 	assert(Object.isFrozen(a))
@@ -101,7 +101,7 @@ it('definition snapshots metadata, source is opt-in, builder is immutable', () =
 
 it('functional and fluent consumption, Standard Schema integration', () => {
 	const p = createPipeline({ mode: 'sync', steps: [string(), trim(), minLength(3)] })
-	const b = createBuilder({ mode: 'sync', methods: { string, trim, minLength } })
+	const b = createBuilder({ string, trim, minLength })
 		.input()
 		.string()
 		.trim()

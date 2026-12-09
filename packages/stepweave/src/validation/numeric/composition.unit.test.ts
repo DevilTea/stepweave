@@ -10,7 +10,7 @@ type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1
 type Check<T extends true> = T
 
 it('composes numeric refinements with typed validation boundaries', async () => {
-	const v = createBuilder({ mode: 'sync', methods: { number, bigint, finite, integer, atLeast, lessThan } })
+	const v = createBuilder({ number, bigint, finite, integer, atLeast, lessThan })
 	const age = v.input()
 		.number()
 		.finite()
@@ -28,7 +28,8 @@ it('composes numeric refinements with typed validation boundaries', async () => 
 	const amount = createPipeline({ mode: 'sync', steps: [bigint(), atLeast(0n), atMost(100n)] })
 	assert.deepEqual(amount.execute(100n), success(100n))
 	assert.deepEqual(amount.execute(101n), failure([{ path: [], cause: { code: 'notAtMost', payload: { value: 101n, maximum: 100n } } }]))
-	const asyncBuilder = createBuilder({ mode: 'async', methods: { atLeast } })
+	const asyncBuilder = createBuilder({ atLeast })
+		.async()
 		.input<2>()
 		.atLeast(3)
 	type _Async = Check<Eq<ReturnType<typeof asyncBuilder.execute>, Promise<Result<2, Issues<{ readonly code: 'notAtLeast', readonly payload: { value: 2, minimum: 3 } }>>>>>

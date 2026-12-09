@@ -88,20 +88,20 @@ import {createBuilder, createPipeline, success, type Result, type Step, type Inp
 import {trim} from 'stepweave/steps'
 import {defined, nonNull, nonNullish, oneOf, string, literal, object, array, union, minLength, maxLength, length, minSize, maxSize, size, empty, notEmpty, includes, has, hasValue, startsWith, endsWith, matches, number, bigint, boolean, symbol, never, unknown, atLeast, atMost, greaterThan, lessThan, finite, integer, safeInteger, isNaN, multipleOf, type Issues} from 'stepweave/validation'
 const p=createPipeline({mode:'sync',steps:[string(),trim(),minLength(2)]})
-const q=createBuilder({mode:'sync'}).input<readonly [1,2]>().use(minLength(2))
+const q=createBuilder().input<readonly [1,2]>().use(minLength(2))
 const s:Result<readonly [1,2],unknown>=q.execute([1,2])
 const o=object({name: string(), items:array(literal(2)), kind:union([literal('a'),literal('b')])})
 const v:Result<{name:string;items:2[];kind:'a'|'b'},unknown>=o.run(success({}))
-const fluent=createBuilder({mode:'sync',methods:{string,trim,minLength,literal,object,array,union}})
-const f=fluent.input().literal('ok').minLength(2)
+const fluent=createBuilder({string,trim,minLength,literal,object,array,union})
+const f=fluent.literal('ok').minLength(2)
 const g=fluent.input().object({name:string(),items:array(literal(2)),kind:union([literal('a'),literal('b')])})
 type Eq<A,B>=(<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2)?true:false
 type Check<T extends true>=T
-const directChild=fluent.input().string().trim().minLength(3)
+const directChild=fluent.string().trim().minLength(3)
 const pipelineDirectArray=array(directChild)
 const pipelineExplicitArray=array(directChild.asStep())
 type _PipelineDirectArray=Check<Eq<typeof pipelineDirectArray,typeof pipelineExplicitArray>>
-const fluentArray=fluent.input().array(directChild)
+const fluentArray=fluent.array(directChild)
 const explicitFluentArray=fluent.input().array(directChild.asStep())
 type _DirectFluentArray=Check<Eq<ReturnType<typeof fluentArray.execute>,ReturnType<typeof explicitFluentArray.execute>>>
 const noFailureArray=array(fluent.input())
@@ -115,12 +115,29 @@ type _DirectUnion=Check<Eq<ReturnType<typeof directUnion.run>,ReturnType<typeof 
 // @ts-expect-error typed input is not unknown
 array(fluent.input<string>().trim())
 // @ts-expect-error async Pipeline not accepted
-array(createBuilder({mode:'async'}).input())
+array(createBuilder().async().input())
 // @ts-expect-error non-validation failures not accepted
 array(fluent.input().transformToResult(()=>({ok:false,error:'bad'} as const)))
+const scoped=createBuilder({string}).register({trim}).register({minLength})
+const ready=scoped.string().trim().minLength(2)
+type _RootInput=Check<Eq<Parameters<typeof ready.execute>[0],unknown>>
+type _ExplicitInput=Check<Eq<typeof ready,ReturnType<typeof explicitPipeline>>>
+function explicitPipeline(){return scoped.input().string().trim().minLength(2)}
+const asyncReady=scoped.async().string().trim()
+type _AsyncRoot=Check<Eq<typeof asyncReady.mode,'async'>>
+// @ts-expect-error root does not accept narrower first Step
+scoped.trim()
+// @ts-expect-error duplicate
+scoped.register({string})
+// @ts-expect-error root is not a Pipeline
+array(scoped)
+// @ts-expect-error registration locked in async root
+scoped.async().register({literal})
+// @ts-expect-error reserved name
+createBuilder({async:string})
 type _F=Check<Eq<Extract<ReturnType<typeof f.execute>,{ok:true}>['value'],'ok'>>
 type _MinLength=Check<Eq<ReturnType<typeof f.execute>,Result<'ok',Issues<{readonly code:'notLiteral',readonly payload:{value:unknown,expected:'ok'}}> | Issues<{readonly code:'notMinLength',readonly payload:{value:'ok',minimum:2,length:number}}>>>>
-const equality=createBuilder({mode:'sync',methods:{defined,nonNull,nonNullish,oneOf,literal,array,object,union}})
+const equality=createBuilder({defined,nonNull,nonNullish,oneOf,literal,array,object,union})
 const narrowed=equality.input<'a'|'b'|null>().nonNullish().literal('a' as string)
 type _Narrow=Check<Eq<Extract<ReturnType<typeof narrowed.execute>,{ok:true}>['value'],'a'|'b'>>
 const candidate=oneOf('a',2)
@@ -137,7 +154,7 @@ oneOf()
 literal({})
 // @ts-expect-error unknown-input children cannot require length
 array(minLength(2))
-const measurements=createBuilder({mode:'sync',methods:{minLength,maxLength,length,minSize,maxSize,size,empty,notEmpty}})
+const measurements=createBuilder({minLength,maxLength,length,minSize,maxSize,size,empty,notEmpty})
 const sized=measurements.input<Set<number>>().minSize(1).maxSize(3).size(2).notEmpty('size')
 const directEmpty=empty('length').run(success('' as const))
 type _Empty=Check<Eq<typeof directEmpty,Result<'',Issues<{readonly code:'notEmpty',readonly payload:{value:'',property:'length',observed:number}}>>>>
@@ -153,7 +170,7 @@ measurements.input<string>().empty(key)
 measurements.input<Set<number>>().notEmpty('length')
 // @ts-expect-error incompatible measurement
 measurements.input<number>().minLength(1)
-const membership=createBuilder({mode:'sync',methods:{includes,has,hasValue,startsWith,endsWith,matches}})
+const membership=createBuilder({includes,has,hasValue,startsWith,endsWith,matches})
 const inc=membership.input<readonly number[]>().includes(2,-1)
 const directInc=includes(2,-1).run(success([1,2] as readonly number[]))
 type _Inc=Check<Eq<ReturnType<typeof inc.execute>,typeof directInc>>
@@ -179,7 +196,7 @@ membership.input<number>().matches(/a/)
 membership.input<string>().hasValue(2)
 type _G=Check<Eq<Extract<ReturnType<typeof g.execute>,{ok:true}>['value'],{name:string;items:2[];kind:'a'|'b'}>>
 type Cause<K extends string>={readonly code:K,readonly payload:{value:unknown}}
-const primitives=createBuilder({mode:'sync',methods:{number,bigint,boolean,symbol,never,unknown,array}})
+const primitives=createBuilder({number,bigint,boolean,symbol,never,unknown,array})
 const n=primitives.input().number()
 const b=primitives.input().bigint()
 const bool=primitives.input().boolean()
@@ -188,7 +205,7 @@ const impossible=primitives.input().never()
 const unrestricted=primitives.input().unknown()
 const items=primitives.input().array(unknown())
 const failingItems=primitives.input().array(number())
-const identityItems=array(createBuilder({mode:'sync'}).input<unknown>().asStep())
+const identityItems=array(createBuilder().input<unknown>().asStep())
 type _N=Check<Eq<ReturnType<typeof n.execute>,Result<number,Issues<Cause<'notNumber'>>>>>
 type _B=Check<Eq<ReturnType<typeof b.execute>,Result<bigint,Issues<Cause<'notBigint'>>>>>
 type _Bool=Check<Eq<ReturnType<typeof bool.execute>,Result<boolean,Issues<Cause<'notBoolean'>>>>>
@@ -201,7 +218,7 @@ type _IdentityItems=Check<Eq<ReturnType<typeof identityItems.run<never>>,Result<
 const directArray=array(unknown())
 type _DirectArray=Check<Eq<ReturnType<typeof directArray.run<never>>,Result<unknown[],Issues<Cause<'notArray'>>>>>
 
-const numeric = createBuilder({mode:'sync',methods:{atLeast,atMost,greaterThan,lessThan,finite,integer,safeInteger,isNaN,multipleOf}})
+const numeric = createBuilder({atLeast,atMost,greaterThan,lessThan,finite,integer,safeInteger,isNaN,multipleOf})
 const atLeastDirect=atLeast(3).run(success(2 as const))
 const atLeastBig=atLeast(3n).run(success(4n as const))
 const atLeastFluent=numeric.input<2>().atLeast(3)
@@ -361,7 +378,7 @@ void [f,g,fake,fromFactory]
 // @ts-expect-error invalid downstream contract
 createPipeline({mode:'sync',steps:[literal(1),trim()]})
 // @ts-expect-error async helper is unavailable
-createBuilder({mode:'sync'}).input<string>().transformAsync(async x=>x)
+createBuilder().input<string>().transformAsync(async x=>x)
 // @ts-expect-error no public internal imports
 import 'stepweave/internal/core'
 void [p,s,v]
@@ -377,10 +394,15 @@ const p=createPipeline({mode:'sync',steps:[string(),trim(),minLength(2)]})
 assert.deepEqual(p.execute(' ok '),success('ok'))
 assert.deepEqual(object({kind:union([literal('a'),literal('b')])}).run(success({kind:'b'})),success({kind:'b'}))
 assert.deepEqual(toStandardSchema(p, i=>i.cause.code)['~standard'].validate('x'),{issues:[{message:'notMinLength',path:[]}]})
-const fluent=createBuilder({mode:'sync',methods:{string,trim,minLength,literal,object,array,union}})
-assert.deepEqual(fluent.input().string().trim().minLength(2).execute(' ok '),success('ok'))
-const directChild=fluent.input().string().trim().minLength(3)
-assert.deepEqual(fluent.input().array(directChild).execute([' abc ']),success(['abc']))
+const fluent=createBuilder({string,trim,minLength,literal,object,array,union})
+assert.deepEqual(fluent.string().trim().minLength(2).execute(' ok '),success('ok'))
+const scoped=createBuilder({string}).register({trim}).register({minLength})
+assert.deepEqual(scoped.string().trim().minLength(2).execute(' ok '),success('ok'))
+assert.deepEqual(await scoped.async().string().trim().execute(' x '),success('x'))
+assert.throws(()=>scoped.register({string}),/duplicate registration/)
+assert.throws(()=>createBuilder({async:string}),/reserved name/)
+const directChild=fluent.string().trim().minLength(3)
+assert.deepEqual(fluent.array(directChild).execute([' abc ']),success(['abc']))
 assert.deepEqual(array(directChild).run(success([' x '])),array(directChild.asStep()).run(success([' x '])))
 assert.deepEqual(object({name:directChild}).run(success({name:' abc '})),success({name:'abc'}))
 assert.deepEqual(union([literal('auto'),directChild]).run(success(' abc ')),success('abc'))
@@ -410,7 +432,7 @@ assert.deepEqual(regexStep.run(success('a')),success('a'))
 assert.deepEqual(regexStep.run(success('a')),success('a'))
 assert.deepEqual(regexStep.run(success('b')),{ok:false,error:[{path:[],cause:{code:'notMatches',payload:{value:'b',source:'a',flags:'g'}}}]})
 assert.equal(regex.lastIndex,10)
-assert.deepEqual(createBuilder({mode:'sync',methods:{matches}}).input().use(string()).matches(/a/).execute('a'),success('a'))
+assert.deepEqual(createBuilder({matches}).input().use(string()).matches(/a/).execute('a'),success('a'))
 assert.equal(includes('x',-1).run(success('xy')).ok,true)
 assert.equal(includes('x',-1).run(success(['x','y'])).ok,false)
 assert.equal(has('key').run(success(new Map([['key',undefined]]))).ok,true)
@@ -430,7 +452,7 @@ assert.deepEqual(multipleOf(3n).run(success(3n*10n**100n)),success(3n*10n**100n)
 assert.throws(()=>multipleOf(-0),TypeError)
 assert.throws(()=>multipleOf(0n),TypeError)
 assert.throws(()=>multipleOf(Infinity),TypeError)
-assert.deepEqual(createBuilder({mode:'sync',methods:{multipleOf}}).input().use(number()).multipleOf(0.1).execute(0.3),success(0.3))
+assert.deepEqual(createBuilder({multipleOf}).input().use(number()).multipleOf(0.1).execute(0.3),success(0.3))
 const owned=string()
 assert.throws(()=>createPipeline({mode:'sync',steps:[{...owned}]}),/unowned configured Step/)
 assert.throws(()=>array({...owned}),/unowned configured Step/)
@@ -455,7 +477,7 @@ await assert.rejects(import('stepweave/internal/core'),{code:'ERR_PACKAGE_PATH_N
 		const validationBundle = await bundle('validation-bundle.mjs', 'import {createPipeline} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createPipeline({mode:\'sync\',steps:[string()]})')
 		assert.match(validationBundle, /notText/)
 		assert.doesNotMatch(validationBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|notIncludes|notHas|notStartsWith|notEndsWith|notMatches|Pattern matching|Accept any value|handleResultAsync/)
-		const registryBundle = await bundle('registry-bundle.mjs', 'import {createBuilder} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createBuilder({mode:\'sync\',methods:{string}}).input().string()')
+		const registryBundle = await bundle('registry-bundle.mjs', 'import {createBuilder} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createBuilder({string}).input().string()')
 		assert.match(registryBundle, /notText/)
 		assert.doesNotMatch(registryBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|notIncludes|notHas|notStartsWith|notEndsWith|notMatches|Pattern matching|Accept any value/)
 		const numberBundle = await bundle('number-bundle.mjs', 'import {number} from \'stepweave/validation\'; export const step=number()')
@@ -467,7 +489,7 @@ await assert.rejects(import('stepweave/internal/core'),{code:'ERR_PACKAGE_PATH_N
 		const multipleBundle = await bundle('multiple-bundle.mjs', 'import {multipleOf} from \'stepweave/validation\'; export const step=multipleOf(0.1)')
 		assert.match(multipleBundle, /notMultipleOf/)
 		assert.doesNotMatch(multipleBundle, /notNumber|notBigint|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notText|notArray|neverAccepted|Accept any value/)
-		const regexBundle = await bundle('regex-bundle.mjs', 'import {createBuilder} from \'stepweave\'; import {matches} from \'stepweave/validation\'; export const p=createBuilder({mode:\'sync\',methods:{matches}}).input().matches(/a/g)')
+		const regexBundle = await bundle('regex-bundle.mjs', 'import {createBuilder} from \'stepweave\'; import {matches} from \'stepweave/validation\'; export const p=createBuilder({matches}).input().matches(/a/g)')
 		assert.match(regexBundle, /notMatches/)
 		assert.doesNotMatch(regexBundle, /notIncludes|notHas|notStartsWith|notEndsWith|notText|notArray|notMultipleOf/)
 		writeFileSync(join(work, 'regex-bundled.mjs'), regexBundle)

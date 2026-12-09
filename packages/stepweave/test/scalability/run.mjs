@@ -24,7 +24,7 @@ for (const size of [50, 200]) {
 	const steps = repeat(size - 1, i => i % 2 ? 'minLength(1)' : 'trim()')
 	const result = 'type Assert=Check<Eq<Extract<ReturnType<typeof p.execute>,{ok:true}>[\'value\'],string>>'
 	cases.set(`tuple-${size}`, `const p=createPipeline({mode:'sync',steps:[string(),${steps.join(',')}]})\n${result}`)
-	cases.set(`fluent-${size}`, `const p=createBuilder({mode:'sync',methods:{string,trim,minLength}}).input().string().${steps.join('.')}\n${result}`)
+	cases.set(`fluent-${size}`, `const p=createBuilder({string,trim,minLength}).string().${steps.join('.')}\n${result}`)
 	const literals = repeat(size, i => `literal(${i})`)
 	const distinct = `
 type Assert=Check<Eq<Extract<ReturnType<typeof p.execute>,{ok:true}>['value'],never>>
@@ -33,7 +33,7 @@ type FailureAssert=Check<Eq<Errors,${repeat(size, i => i)
 	.join('|')}>>
 `
 	cases.set(`distinct-tuple-${size}`, `const p=createPipeline({mode:'sync',steps:[${literals.join(',')}]})\n${distinct}`)
-	cases.set(`distinct-fluent-${size}`, `const p=createBuilder({mode:'sync',methods:{literal}}).input().${literals.join('.')}\n${distinct}`)
+	cases.set(`distinct-fluent-${size}`, `const p=createBuilder({literal}).${literals.join('.')}\n${distinct}`)
 }
 const width = 200
 cases.set('object-200', `const p=object({${repeat(width, i => `k${i}:literal(${i})`)
@@ -51,7 +51,7 @@ for (const size of [16, 128]) {
 	const authoring = [factories.join('\n'), methods].join('\n')
 	cases.set(`factory-author-${size}`, authoring)
 	cases.set(`factory-registry-${size}`, `${authoring}
-const p=createBuilder({mode:'sync',methods}).input<number>().${repeat(size, i => `f${i}()`)
+const p=createBuilder(methods).input<number>().${repeat(size, i => `f${i}()`)
 	.join('.')}
 type Assert=Check<Eq<Extract<ReturnType<typeof p.execute>,{ok:true}>['value'],number>>
 type Errors=Extract<ReturnType<typeof p.execute>,{ok:false}>['error']['code']

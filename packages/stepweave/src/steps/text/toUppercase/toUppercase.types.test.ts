@@ -6,7 +6,7 @@ import { toUppercase } from './toUppercase'
 
 const p = createPipeline({ mode: 'sync', steps: [toUppercase()] })
 expectTypeOf(p.execute).returns.toEqualTypeOf<Result<string, never>>()
-const f = createBuilder({ mode: 'sync', methods: { string, toUppercase } })
+const f = createBuilder({ string, toUppercase })
 	.input()
 	.string()
 	.toUppercase()

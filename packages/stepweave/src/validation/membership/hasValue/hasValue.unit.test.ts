@@ -46,7 +46,7 @@ it('scans values with SameValueZero and stops at the first match', () => {
 })
 
 it('preserves original receiver type and intentionally accepts any search operand', () => {
-	const b = createBuilder({ mode: 'sync', methods: { hasValue } })
+	const b = createBuilder({ hasValue })
 	const value: ReadonlyMap<string, number> = new Map([['x', 2]])
 	const direct = hasValue(2).run(success(value))
 	const p = b.input<ReadonlyMap<string, number>>().hasValue(2)

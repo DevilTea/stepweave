@@ -46,7 +46,7 @@ it('preserves contextual input and precise configured bound types', () => {
 		.run(success(2 as const))
 	const big = lessThan(3n)
 		.run(success(4n as const))
-	const fluent = createBuilder({ mode: 'sync', methods: { lessThan } })
+	const fluent = createBuilder({ lessThan })
 	const f = fluent.input<2>()
 		.lessThan(3)
 	const b = fluent.input<4n>()

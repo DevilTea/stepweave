@@ -33,7 +33,7 @@ it('delegates membership with correct reference and native key equality', () => 
 })
 
 it('infers exact lookup type and constrains the receiver', () => {
-	const b = createBuilder({ mode: 'sync', methods: { has } })
+	const b = createBuilder({ has })
 	const value: ReadonlyMap<string, number> = new Map([['id', 0]])
 	const direct = has('id').run(success(value))
 	const p = b.input<ReadonlyMap<string, number>>().has('id')

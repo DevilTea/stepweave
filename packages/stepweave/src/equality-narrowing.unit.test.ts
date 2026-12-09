@@ -16,7 +16,7 @@ interface NullishFailure { notNonNullish: { value: null | undefined } }
 interface LiteralFailure<V, E> { notLiteral: { value: V, expected: E } }
 interface OneOfFailure<V, E> { notOneOf: { value: V, expectedValues: readonly E[] } }
 it('dependent narrowing, direct and fluent', () => {
-	const b = createBuilder({ mode: 'sync', methods: { defined, nonNull, nonNullish, literal, oneOf } })
+	const b = createBuilder({ defined, nonNull, nonNullish, literal, oneOf })
 	const d = b.input<string | null | undefined>().defined()
 	const n = b.input<string | null | undefined>().nonNull()
 	const nn = b.input<string | null | undefined>().nonNullish()
@@ -101,7 +101,7 @@ it('primitive configuration, nullish boundary and Object.is matrix', () => {
 	const v = { x: 1 }
 	const r = nonNullish().run(success(v))
 	expect(r.ok && r.value).toBe(v)
-	const broad = createBuilder({ mode: 'sync', methods: { literal, oneOf, defined, nonNull } })
+	const broad = createBuilder({ literal, oneOf, defined, nonNull })
 	const d = broad.input<unknown>().defined()
 	const n = broad.input<unknown>().nonNull()
 	type _DU = Check<Eq<Extract<ReturnType<typeof d.execute>, { ok: true }>['value'], NonUndefined>>
@@ -128,7 +128,7 @@ it('default-bound introspection', () => {
 })
 
 it('mixed dependent, fixed and Pipeline children retain types and ownership', () => {
-	const b = createBuilder({ mode: 'sync', methods: { array, object, union, literal, oneOf, nonNullish, number } })
+	const b = createBuilder({ array, object, union, literal, oneOf, nonNullish, number })
 	const a = array(oneOf('a', 'b'))
 	type _A = Check<Eq<Output<typeof a>, ('a' | 'b')[]>>
 	const s = object({ kind: oneOf('a', 'b'), data: nonNullish(), exact: literal(2), number: b.input().number() })

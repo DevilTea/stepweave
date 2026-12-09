@@ -32,7 +32,7 @@ it('snapshot participates in normal registration and does not retain pattern', (
 	expect(sticky.run(success('a')).ok).toBe(true)
 	const pipeline = createPipeline({ mode: 'sync', steps: [step] })
 	expect(pipeline.execute('ba')).toEqual(success('ba'))
-	const b = createBuilder({ mode: 'sync', methods: { matches } })
+	const b = createBuilder({ matches })
 	const p = b.input<'abc'>().matches(/abc/g)
 	const direct = matches(/abc/g).run(success('abc' as const))
 	type _D = Check<Eq<typeof direct, Result<'abc', Issues<Own<MatchFailure<'abc'>>>>>>

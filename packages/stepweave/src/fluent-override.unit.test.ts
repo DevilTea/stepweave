@@ -19,8 +19,8 @@ it('author-owned fluent types and trusted override boundary', async () => {
 	const unadapted = echoAuthor.done()
 	const echo = echoAuthor.fluent<EchoFluent>()
 		.done()
-	const b = createBuilder({ mode: 'sync', methods: { echo, minLength, string } })
-	const r = b.input()
+	const b = createBuilder({ echo, minLength, string })
+	const r = b
 		.echo('hello')
 		.minLength(1)
 	type _Echo = Check<Eq<ReturnType<typeof r.execute>, Result<'hello', import('./validation').Issues<Own<{ notMinLength: { value: 'hello', minimum: 1, length: number } }>>>>>
@@ -38,7 +38,7 @@ it('author-owned fluent types and trusted override boundary', async () => {
 		.implement(({ step }) => () => step({ text: ({ value, success }) => success(value.length), num: ({ value, success }) => success(String(value)) }))
 		.fluent<ConvertFluent>()
 		.done()
-	const cb = createBuilder({ mode: 'sync', methods: { convert, minLength } })
+	const cb = createBuilder({ convert, minLength })
 	const c = cb.input<string>()
 		.convert()
 	const n = cb.input<number>()
@@ -56,13 +56,13 @@ it('author-owned fluent types and trusted override boundary', async () => {
 		.implement(({ step }) => n => step(({ value, success }) => success(value + n)))
 		.fluent<FixedFluent>()
 		.done()
-	const fb = createBuilder({ mode: 'sync', methods: { fixed } })
+	const fb = createBuilder({ fixed })
 	assert.deepEqual(fb.input<number>()
 		.fixed(1)
 		.execute(2), success(3))
 	if (false) {
 		// @ts-expect-error generic without explicit adapter conservatively standalone-only
-		createBuilder({ mode: 'sync', methods: { unadapted } })
+		createBuilder({ unadapted })
 		// @ts-expect-error wrong arg
 		b.input().echo(true)
 		// @ts-expect-error wrong input type
@@ -90,7 +90,7 @@ it('author-owned fluent types and trusted override boundary', async () => {
 		.implement(({ step }) => () => step(async ({ success }) => success('ok')))
 		.fluent<AsyncFluent>()
 		.done()
-	const ap = createBuilder({ mode: 'async', methods: { asyncStep, minLength } })
+	const ap = createBuilder({ asyncStep, minLength }).async()
 		.input()
 		.asyncStep()
 		.minLength(1)
@@ -98,7 +98,7 @@ it('author-owned fluent types and trusted override boundary', async () => {
 	assert.deepEqual(await ap.execute(null), success('ok'))
 	if (false) {
 		// @ts-expect-error override cannot change runtime mode
-		createBuilder({ mode: 'sync', methods: { asyncStep } }).input().asyncStep()
+		createBuilder({ asyncStep }).input().asyncStep()
 	}
 	interface EchoOverloads extends FluentOverride {
 		// eslint-disable-next-line ts/method-signature-style -- Native overloaded methods preserve polymorphic this.
@@ -108,11 +108,11 @@ it('author-owned fluent types and trusted override boundary', async () => {
 	}
 	const overloaded = echoAuthor.fluent<EchoOverloads>()
 		.done()
-	const ob = createBuilder({ mode: 'sync', methods: { echo: overloaded, minLength } })
-	const os = ob.input()
+	const ob = createBuilder({ echo: overloaded, minLength })
+	const os = ob
 		.echo('x')
 		.minLength(1)
-	const on = ob.input()
+	const on = ob
 		.echo(1)
 	type _OS = Check<Eq<ReturnType<typeof os.execute>, Result<string, import('./validation').Issues<Own<{ notMinLength: { value: string, minimum: 1, length: number } }>>>>>
 	type _ON = Check<Eq<ReturnType<typeof on.execute>, Result<number, never>>>
@@ -120,7 +120,7 @@ it('author-owned fluent types and trusted override boundary', async () => {
 	assert.deepEqual(on.execute(null), success(1))
 	if (false) {
 		// @ts-expect-error invalid overload
-		ob.input().echo(false)
+		ob.echo(false)
 	}
 	interface WrongFluent extends FluentOverride { method: (n: string) => Next<this, string> }
 	const wrong = createStepFactory('wrong', { mode: 'sync' })
@@ -129,7 +129,7 @@ it('author-owned fluent types and trusted override boundary', async () => {
 		.implement(({ step }) => n => step(({ value, success }) => success(value * n)))
 		.fluent<WrongFluent>()
 		.done()
-	const wrongP = createBuilder({ mode: 'sync', methods: { wrong } })
+	const wrongP = createBuilder({ wrong })
 		.input<number>()
 		.wrong('abc')
 	const staticallyString: Result<string, never> = wrongP.execute(2)

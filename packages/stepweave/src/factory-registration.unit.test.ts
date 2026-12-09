@@ -22,13 +22,13 @@ it('inferred fixed and argument-dependent factory registration', () => {
 	const _x = lit('foo')
 	type _Literal = Check<Eq<Output<typeof _x>, 'foo'>>
 	type _Fail = Check<Eq<ErrorOf<typeof _x>, Own<Invalid<'foo'>>>>
-	const p = createBuilder({ mode: 'sync', methods: { lit, minLength } })
+	const p = createBuilder({ lit, minLength })
 		.input()
 		.lit('foo')
 		.minLength(2)
 	type _P = Check<Eq<ReturnType<typeof p.execute>, Result<'foo', Own<Invalid<'foo'>> | Issues<Own<{ notMinLength: { value: 'foo', minimum: 2, length: number } }>>>>>
 	assert.deepEqual(p.execute('foo'), success('foo'))
-	const built = createBuilder({ mode: 'sync', methods: { literal, minLength } })
+	const built = createBuilder({ literal, minLength })
 	const literalP = built.input()
 		.literal('hi')
 		.minLength(1)
@@ -40,13 +40,13 @@ it('inferred fixed and argument-dependent factory registration', () => {
 		// @ts-expect-error no params
 		built.input().literal()
 	}
-	const arrBuilder = createBuilder({ mode: 'sync', methods: { array, minLength } })
+	const arrBuilder = createBuilder({ array, minLength })
 	const arr = arrBuilder.input()
 		.array(string(), 'collect-all')
 		.minLength(1)
 	type _Arr = Check<Eq<ReturnType<typeof arr.execute>, Result<string[], Issues<Own<{ notArray: { value: unknown } }> | Own<{ notText: { value: unknown } }>> | Issues<Own<{ notMinLength: { value: string[], minimum: 1, length: number } }>>>>>
 	assert.deepEqual(arr.execute(['a']), success(['a']))
-	const complex = createBuilder({ mode: 'sync', methods: { literal, array, object, union, minLength } })
+	const complex = createBuilder({ literal, array, object, union, minLength })
 	const o = complex.input()
 		.object({ name: string(), role: literal('admin') })
 	const _expectedObject = object({ name: string(), role: literal('admin') })
@@ -66,7 +66,7 @@ it('inferred fixed and argument-dependent factory registration', () => {
 		.dependent()
 		.implement(({ step }) => <const A extends Contains['params']>(...args: A) => step<A>(({ value, success, fail }) => value.includes(args[0]) ? success(value) : fail('missing', { value, expected: args[0] })))
 		.done()
-	const containBuilder = createBuilder({ mode: 'sync', methods: { contains, minLength } })
+	const containBuilder = createBuilder({ contains, minLength })
 	const contain = containBuilder.input<readonly ['x', 'y']>()
 		.contains('z')
 		.minLength(1)
@@ -100,7 +100,7 @@ it('configures only on fluent invocation and rejects unbranded factories', () =>
 			})
 		})
 		.done()
-	const base = createBuilder({ mode: 'sync', methods: { add } })
+	const base = createBuilder({ add })
 	assert.equal(configured, 0)
 	const initial = base.input<number>()
 	assert.equal(configured, 0)
@@ -114,5 +114,5 @@ it('configures only on fluent invocation and rejects unbranded factories', () =>
 	assert.equal(executed, 2)
 	assert.equal(initial.definition.steps.length, 0)
 	const wrapped = ((amount: number) => add(amount)) as typeof add
-	assert.throws(() => createBuilder({ mode: 'sync', methods: { add: wrapped } }), /unbranded factory/)
+	assert.throws(() => createBuilder({ add: wrapped }), /unbranded factory/)
 })

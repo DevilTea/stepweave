@@ -63,7 +63,7 @@ it('contract-first factory catalogue', async () => {
 			return name === undefined ? fail('notFound', { id: value }) : success(name)
 		}))
 		.done()
-	const sync = createBuilder({ mode: 'sync', methods: { trim, divideBy, fallback, report, string, literal, minLength, array, object, union, and, lookupName } })
+	const sync = createBuilder({ trim, divideBy, fallback, report, string, literal, minLength, array, object, union, and, lookupName })
 	const p = sync.input<number>()
 		.divideBy(0)
 		.fallback(42)
@@ -98,7 +98,7 @@ it('contract-first factory catalogue', async () => {
 	if (!invalid.ok)
 		assert.deepEqual(invalid.error.map(i => i.path), [['tags', 1], ['tags', 1]])
 	const fetchName = async (id: string) => id === 'x' ? 'Alice' : undefined
-	const ap = createBuilder({ mode: 'async', methods: { trim, lookupName, minLength } })
+	const ap = createBuilder({ trim, lookupName, minLength }).async()
 		.input<string>()
 		.trim()
 		.lookupName(fetchName)

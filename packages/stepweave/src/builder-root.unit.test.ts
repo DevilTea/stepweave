@@ -1,0 +1,124 @@
+/* eslint-disable style/newline-per-chained-call -- Keep negative type contracts on their asserted line. */
+import type { Builder, Context, Mode, Registry, Result } from './index'
+import { expect, it } from 'vitest'
+import { createBuilder, createStepFactory, success, transform, transformAsync } from './index'
+import { trim } from './steps'
+import { array, literal, minLength, object, string } from './validation'
+
+type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+type Check<T extends true> = T
+
+it('reusable registry roots, first Step and explicit input share the pipeline contract', () => {
+	const base = createBuilder({ string, trim })
+	const v = base.register({ minLength, array, literal, object })
+	const sibling = base.register({ literal })
+	const p = v.string().trim().minLength(3)
+	const explicit = v.input().string().trim().minLength(3)
+	type _Same = Check<Eq<typeof p, typeof explicit>>
+	expect(p.definition).toEqual(explicit.definition)
+	expect(p.execute(' abc ')).toEqual(success('abc'))
+	expect(p.execute(42)).toEqual(explicit.execute(42))
+	expect(v.string().execute(' a ')).toEqual(success(' a '))
+	expect(base.string().trim().execute(' x ')).toEqual(success('x'))
+	expect(v.input<string>().trim().execute(' x ')).toEqual(success('x'))
+	expect(v.array(v.literal('a')).execute(['a'])).toEqual(success(['a']))
+	const user = v.object({ name: v.string().trim(), role: v.literal('admin') })
+	type _User = Check<Eq<Extract<ReturnType<typeof user.execute>, { ok: true }>['value'], { name: string, role: 'admin' }>>
+	expect(user.execute({ name: ' Ada ', role: 'admin' })).toEqual(success({ name: 'Ada', role: 'admin' }))
+	expect('minLength' in base).toBe(false)
+	expect('array' in sibling).toBe(false)
+	expect('register' in p).toBe(false)
+	expect('async' in p).toBe(false)
+	expect('input' in p).toBe(false)
+	expect('execute' in v).toBe(false)
+	expect('definition' in v).toBe(false)
+	expect('asStep' in v).toBe(false)
+	expect(Object.isFrozen(v)).toBe(true)
+	expect(createBuilder().input().execute(42)).toEqual(success(42))
+	expect(createBuilder().transform(x => x).execute(42)).toEqual(success(42))
+	expect(v.use(string()).execute('a')).toEqual(success('a'))
+	if (false) {
+		// @ts-expect-error narrower input needs explicit input
+		v.trim()
+		// @ts-expect-error narrower dependent input needs explicit input
+		v.minLength(3)
+		// @ts-expect-error base registry not extended
+		base.minLength(1)
+		// @ts-expect-error root is not an executable Pipeline
+		v.execute(42)
+		// @ts-expect-error root is not a validation child
+		array(v)
+		// @ts-expect-error mode locked
+		p.async()
+		// @ts-expect-error registry locked
+		p.register({ object })
+		// @ts-expect-error duplicate name
+		base.register({ string: literal })
+		// @ts-expect-error reserved name
+		createBuilder({ async: string })
+		// @ts-expect-error reserved name
+		base.register({ register: string })
+	}
+})
+
+it('sync and async modes share immutable registration; configure only on invocation', async () => {
+	let configured = 0
+	const lookup = createStepFactory('lookup', { mode: 'async' })
+		.description('Lookup')
+		.interfaces<{ input: string, output: number }>()
+		.implement(({ step }) => () => {
+			configured++
+			return step(async ({ value, success }) => success(value.length))
+		})
+		.done()
+	const v = createBuilder({ string }).register({ lookup })
+	const a = v.async()
+	expect(configured).toBe(0)
+	expect(v.async()).toBe(a)
+	expect('lookup' in v).toBe(false)
+	expect('register' in a).toBe(false)
+	expect('async' in a).toBe(false)
+	const p = a.string().lookup()
+	expect(configured).toBe(1)
+	type _Async = Check<Eq<Extract<Awaited<ReturnType<typeof p.execute>>, { ok: true }>['value'], number>>
+	expect(await p.execute('abc')).toEqual(success(3))
+	expect(v.string().mode).toBe('sync')
+	expect(a.string().mode).toBe('async')
+	expect(await a.transformAsync(async x => x).execute(1)).toEqual(success(1))
+	if (false) {
+		// @ts-expect-error async factory unavailable in sync
+		v.string().lookup()
+		// @ts-expect-error async step unavailable in sync
+		v.use(transformAsync(async x => x))
+		// @ts-expect-error no extension after mode selection
+		a.register({ trim })
+		// @ts-expect-error no repeated mode selection
+		a.async()
+	}
+})
+
+it('registration snapshots native entries and rejects duplicates/reserved names', async () => {
+	function native<I, V, E, M extends Mode, R extends Registry>(this: Context<I, V, E, M, R>): Builder<I, 'native', E, M, R> {
+		return this.use(transform(() => 'native' as const))
+	}
+	const entry = { mode: 'sync' as const, method: native }
+	const v = createBuilder({ native: entry })
+	const extended = v.register({ string })
+	entry.method = function () {
+		throw new Error('must not observe mutation')
+	}
+	const p = v.input().native()
+	type _Native = Check<Eq<ReturnType<typeof p.execute>, Result<'native', never>>>
+	expect(p.execute(1)).toEqual(success('native'))
+	expect(await extended.async().input().native().execute(1)).toEqual(success('native'))
+	expect(() => v.register({ native: entry } as any)).toThrow(/duplicate registration/)
+	expect(() => v.register({ async: string } as any)).toThrow(/reserved name/)
+	expect(() => createBuilder({ register: string } as any)).toThrow(/reserved name/)
+	expect(() => createBuilder({ bad: () => string() } as any)).toThrow(/unbranded factory/)
+	const map = { string }
+	const b = createBuilder(map)
+	map.string = (() => {
+		throw new Error('must not observe mutation')
+	}) as unknown as typeof string
+	expect(b.string().execute('a')).toEqual(success('a'))
+})

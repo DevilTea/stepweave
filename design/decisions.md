@@ -87,3 +87,10 @@ See [membership and text refinement research](membership-text-refinements.md) fo
 - PC3: infer the whole child then extract default-bound output and distributive cause union. Preserve array's explicit output/error overload and existing Core authoring boundaries.
 
 See [equality narrowing](equality-narrowing.md) and [Pipeline composition](pipeline-composition.md) for design evidence.
+
+## Builder roots (BR1–BR12; accepted 2026-12-09)
+
+- BR1–BR4: `createBuilder(entries?)` accepts a registry directly, defaults to sync, and yields a reusable immutable root rather than an executable Pipeline. No config wrapper or mandatory input call. Registered methods, inline helpers and use can initiate a Pipeline with unknown input.
+- BR5–BR7: `register(entries)` returns a new root with the original and additional entries; the original root remains unchanged. Reject duplicate and reserved names at compile time and runtime. Snapshot registry and native entry descriptors, without eagerly configuring factories. Registration is permitted only before selecting async or creating a Pipeline.
+- BR8–BR9: `async()` selects async mode on a new root sharing the normalized registry; the original sync root remains reusable. Sync mode exposes only sync methods. Mode selection is unavailable after input or the first step.
+- BR10–BR12: optional `input<T = unknown>()` declares a static input type and creates an executable identity Pipeline (no Definition step). Without it, the first Step must accept unknown, with existing dependent, argument-dependent and fluent override inference preserved. A native registry method requiring an explicit Context receiver must use the input route to preserve its original signature; no overload rewriting. All subsequent operations use the existing Pipeline contract and Definition execution, with direct child Pipeline composition retained.
