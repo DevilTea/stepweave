@@ -1,0 +1,259 @@
+import type { ArgumentsDependent, Dependent, Own, Result } from './index'
+import type { Issues, ValidationContract } from './validation-authoring'
+import { createBuilder, createPipeline, failure, success } from './index'
+import { createValidationStepFactory } from './validation-authoring'
+import { expect, it } from 'vitest'
+
+type Check<T extends true> = T
+type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+type Search<A extends readonly unknown[]> = number extends A['length'] ? never : A[0]
+type Position<A extends readonly unknown[]> = A extends readonly [unknown] ? undefined : A[1]
+interface IncludesCapability<E> { includes: (expected: E, position?: number) => boolean }
+interface HasCapability<E> { has: (expected: E) => boolean }
+interface IncludesFailure<V, E, P> { notIncludes: { value: V, expected: E, position: P } }
+interface Includes extends ValidationContract, ArgumentsDependent, Dependent {
+  params: [expected: unknown, position?: number]
+  input: IncludesCapability<Search<this['args']>>
+  output: this['currentInput']
+  failures: IncludesFailure<this['currentInput'], this['args'][0], Position<this['args']>>
+}
+const includes = createValidationStepFactory('includes', { mode: 'sync' })
+  .description('Includes')
+  .interfaces<Includes>()
+  .failures({ notIncludes: { description: 'Not included' } })
+  .dependent()
+  .implement(({ step }) => <const A extends Includes['params']>(...args: A) => step<A>(({ value, success, fail }) => {
+    const expected = args[0] as Search<A>
+    const position = args[1] as Position<A> & (number | undefined)
+    const found = args.length === 1 ? value.includes(expected) : value.includes(expected, position)
+    return found ? success(value) : fail('notIncludes', { value, expected: args[0], position })
+  }))
+  .done()
+interface HasFailure<V, E> { notHas: { value: V, expected: E } }
+interface Has extends ValidationContract, ArgumentsDependent, Dependent {
+  params: [expected: unknown]
+  input: HasCapability<Search<this['args']>>
+  output: this['currentInput']
+  failures: HasFailure<this['currentInput'], this['args'][0]>
+}
+const has = createValidationStepFactory('has', { mode: 'sync' })
+  .description('Has')
+  .interfaces<Has>()
+  .failures({ notHas: { description: 'Not present' } })
+  .dependent()
+  .implement(({ step }) => <const A extends Has['params']>(...args: A) => step<A>(({ value, success, fail }) => value.has(args[0] as Search<A>) ? success(value) : fail('notHas', { value, expected: args[0] })))
+  .done()
+it('capability inference', () => {
+  const b = createBuilder({ mode: 'sync', methods: { includes, has } })
+  const s = b.input<string>().includes('x')
+  const a = b.input<readonly number[]>().includes(2, -1)
+  const m = b.input<Map<string, number>>().has('key')
+  const set = b.input<ReadonlySet<number>>().has(2)
+  const d = includes(2, -1).run(success([1,2] as const))
+  type _D = Check<Eq<typeof d, Result<readonly [1,2], Issues<Own<IncludesFailure<readonly [1,2],2,-1>>>>>>
+  type _S = Check<Eq<ReturnType<typeof s.execute>, Result<string, Issues<Own<IncludesFailure<string,'x',undefined>>>>>>
+  expect(s.execute('x').ok).toBe(true)
+  expect(a.execute([1,2]).ok).toBe(true)
+  expect(m.execute(new Map([['key', 0]])).ok).toBe(true)
+  expect(set.execute(new Set([2])).ok).toBe(true)
+  expect(includes('x').run(success('abc')).ok).toBe(false)
+  const mixed = b.input<string | readonly string[]>().includes('x')
+  expect(mixed.execute(['x']).ok).toBe(true)
+  expect(includes(2).run(success(new Uint8Array([2]))).ok).toBe(true)
+  expect(has('x').run(success({ has: (n: string) => n === 'x' })).ok).toBe(true)
+  const unknown: unknown = 2
+  const union: number | string = Math.random() ? 2 : 'x'
+  if (false) {
+    // @ts-expect-error incompatible string search
+    b.input<string>().includes(2)
+    // @ts-expect-error incompatible array search
+    b.input<number[]>().includes('x')
+    // @ts-expect-error incompatible direct use
+    includes(2).run(success('x'))
+    // @ts-expect-error ambiguous search
+    includes(union).run(success('x'))
+    // @ts-expect-error unknown search
+    b.input<number[]>().includes(unknown)
+    // @ts-expect-error incompatible map key
+    b.input<Map<string, number>>().has(2)
+    // @ts-expect-error wrong receiver
+    b.input<number>().has(2)
+  }
+})
+
+interface HasValueFailure<V, E> { notHasValue: { value: V, expected: E } }
+interface HasValue extends ValidationContract, ArgumentsDependent, Dependent {
+  params: [expected: unknown]
+  input: { values: () => Iterable<unknown> }
+  output: this['currentInput']
+  failures: HasValueFailure<this['currentInput'], this['args'][0]>
+}
+const hasValue = createValidationStepFactory('hasValue', { mode: 'sync' })
+  .description('Has value')
+  .interfaces<HasValue>()
+  .failures({ notHasValue: { description: 'Value not present' } })
+  .dependent()
+  .implement(({ step }) => <const A extends HasValue['params']>(...args: A) => step<A>(({ value, success, fail }) => {
+    for (const entry of value.values()) {
+      if (entry === args[0] || (Number.isNaN(entry) && Number.isNaN(args[0])))
+        return success(value)
+    }
+    return fail('notHasValue', { value, expected: args[0] })
+  }))
+  .done()
+interface MatchFailure<V, S, F> { notMatches: { value: V, source: S, flags: F } }
+interface Matches extends ValidationContract, ArgumentsDependent, Dependent {
+  params: [source: string, flags?: string]
+  input: string
+  output: this['currentInput']
+  failures: MatchFailure<this['currentInput'], this['args'][0], Position<this['args']>>
+}
+const matches = createValidationStepFactory('matches', { mode: 'sync' })
+  .description('Matches')
+  .interfaces<Matches>()
+  .failures({ notMatches: { description: 'Pattern mismatch' } })
+  .dependent()
+  .implement(({ step }) => <const A extends Matches['params']>(...args: A) => {
+    if (typeof args[0] !== 'string' || (args[1] !== undefined && typeof args[1] !== 'string'))
+      throw new TypeError('Expected string source and flags')
+    const regex = new RegExp(args[0], args[1])
+    const flags = args[1] as Position<A> & (string | undefined)
+    return step<A>(({value, success, fail}) => {
+      regex.lastIndex = 0
+      return regex.test(value) ? success(value) : fail('notMatches', { value, source: args[0], flags })
+    })
+  })
+  .done()
+interface PrefixFailure<V, S, P> { notStartsWith: { value: V, prefix: S, position: P } }
+interface StartsWith extends ValidationContract, ArgumentsDependent, Dependent {
+  params: [prefix: string, position?: number]
+  input: string
+  output: this['currentInput']
+  failures: PrefixFailure<this['currentInput'], this['args'][0], Position<this['args']>>
+}
+const startsWith = createValidationStepFactory('startsWith', { mode: 'sync' })
+  .description('Starts with')
+  .interfaces<StartsWith>()
+  .failures({ notStartsWith: { description: 'Prefix mismatch' } })
+  .dependent()
+  .implement(({ step }) => <const A extends StartsWith['params']>(...args: A) => step<A>(({ value, success, fail }) => {
+    const position = args[1] as Position<A> & (number | undefined)
+    return value.startsWith(args[0], position) ? success(value) : fail('notStartsWith', { value, prefix: args[0], position })
+  }))
+  .done()
+interface SuffixFailure<V, S, P> { notEndsWith: { value: V, suffix: S, endPosition: P } }
+interface EndsWith extends ValidationContract, ArgumentsDependent, Dependent {
+  params: [suffix: string, endPosition?: number]
+  input: string
+  output: this['currentInput']
+  failures: SuffixFailure<this['currentInput'], this['args'][0], Position<this['args']>>
+}
+const endsWith = createValidationStepFactory('endsWith', { mode: 'sync' })
+  .description('Ends with')
+  .interfaces<EndsWith>()
+  .failures({ notEndsWith: { description: 'Suffix mismatch' } })
+  .dependent()
+  .implement(({ step }) => <const A extends EndsWith['params']>(...args: A) => step<A>(({ value, success, fail }) => {
+    const endPosition = args[1] as Position<A> & (number | undefined)
+    return value.endsWith(args[0], endPosition) ? success(value) : fail('notEndsWith', { value, suffix: args[0], endPosition })
+  }))
+  .done()
+it('optional arguments, native membership semantics and stable regex', () => {
+  const b = createBuilder({ mode: 'sync', methods: { includes, has, hasValue, startsWith, endsWith, matches } })
+  const p = b.input<readonly number[]>().includes(2, undefined)
+  type _P = Check<Eq<ReturnType<typeof p.execute>, Result<readonly number[], Issues<Own<IncludesFailure<readonly number[],2,undefined>>>>>>
+  const optionalArgs: [expected: number, position?: number] = [2]
+  const opt = b.input<number[]>().includes(...optionalArgs)
+  function checkTuple(args: [number] | [number, number]) {
+    const result = b.input<number[]>().includes(...args)
+    type _Tuple = Check<Eq<ReturnType<typeof result.execute>, Result<number[], Issues<Own<IncludesFailure<number[],number,number|undefined>>>>>>
+    expect(result.execute([1,2]).ok).toBe(true)
+  }
+  checkTuple([2])
+  checkTuple([2,-1])
+  type _Opt = Check<Eq<ReturnType<typeof opt.execute>, Result<number[], Issues<Own<IncludesFailure<number[],number,number|undefined>>>>>>
+  const m = b.input<ReadonlyMap<string, number>>().hasValue(2)
+  type _M = Check<Eq<ReturnType<typeof m.execute>, Result<ReadonlyMap<string, number>, Issues<Own<HasValueFailure<ReadonlyMap<string, number>, 2>>>>>>
+  expect(m.execute(new Map([['x', 2]])).ok).toBe(true)
+  const rx = b.input<'a'>().matches('a', 'g')
+  type _Rx = Check<Eq<ReturnType<typeof rx.execute>, Result<'a', Issues<Own<MatchFailure<'a','a','g'>>>>>>
+  expect(rx.execute('a').ok).toBe(true)
+  expect(rx.execute('a').ok).toBe(true)
+  const unflagged = b.input<'a'>().matches('z')
+  type _U = Check<Eq<ReturnType<typeof unflagged.execute>, Result<'a', Issues<Own<MatchFailure<'a','z',undefined>>>>>>
+  expect(unflagged.execute('a')).toEqual(failure([{path: [], cause: {code:'notMatches',payload:{value:'a',source:'z',flags:undefined}}}]))
+  expect(matches('a','y').run(success('ba')).ok).toBe(false)
+  expect(matches('a','g').definition.params).toEqual(['a','g'])
+  expect(() => matches('[')).toThrow(SyntaxError)
+  expect(() => matches('a','gg')).toThrow(SyntaxError)
+  expect(() => matches(1 as unknown as string)).toThrow(TypeError)
+  expect(() => matches('a',1 as unknown as string)).toThrow(TypeError)
+  expect(startsWith('ab', 1).run(success('zab')).ok).toBe(true)
+  expect(includes('a', -1).run(success('ab')).ok).toBe(true)
+  expect(includes('a', -1).run(success(['a','b'])).ok).toBe(false)
+  expect(includes(NaN).run(success([NaN])).ok).toBe(true)
+  expect(includes(undefined).run(success(Array(1))).ok).toBe(true)
+  expect(has(0).run(success(new Set([-0]))).ok).toBe(true)
+  expect(hasValue(NaN).run(success(new Map([['x',NaN]]))).ok).toBe(true)
+  expect(hasValue(-0).run(success(new Map([['x',0]]))).ok).toBe(true)
+  expect(hasValue({x:1}).run(success(new Map([['x',{x:1}]]))).ok).toBe(false)
+  expect(hasValue('wrong type').run(success(new Map([['x',1]]))).ok).toBe(false)
+  const prefix = b.input<'abc'>().startsWith('b', 1)
+  type _Prefix = Check<Eq<ReturnType<typeof prefix.execute>, Result<'abc', Issues<Own<PrefixFailure<'abc','b',1>>>>>>
+  expect(prefix.execute('abc').ok).toBe(true)
+  const suffix = b.input<'abc'>().endsWith('b', 2)
+  type _Suffix = Check<Eq<ReturnType<typeof suffix.execute>, Result<'abc', Issues<Own<SuffixFailure<'abc','b',2>>>>>>
+  expect(suffix.execute('abc').ok).toBe(true)
+  const custom = { includes: (...args: [string, number?]) => args.length === 1 }
+  expect(includes('x').run(success(custom)).ok).toBe(true)
+  expect(includes('x', undefined).run(success(custom)).ok).toBe(false)
+  const key = {}
+  expect(has(key).run(success(new WeakMap([[key,1]]))).ok).toBe(true)
+  if (false) {
+    // @ts-expect-error incompatible pipeline domain
+    createPipeline({mode:'sync',steps:[includes(2)]}).execute('a')
+    // @ts-expect-error incompatible fluent use
+    b.input<readonly number[]>().use(includes('a'))
+    // @ts-expect-error no values capability
+    b.input<string>().hasValue(1)
+    // @ts-expect-error invalid flags type
+    matches('a',1)
+  }
+})
+
+interface RawRegex extends ValidationContract {
+  params: [pattern: RegExp]
+  input: string
+  output: boolean
+}
+const rawRegex = createValidationStepFactory('rawRegex', { mode: 'sync' })
+  .description('Raw regex metadata probe')
+  .interfaces<RawRegex>()
+  .implement(({ step }) => pattern => {
+    const privateRegex = new RegExp(pattern.source, pattern.flags)
+    return step(({value,success}) => {
+      privateRegex.lastIndex = 0
+      return success(privateRegex.test(value))
+    })
+  })
+  .done()
+
+it('raw RegExp object cannot be an immutable compiled snapshot', () => {
+  const re = /a/g
+  const step = rawRegex(re)
+  expect(step.definition.params[0]).toBe(re)
+  expect(Object.isFrozen(step.definition.params)).toBe(true)
+  expect(JSON.stringify(step.definition.params)).toBe('[{}]')
+  Object.defineProperty(re, 'source', { value: 'b' })
+  expect((step.definition.params[0] as RegExp).source).toBe('b')
+  expect(step.run(success('a'))).toEqual(success(true))
+  expect(step.run(success('b'))).toEqual(success(false))
+  const raw = matches('a','g')
+  expect(raw.definition.params).toEqual(['a','g'])
+  expect(JSON.stringify(raw.definition.params)).toBe('["a","g"]')
+  const a: ReadonlyMap<string, number> = new Map([['x',2]])
+  if (false) {
+    // @ts-expect-error making the value iterator return the literal search type wrongly rejects wider value domains
+    const narrow: { values: () => Iterable<2> } = a
+  }
+})
