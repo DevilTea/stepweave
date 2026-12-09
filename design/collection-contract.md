@@ -1,5 +1,6 @@
 # Collection contracts (CC1–CC5; candidate, not accepted)
 
+CC2 superseded: the user rejected Partial<Record<K,V>> and requested native Record semantics. See [record contract revision](record-contract-revision.md) for the new candidate. This file and its first prototype are historical evidence.
 Baseline: Stepweave main bb93ad1; legacy Valchecker set/map/record units at the existing migration baseline. Research only; no public exports or production changes.
 
 ## CC1: shared collision rule and public factories
