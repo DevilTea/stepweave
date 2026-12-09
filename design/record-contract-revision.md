@@ -1,6 +1,7 @@
 # Record contract revision (CC2 superseding candidate)
 
 Status: research candidate, not a production change. The previous CC2 Partial<Record<K,V>> and null-prototype proposal is rejected. Set/Map research is unaffected. Preserve the native TypeScript Record output and its required-key semantics.
+Further research: [Step evidence](terminal-evidence.md) demonstrates automatic finite-domain witnesses from terminal literal/oneOf without duplicate configuration. Both remain candidates pending final API decisions.
 
 ## Contract
 
