@@ -1,0 +1,62 @@
+--- a/packages/stepweave/src/validation/structures/array/array.ts
++++ b/packages/stepweave/src/validation/structures/array/array.ts
+@@ -13,14 +13,14 @@
+ type Kids<O, E> = { item: Step<unknown, O, Issues<E>> }
+ interface ArrayContract extends ValidationContract, Generic<{ O: unknown, E: unknown }> {
+ 	input: unknown
+-	readonly evidence: { readonly kind: 'segment-width', readonly take: 'rest', readonly input: { readonly kind: 'segment-width', readonly take: 'rest' }, readonly preserves: 'array-length' }
++	readonly evidence: { readonly kind: 'segment-width', readonly take: 'rest', readonly input: { readonly kind: 'segment-width', readonly take: 'rest', readonly denseOutput: true }, readonly preserves: 'array-length-density' }
+ 	output: this['generics']['O'][]
+ 	failures: NotArray
+ 	children: Kids<this['generics']['O'], this['generics']['E']>
+ 	factory: { <const S extends ValidationChild>(item: S, policy?: Policy): ArrayStep<S>, <O, E = never>(item: ValidationChild<O, E>, policy?: Policy): ArrayStep<ValidationChild<O, E>> }
+ }
+ type ArrayStep<S extends ValidationChild> = Configured<Bound<ArrayContract, { O: Output<ChildStep<S>>, E: Cause<S> }>, 'sync'>
+-interface ArrayFluent extends FluentOverride { method: (<const S extends ValidationChild>(item: S, policy?: Policy) => Next<this, Output<ArrayStep<S>>, ErrorOf<ArrayStep<S>>, { readonly kind: 'segment-width', readonly take: 'rest', readonly input: { readonly kind: 'segment-width', readonly take: 'rest' }, readonly preserves: 'array-length' }>) & (<O, E = never>(item: ValidationChild<O, E>, policy?: Policy) => Next<this, Output<ArrayStep<ValidationChild<O, E>>>, ErrorOf<ArrayStep<ValidationChild<O, E>>>, { readonly kind: 'segment-width', readonly take: 'rest', readonly input: { readonly kind: 'segment-width', readonly take: 'rest' }, readonly preserves: 'array-length' }>) }
++interface ArrayFluent extends FluentOverride { method: (<const S extends ValidationChild>(item: S, policy?: Policy) => Next<this, Output<ArrayStep<S>>, ErrorOf<ArrayStep<S>>, { readonly kind: 'segment-width', readonly take: 'rest', readonly input: { readonly kind: 'segment-width', readonly take: 'rest', readonly denseOutput: true }, readonly preserves: 'array-length-density' }>) & (<O, E = never>(item: ValidationChild<O, E>, policy?: Policy) => Next<this, Output<ArrayStep<ValidationChild<O, E>>>, ErrorOf<ArrayStep<ValidationChild<O, E>>>, { readonly kind: 'segment-width', readonly take: 'rest', readonly input: { readonly kind: 'segment-width', readonly take: 'rest', readonly denseOutput: true }, readonly preserves: 'array-length-density' }>) }
+ export const array = /* @__PURE__ */ createValidationStepFactory('array', { mode: 'sync' })
+ 	.description('Array')
+ 	.interfaces<ArrayContract>()
+@@ -29,7 +29,7 @@
+ 		type O = Output<ChildStep<S>>
+ 		type E = Cause<S>
+ 		return step<{ O: O, E: E }>({
+-			evidence: Object.freeze({ kind: 'segment-width', take: 'rest', input: Object.freeze({ kind: 'segment-width', take: 'rest' }), preserves: 'array-length' }),
++			evidence: Object.freeze({ kind: 'segment-width', take: 'rest', input: Object.freeze({ kind: 'segment-width', take: 'rest', denseOutput: true }), preserves: 'array-length-density' }),
+ 			children: { item: normalizeValidationChild(item) as Step<unknown, O, Issues<E>> },
+ 			execute: ({ value, success, fail, failWith, children }) => {
+ 				if (!Array.isArray(value))
+--- a/packages/stepweave/src/validation/structures/tuple/tuple.ts
++++ b/packages/stepweave/src/validation/structures/tuple/tuple.ts
+@@ -17,7 +17,10 @@
+ type Prefixes<T extends readonly unknown[], A extends unknown[] = []>
+ 	= A['length'] extends T['length'] ? A | (A['length'] extends Required<T>['length'] ? never : Prefixes<T, [...A, T[A['length']]]>) : Prefixes<T, [...A, T[A['length']]]>
+ type Spread<T> = T extends readonly unknown[] ? T extends Required<T> ? [...T] : number extends T['length'] ? T[number][] : Prefixes<T> : never
+-type Slot<E> = E extends SpreadSegment ? Spread<Output<ChildStep<E['spread']>>> : E extends ValidationChild ? [Output<ChildStep<E>>] : never
++// Prototype: only a clean, explicitly density-preserving chain can materialize fixed slots.
++type DenseSlots<T extends readonly unknown[], N extends number = T['length'], A extends unknown[] = []> = N extends number ? number extends N ? Spread<T> : A['length'] extends N ? A : A['length'] extends 64 ? Spread<T> : DenseSlots<T, N, [...A, T[A['length']]]> : never
++type SpreadChild<S, O = Output<ChildStep<S>>> = S extends BoundaryCarrier<{ initial: { denseOutput: true }, relation: 'array-length-density', clean: true }> ? O extends readonly unknown[] ? DenseSlots<O> : never : Spread<O>
++type Slot<E> = E extends SpreadSegment ? SpreadChild<E['spread']> : E extends ValidationChild ? [Output<ChildStep<E>>] : never
+ type Flatten<S extends Elements, A extends unknown[] = []> = number extends S['length'] ? [...A, ...Slot<S[number]>[number][]] : S extends readonly [infer H extends Element, ...infer T extends Elements] ? Flatten<T, [...A, ...Slot<H>]> : A
+ type TupleOutput<S extends Elements> = S extends readonly ValidationChild[] ? { -readonly [K in keyof S]: Output<ChildStep<S[K]>> } : Flatten<S>
+ type Kids<E> = E extends SpreadSegment ? E['spread'] : E
+--- a/packages/stepweave/src/validation/length/length/length.ts
++++ b/packages/stepweave/src/validation/length/length/length.ts
+@@ -5,7 +5,7 @@
+ 
+ interface LengthFailure<V, N> { notLength: { value: V, expected: N, length: number } }
+ interface SegmentWidth<N> { readonly kind: 'segment-width', readonly take: N }
+-type LengthEvidence<N> = SegmentWidth<N> & { readonly input: SegmentWidth<N>, readonly refinement: SegmentWidth<N>, readonly preserves: 'array-length' }
++type LengthEvidence<N> = SegmentWidth<N> & { readonly input: SegmentWidth<N>, readonly refinement: SegmentWidth<N>, readonly preserves: 'array-length-density' }
+ // Refine only the measured length, not the presence of individual slots.
+ type RefineLength<V, N> = V extends readonly unknown[] ? N extends number ? number extends N ? V : `${N}` extends `-${string}` ? V : `${N}` extends `${bigint}` ? N extends V['length'] ? V['length'] extends N ? V : V & { length: N } : never : V : never : V
+ interface LengthContract extends ValidationContract, Dependent, ArgumentsDependent {
+@@ -20,7 +20,7 @@
+ 	.interfaces<LengthContract>()
+ 	.failures({ notLength: { description: 'Expected exact length' } })
+ 	.dependent()
+-	.implement(({ step }) => <const A extends LengthContract['params']>(...args: A) => step<A>({ evidence: Object.freeze({ kind: 'segment-width', take: args[0], input: Object.freeze({ kind: 'segment-width', take: args[0] }), refinement: Object.freeze({ kind: 'segment-width', take: args[0] }), preserves: 'array-length' }), execute: ({ value, success, fail }) => {
++	.implement(({ step }) => <const A extends LengthContract['params']>(...args: A) => step<A>({ evidence: Object.freeze({ kind: 'segment-width', take: args[0], input: Object.freeze({ kind: 'segment-width', take: args[0] }), refinement: Object.freeze({ kind: 'segment-width', take: args[0] }), preserves: 'array-length-density' }), execute: ({ value, success, fail }) => {
+ 		const length = value.length
+ 		return length === args[0] ? success(value as Parameters<typeof success>[0]) : fail('notLength', { value, expected: args[0], length })
+ 	} }))

@@ -1,0 +1,60 @@
+import {createBuilder,createPipeline,success,type Pipeline} from 'stepweave'
+import {array,length,literal,number,string,tuple} from 'stepweave/validation'
+type Eq<A,B> = (<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2) ? true : false
+type Check<T extends true> = T
+type Out<P extends {execute: (...a:any[])=>any}> = Extract<ReturnType<P['execute']>,{ok:true}>['value']
+type Val<R> = R extends {ok:true,value:infer V} ? V : never
+const v=createBuilder({array,length,literal,number,string,tuple})
+const pair=v.array(v.number()).length(2)
+type Pair=Out<typeof pair>
+type _Pair=Check<Eq<Pair,[number,number]>>
+const p=v.tuple([{spread:pair},v.string()])
+type P=Out<typeof p>
+type _P=Check<Eq<P,[number,number,string]>>
+const direct=length(2).run(success([] as number[]))
+type Direct=Val<typeof direct>
+type _Direct=Check<Eq<Direct,[number,number]>>
+const composed=createPipeline({mode:'sync',steps:[array(number()),length(2)]})
+type Composed=Out<typeof composed>
+type _Composed=Check<Eq<Composed,[number,number]>>
+const ro=v.input<readonly number[]>().length(2)
+type ReadonlyArray=Out<typeof ro>
+type _RO=Check<Eq<ReadonlyArray,readonly [number,number]>>
+const fixed=v.input<readonly [1,2]>().length(2)
+type Fixed=Out<typeof fixed>
+type _Fixed=Check<Eq<Fixed,readonly [1,2]>>
+const impossible=v.input<readonly [1,2]>().length(1)
+type Impossible=Out<typeof impossible>
+type _Impossible=Check<Eq<Impossible,never>>
+const optional=v.input<[1,2?]>().length(2)
+type Optional=Out<typeof optional>
+const variant=v.input<[1,...number[],3]>().length(4)
+type Variadic=Out<typeof variant>
+const prefix=v.input<[1,...number[]]>().length(3)
+type Prefix=Out<typeof prefix>
+const brand=v.input<number[] & {readonly brand:'x'}>().length(2)
+type Brand=Out<typeof brand>
+const unionBound=v.array(v.number()).length(1 as 1|2)
+type UnionBound=Out<typeof unionBound>
+type _UnionBound=Check<Eq<UnionBound,[number]|[number,number]>>
+const dynamic=v.array(v.number()).length(2 as number)
+type Dynamic=Out<typeof dynamic>
+type _Dynamic=Check<Eq<Dynamic,number[]>>
+const huge=v.array(v.number()).length(1000000)
+type Huge=Out<typeof huge>
+const strange=v.array(v.number()).length(1.5)
+type Strange=Out<typeof strange>
+const empty=v.array(v.number()).length(0)
+type Empty=Out<typeof empty>
+type _Empty=Check<Eq<Empty,[]>>
+const txt=v.input<string>().length(2)
+type Text=Out<typeof txt>
+type _Text=Check<Eq<Text,string>>
+const structural=v.input<{readonly length: number; name: string}>().length(2)
+type Structural=Out<typeof structural>
+type _Structural=Check<Eq<Structural,{readonly length:number;name:string}>>
+const sparse=length(2).run(success(new Array<number>(2)))
+if(sparse.ok) {
+  const unsound: number = sparse.value[0]
+  console.log('Sparse slot:',unsound)
+}

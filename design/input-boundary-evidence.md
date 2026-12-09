@@ -97,3 +97,5 @@ pnpm exec tsc --ignoreConfig --strict --noEmit --module nodenext --target es2022
 ```
 
 No production source changes in this follow-up.
+
+Follow-up: [Exact length output refinement](length-output-refinement.md) verifies dependent output narrowing, the sparse-array counterexample, and dense spread alternatives.
