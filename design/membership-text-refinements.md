@@ -72,3 +72,26 @@ pnpm exec vitest run "$probe"
 Node 24.20.0, TypeScript 6.0.3, Vitest 5.1.1: full source typecheck and three focused tests passed. The fixture contains the six representative factory implementations plus a raw-regex counterexample, not public production exports. It checks literal payloads, readonly/mixed receivers, narrow and incompatible search types, direct/fluent/pipeline negative tests, weak/typed collections, custom receiver arity, optional/union tuples and explicit undefined, NaN/zero/object identity, sparse arrays, negative string vs array offsets, prefix/suffix offsets, regex state reset, sticky behavior, immutable primitive Definition metadata, invalid syntax/types and the mutable raw-regex counterexample. No full bundle/build or cross-version validation claimed for the prototypes.
 
 Implementation follows acceptance; then add unit tests per Step, source-derived docs, exact packed consumer type checks and full CI. No existing contract is changed by this proposal.
+
+## MR3 revision candidate — Normalize RegExp at authoring time
+
+Follow-up (2026-12-09): the caller should not need to give up RegExp literal syntax merely because Definition metadata must be inspectable. The original proposal above documents the raw-object counterexample; the following candidate supersedes its matches(source, flags?) public signature if accepted.
+
+- Public factory: matches(pattern: RegExp); preserve primitive string input type V and declare notMatches: { value: V, source: string, flags: string }. A dynamic pattern can use new RegExp(source, flags). No redundant string overload needed initially.
+- During factory configuration, read pattern.source and pattern.flags once, hand only those strings to a private configured factory, and compile a private RegExp from the same strings. Caller lastIndex is ignored, caller state is not changed or retained, execution starts at zero each time. Definition.params is the frozen normalized tuple [source, flags], not the raw authoring argument.
+- This is semantic snapshotting, not a general deep clone. Public authoring arguments and Definition configuration differ deliberately. Replay by operation requires knowledge of the normalized contract; do not promise that spreading Definition.params into public factories universally reconstructs them.
+- Use the existing internal operation identity registration and factoryMode to preserve normal factory registration, ownership checks and automatically inferred fluent type. No public Core API or general deep-clone behavior added. A plain wrapper without registration is rejected by createBuilder. A private adapter may be justified for this authoring use case; defer a general public parameter-normalization phase until more cases motivate it.
+- Use the same instanceof RegExp validation as legacy for this candidate (cross-realm instances are not accepted; structural lookalikes are rejected). Invalid source/flags captured from unusual subclasses fail during native compilation; getter exceptions propagate. Regex source/flags are strings; no literal type inference for native RegExp properties.
+
+The second probe demonstrates the existing framework can support this without Core modifications. It constructs the normalized factory with a fixed two-string contract, and registers a private one-RegExp-argument wrapper under the same operation identity. The wrapper does not retain the input RegExp, and the private runtime receives only the extracted strings. Its public signature is inferred fixed-argument + dependent, so no Fluent override is required.
+
+```sh
+probe=packages/stepweave/src/regex-normalization-probe.unit.test.ts
+test ! -e "$probe" || exit 1
+trap 'rm -f "$probe"' EXIT
+cp design/experiments/regex-normalization-probe.ts.txt "$probe"
+pnpm test:types
+pnpm exec vitest run "$probe"
+```
+
+Full source typecheck and one focused runtime test passed on Node 24.20.0 / TS 6.0.3. Verified same operation identity, frozen JSON-readable Definition tuple, caller source/flags mutation does not affect compiled rule or failure, caller lastIndex is untouched, repeated global/sticky execution, direct and fluent result type equality, ordinary pipeline execution, and wrong argument/input rejection. Production export/bundle/packed consumer checks remain implementation work. This is a proposal revision, not an accepted public API or implementation.
