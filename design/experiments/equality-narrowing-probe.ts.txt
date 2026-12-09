@@ -1,0 +1,258 @@
+/* eslint-disable style/newline-per-chained-call -- Research type assertions keep each diagnostic on its line. */
+import type { ArgumentsDependent, Dependent, Own, Result } from './index'
+import type { Issues, ValidationContract } from './validation-authoring'
+import { expect, it } from 'vitest'
+import { createBuilder, createPipeline, failure, success } from './index'
+import { requireOwnedStep } from './internal/core'
+import { array, literal, minLength, number, object, union } from './validation'
+import { createValidationStepFactory } from './validation-authoring'
+
+type Primitive = string | number | bigint | boolean | symbol | null | undefined
+function requirePrimitive(value: unknown): asserts value is Primitive {
+	if (value !== null && value !== undefined && !['string', 'number', 'bigint', 'boolean', 'symbol'].includes(typeof value))
+		throw new TypeError('Expected primitive')
+}
+type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+type Check<T extends true> = T
+type Narrow<T, U> = 0 extends (1 & T) ? U : T & U
+type NonUndefined = NonNullable<unknown> | null
+type NonNull = NonNullable<unknown> | undefined
+interface DefinedFailure { notDefined: { value: undefined } }
+interface NullFailure { notNonNull: { value: null } }
+interface NullishFailure { notNonNullish: { value: null | undefined } }
+interface DefinedContract extends ValidationContract, Dependent { input: unknown, output: Narrow<this['currentInput'], NonUndefined>, failures: DefinedFailure }
+interface NonNullContract extends ValidationContract, Dependent { input: unknown, output: Narrow<this['currentInput'], NonNull>, failures: NullFailure }
+interface NonNullishContract extends ValidationContract, Dependent { input: unknown, output: Narrow<this['currentInput'], NonNullable<unknown>>, failures: NullishFailure }
+const defined = createValidationStepFactory('defined', { mode: 'sync' })
+	.description('Defined')
+	.interfaces<DefinedContract>()
+	.failures({ notDefined: { description: 'Expected defined' } })
+	.dependent()
+	.implement(({ step }) => () => step(({ value, success, fail }) => value === undefined ? fail('notDefined', { value: undefined }) : success(value as Parameters<typeof success>[0])))
+	.done()
+const nonNull = createValidationStepFactory('nonNull', { mode: 'sync' })
+	.description('Non-null')
+	.interfaces<NonNullContract>()
+	.failures({ notNonNull: { description: 'Expected non-null' } })
+	.dependent()
+	.implement(({ step }) => () => step(({ value, success, fail }) => value === null ? fail('notNonNull', { value: null }) : success(value as Parameters<typeof success>[0])))
+	.done()
+const nonNullish = createValidationStepFactory('nonNullish', { mode: 'sync' })
+	.description('Non-nullish')
+	.interfaces<NonNullishContract>()
+	.failures({ notNonNullish: { description: 'Expected non-nullish' } })
+	.dependent()
+	.implement(({ step }) => () => step(({ value, success, fail }) => value === null || value === undefined ? fail('notNonNullish', { value: value as null | undefined }) : success(value as Parameters<typeof success>[0])))
+	.done()
+interface EqualFailure<V, E> { notEqualTo: { value: V, expected: E } }
+interface EqualContract extends ValidationContract, Dependent, ArgumentsDependent {
+	params: [expected: Primitive]
+	input: unknown
+	output: Narrow<this['currentInput'], this['args'][0]>
+	failures: EqualFailure<this['currentInput'], this['args'][0]>
+}
+const equalTo = createValidationStepFactory('equalTo', { mode: 'sync' })
+	.description('Equal to')
+	.interfaces<EqualContract>()
+	.failures({ notEqualTo: { description: 'Expected equality' } })
+	.dependent()
+	.implement(({ step }) => <const A extends EqualContract['params']>(...args: A) => {
+		if (args.length !== 1)
+			throw new TypeError('Expected one literal')
+		requirePrimitive(args[0])
+		return step<A>(({ value, success, fail }) => Object.is(value, args[0]) ? success(value as Parameters<typeof success>[0]) : fail('notEqualTo', { value, expected: args[0] }))
+	})
+	.done()
+interface OneOfFailure<V, E> { notOneOf: { value: V, expectedValues: readonly E[] } }
+interface OneOfContract extends ValidationContract, Dependent, ArgumentsDependent {
+	params: [Primitive, ...Primitive[]]
+	input: unknown
+	output: Narrow<this['currentInput'], this['args'][number]>
+	failures: OneOfFailure<this['currentInput'], this['args'][number]>
+}
+const oneOf = createValidationStepFactory('oneOf', { mode: 'sync' })
+	.description('One of')
+	.interfaces<OneOfContract>()
+	.failures({ notOneOf: { description: 'Expected one of' } })
+	.dependent()
+	.implement(({ step }) => <const A extends OneOfContract['params']>(...args: A) => {
+		if (!args.length)
+			throw new TypeError('At least one value required')
+		for (const expected of args) requirePrimitive(expected)
+		const expectedValues = Object.freeze(args)
+		return step<A>(({ value, success, fail }) => expectedValues.some(expected => Object.is(value, expected)) ? success(value as Parameters<typeof success>[0]) : fail('notOneOf', { value, expectedValues }))
+	})
+	.done()
+
+it('dependent narrowing, direct and fluent', () => {
+	const b = createBuilder({ mode: 'sync', methods: { defined, nonNull, nonNullish, equalTo, oneOf, literal } })
+	const d = b.input<string | null | undefined>().defined()
+	const n = b.input<string | null | undefined>().nonNull()
+	const nn = b.input<string | null | undefined>().nonNullish()
+	type _D = Check<Eq<ReturnType<typeof d.execute>, Result<string | null, Issues<Own<DefinedFailure>>>>>
+	type _N = Check<Eq<ReturnType<typeof n.execute>, Result<string | undefined, Issues<Own<NullFailure>>>>>
+	type _NN = Check<Eq<ReturnType<typeof nn.execute>, Result<string, Issues<Own<NullishFailure>>>>>
+	const u = b.input<unknown>().nonNullish()
+	const a = b.input<any>().nonNullish()
+	type _U = Check<Eq<ReturnType<typeof u.execute>, Result<NonNullable<unknown>, Issues<Own<NullishFailure>>>>>
+	type _A = Check<Eq<ReturnType<typeof a.execute>, typeof u.execute extends (x: any) => infer R ? R : never>>
+	const eq = b.input<number | string>().equalTo(2)
+	type _E = Check<Eq<ReturnType<typeof eq.execute>, Result<2, Issues<Own<EqualFailure<number | string, 2>>>>>>
+	const eDirect = equalTo(2).run(success(2 as number | string))
+	type _ED = Check<Eq<typeof eDirect, ReturnType<typeof eq.execute>>>
+	const o = b.input<string | number>().oneOf('a', true, 2)
+	type _O = Check<Eq<ReturnType<typeof o.execute>, Result<'a' | 2, Issues<Own<OneOfFailure<string | number, 'a' | true | 2>>>>>>
+	const oDirect = oneOf('a', true, 2).run(success(2 as number | string))
+	type _OD = Check<Eq<typeof oDirect, ReturnType<typeof o.execute>>>
+	const impossible = b.input<number>().equalTo('a')
+	type _I = Check<Eq<ReturnType<typeof impossible.execute>, Result<never, Issues<Own<EqualFailure<number, 'a'>>>>>>
+	expect(u.execute(0)).toEqual(success(0))
+	expect(a.execute(false)).toEqual(success(false))
+	expect(d.execute(null)).toEqual(success(null))
+	expect(n.execute(undefined)).toEqual(success(undefined))
+	expect(nn.execute(undefined)).toEqual(failure([{ path: [], cause: { code: 'notNonNullish', payload: { value: undefined } } }]))
+	expect(eq.execute(2)).toEqual(eDirect)
+	expect(o.execute(2)).toEqual(oDirect)
+	expect(impossible.execute(1).ok).toBe(false)
+	const p = createPipeline({ mode: 'sync', steps: [number(), equalTo(3)] })
+	type _P = Check<Eq<Extract<ReturnType<typeof p.execute>, { ok: true }>['value'], 3>>
+	expect(p.execute(3)).toEqual(success(3))
+	type Brand = number & { readonly brand: unique symbol }
+	const branded = b.input<Brand>().equalTo(2)
+	type _B = Check<Eq<Extract<ReturnType<typeof branded.execute>, { ok: true }>['value'], Brand & 2>>
+	const legacy = b.input<Brand>().literal(2)
+	type _L = Check<Eq<Extract<ReturnType<typeof legacy.execute>, { ok: true }>['value'], 2>>
+	expect(branded.execute(2 as Brand)).toEqual(legacy.execute(2 as Brand))
+	const child = array(oneOf('a', 'b').forInput<unknown>())
+	expect(child.run(success(['a', 'b']))).toEqual(success(['a', 'b']))
+	const nullable = union([literal(null), literal('a')])
+	expect(createPipeline({ mode: 'sync', steps: [nullable, nonNullish()] }).execute('a')).toEqual(success('a'))
+	if (false) {
+		// @ts-expect-error dependent child not accepted without specialization
+		array(oneOf('a', 'b'))
+		// @ts-expect-error empty candidates
+		oneOf()
+		// @ts-expect-error object not accepted
+		equalTo({})
+		// @ts-expect-error object not accepted
+		oneOf({}, 'a')
+	}
+})
+it('same value comparison and independent candidate snapshot', () => {
+	const values = ['a', 'b'] as ['a', 'b']
+	const s = oneOf(...values)
+	values[0] = 'b' as 'a'
+	expect(s.run(success('a'))).toEqual(success('a'))
+	expect(s.definition.params).toEqual(['a', 'b'])
+	expect(Object.isFrozen(s.definition.params)).toBe(true)
+	const r = s.run(success('c'))
+	expect(r).toEqual(failure([{ path: [], cause: { code: 'notOneOf', payload: { value: 'c', expectedValues: ['a', 'b'] } } }]))
+	if (!r.ok)
+		expect(Object.isFrozen(r.error[0].cause.payload.expectedValues)).toBe(true)
+	expect(oneOf(NaN, -0).run(success(NaN)).ok).toBe(true)
+	expect(oneOf(NaN, -0).run(success(0)).ok).toBe(false)
+	expect(oneOf('a', 'b').run(success(undefined)).ok).toBe(false)
+})
+
+// Probe composition using the existing forInput capability, without modifying existing factories.
+type UnknownChild = import('./index').Step<unknown, unknown, Issues<unknown>>
+interface Specializable { forInput: () => UnknownChild, readonly definition: import('./index').Definition, readonly run: UnknownChild['run'], readonly mode: 'sync', readonly channel: 'success' }
+type Child = UnknownChild | Specializable
+type FixedChild<S extends Child> = S extends Specializable ? ReturnType<S['forInput']> : S
+function specialize<S extends Child>(child: S): FixedChild<S> {
+	requireOwnedStep(child)
+	return (child.forInput ? child.forInput() : child) as FixedChild<S>
+}
+it('prototype: implicit unknown-input child specialization', () => {
+	const fixed = specialize(oneOf('a', 'b'))
+	type _Fixed = Check<Eq<import('./index').Output<typeof fixed>, 'a' | 'b'>>
+	const fixedNullish = specialize(nonNullish())
+	type _FixedN = Check<Eq<import('./index').Output<typeof fixedNullish>, NonNullable<unknown>>>
+	expect(fixedNullish.run(success(0))).toEqual(success(0))
+	const p = array(fixed)
+	expect(p.run(success(['a', 'b']))).toEqual(success(['a', 'b']))
+	const ordinary = specialize(literal('a'))
+	type _Ordinary = Check<Eq<typeof ordinary, ReturnType<typeof literal<['a']>>>>
+	expect(ordinary.run(success('a'))).toEqual(success('a'))
+	if (false) {
+		// @ts-expect-error constraint does not accept narrower input
+		specialize(minLength(1))
+	}
+})
+type FixedShape<S extends Readonly<Record<PropertyKey, Child>>> = { [K in keyof S]: FixedChild<S[K]> }
+function specializeShape<const S extends Readonly<Record<PropertyKey, Child>>>(shape: S): FixedShape<S> {
+	return Object.fromEntries(Reflect.ownKeys(shape).map(k => [k, specialize(shape[k]!)])) as FixedShape<S>
+}
+type FixedBranches<S extends readonly [Child, ...Child[]]> = { [K in keyof S]: FixedChild<S[K]> }
+function specializeBranches<const S extends readonly [Child, ...Child[]]>(branches: S): FixedBranches<S> {
+	return branches.map(s => specialize(s)) as unknown as FixedBranches<S>
+}
+it('prototype: mixed fixed and dependent children preserve result and failures', () => {
+	const a = array(specialize(oneOf('a', 'b')))
+	type _AO = Check<Eq<import('./index').Output<typeof a>, ('a' | 'b')[]>>
+	expect(a.run(success(['b']))).toEqual(success(['b']))
+	const o = object(specializeShape({ kind: oneOf('a', 'b'), data: nonNullish(), exact: literal(2) }))
+	type _OO = Check<Eq<import('./index').Output<typeof o>, { kind: 'a' | 'b', data: NonNullable<unknown>, exact: 2 }>>
+	expect(o.run(success({ kind: 'a', data: 42, exact: 2 }))).toEqual(success({ kind: 'a', data: 42, exact: 2 }))
+	const u = union(specializeBranches([equalTo(1), literal('a')]))
+	type _UO = Check<Eq<import('./index').Output<typeof u>, 1 | 'a'>>
+	expect(u.run(success('a'))).toEqual(success('a'))
+	expect(u.run(success(2)).ok).toBe(false)
+	const e = specialize(equalTo(3))
+	type _EE = Check<Eq<import('./index').ErrorOf<typeof e>, Issues<Own<EqualFailure<unknown, 3>>>>>
+	expect(e.definition).toBeDefined()
+	const orig = oneOf(3)
+	expect(specialize(orig).definition).toBe(orig.definition)
+	expect(() => specialize({ ...orig })).toThrow(/unowned configured Step/)
+})
+it('primitive configuration, nullish boundary and Object.is matrix', () => {
+	const token = Symbol('x')
+	const values = [undefined, null, false, true, '', 'x', 0, -0, NaN, Infinity, -Infinity, 0n, 2n, token, Symbol('x')] as const
+	for (const v of values) {
+		expect(defined().run(success(v)).ok).toBe(v !== undefined)
+		expect(nonNull().run(success(v)).ok).toBe(v !== null)
+		expect(nonNullish().run(success(v)).ok).toBe(v !== null && v !== undefined)
+		for (const expected of values) {
+			expect(equalTo(expected).run(success(v)).ok).toBe(Object.is(v, expected))
+			expect(oneOf(expected, token).run(success(v)).ok).toBe(Object.is(v, expected) || Object.is(v, token))
+		}
+	}
+	expect(() => (oneOf as (...args: unknown[]) => unknown)()).toThrow(TypeError)
+	expect(() => oneOf({} as unknown as Primitive)).toThrow(TypeError)
+	expect(() => equalTo({} as unknown as Primitive)).toThrow(TypeError)
+	expect(() => (equalTo as (...args: unknown[]) => unknown)()).toThrow(TypeError)
+	expect(equalTo(undefined).run(success(undefined))).toEqual(success(undefined))
+	const v = { x: 1 }
+	const r = nonNullish().run(success(v))
+	expect(r.ok && r.value).toBe(v)
+	const broad = createBuilder({ mode: 'sync', methods: { equalTo, oneOf, defined, nonNull } })
+	const d = broad.input<unknown>().defined()
+	const n = broad.input<unknown>().nonNull()
+	type _DU = Check<Eq<Extract<ReturnType<typeof d.execute>, { ok: true }>['value'], NonUndefined>>
+	type _NU = Check<Eq<Extract<ReturnType<typeof n.execute>, { ok: true }>['value'], NonNull>>
+	const e = broad.input<any>().equalTo('x')
+	type _EA = Check<Eq<Extract<ReturnType<typeof e.execute>, { ok: true }>['value'], 'x'>>
+	expect(d.execute(null)).toEqual(success(null))
+	expect(n.execute(undefined)).toEqual(success(undefined))
+	expect(e.execute('x')).toEqual(success('x'))
+	const z = broad.input<'x' | 'y'>().equalTo('x' as string)
+	type _Wide = Check<Eq<Extract<ReturnType<typeof z.execute>, { ok: true }>['value'], 'x' | 'y'>>
+	expect(z.execute('x')).toEqual(success('x'))
+})
+// Type-only candidate for default-bound introspection; this does not change Core.
+type DefaultBound<S> = S extends { forInput: (...args: never[]) => infer R } ? R : S
+type DefaultOutput<S> = import('./index').Output<DefaultBound<S>>
+type DefaultInput<S> = import('./index').Input<DefaultBound<S>>
+type DefaultError<S> = import('./index').ErrorOf<DefaultBound<S>>
+it('candidate default-bound introspection', () => {
+	const s = equalTo(3)
+	type _I = Check<Eq<DefaultInput<typeof s>, unknown>>
+	type _O = Check<Eq<DefaultOutput<typeof s>, 3>>
+	type _E = Check<Eq<DefaultError<typeof s>, Issues<Own<EqualFailure<unknown, 3>>>>>
+	type _Old = Check<Eq<import('./index').Output<typeof s>, never>>
+	const min = minLength(1)
+	type _MI = Check<Eq<DefaultInput<typeof min>, { length: number }>>
+	type _MO = Check<Eq<DefaultOutput<typeof min>, { length: number }>>
+	expect(min.run(success('a'))).toEqual(success('a'))
+	expect(s.run(success(3)).ok).toBe(true)
+})
