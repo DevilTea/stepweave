@@ -1,0 +1,166 @@
+diff --git a/packages/stepweave/src/internal/pipeline.ts b/packages/stepweave/src/internal/pipeline.ts
+index a019af6..aec116e 100644
+--- a/packages/stepweave/src/internal/pipeline.ts
++++ b/packages/stepweave/src/internal/pipeline.ts
+@@ -16,0 +17,8 @@ const nestedPipelineOperation = Symbol('pipeline.asStep')
++const ownedPipelines = new WeakSet<object>()
++function rememberPipeline<P extends object>(pipeline: P): P {
++	ownedPipelines.add(pipeline)
++	return pipeline
++}
++export function isOwnedPipeline(value: object): boolean {
++	return ownedPipelines.has(value)
++}
+@@ -43 +51 @@ function makePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]): Pipel
+-	return Object.freeze({ mode, definition, execute, asStep }) as Pipeline<any, any, any, M>
++	return rememberPipeline(Object.freeze({ mode, definition, execute, asStep })) as Pipeline<any, any, any, M>
+@@ -101 +109 @@ function createBuilderCore<M extends Mode, const R extends Registry = Record<nev
+-		return Object.freeze(Object.assign(Object.create(proto), makePipeline(mode, steps), { use(s: AnyStep) {
++		return rememberPipeline(Object.freeze(Object.assign(Object.create(proto), makePipeline(mode, steps), { use(s: AnyStep) {
+@@ -103 +111 @@ function createBuilderCore<M extends Mode, const R extends Registry = Record<nev
+-		} }))
++		} })))
+diff --git a/packages/stepweave/src/validation/shared.ts b/packages/stepweave/src/validation/shared.ts
+index a6aff00..49cb28b 100644
+--- a/packages/stepweave/src/validation/shared.ts
++++ b/packages/stepweave/src/validation/shared.ts
+@@ -1 +1 @@
+-import type { ErrorOf, Step } from '../index'
++import type { ErrorOf, Pipeline, Step } from '../index'
+@@ -2,0 +3,2 @@ import type { Issues } from '../validation-authoring'
++import { requireOwnedStep } from '../internal/core'
++import { isOwnedPipeline } from '../internal/pipeline'
+@@ -4 +6,9 @@ import type { Issues } from '../validation-authoring'
+-export type ValidationChild = Step<unknown, unknown, Issues<unknown>>
++export type ValidationChild<O = unknown, C = unknown> = Step<unknown, O, Issues<C>> | Pipeline<unknown, O, Issues<C>, 'sync'>
++export type ChildStep<S> = S extends Pipeline<infer I, infer O, infer E, infer M> ? Step<I, O, E, M> : S
++export function normalizeValidationChild<O, C>(child: ValidationChild<O, C>): Step<unknown, O, Issues<C>> {
++	if (isOwnedPipeline(child))
++		return (child as Pipeline<unknown, O, Issues<C>, 'sync'>).asStep()
++	const step = child as Step<unknown, O, Issues<C>>
++	requireOwnedStep(step)
++	return step
++}
+@@ -6 +16 @@ type IssueCause<E> = E extends Issues<infer C> ? C : never
+-export type Cause<S> = IssueCause<ErrorOf<S>>
++export type Cause<S> = IssueCause<ErrorOf<ChildStep<S>>>
+diff --git a/packages/stepweave/src/validation/structures/array/array.ts b/packages/stepweave/src/validation/structures/array/array.ts
+index 4a29841..9169fa8 100644
+--- a/packages/stepweave/src/validation/structures/array/array.ts
++++ b/packages/stepweave/src/validation/structures/array/array.ts
+@@ -4,0 +5 @@ import type { Issues, ValidationContract } from '../../../validation-authoring'
++import type { Cause, ChildStep, ValidationChild } from '../../shared'
+@@ -7,0 +9 @@ import { createValidationStepFactory, flattenIssues, prependPath } from '../../.
++import { normalizeValidationChild } from '../../shared'
+@@ -17 +19 @@ interface ArrayContract extends ValidationContract, Generic<{ O: unknown, E: unk
+-	factory: <O, E = never>(item: Step<unknown, O, Issues<E>>, policy?: Policy) => ArrayStep<O, E>
++	factory: { <const S extends ValidationChild>(item: S, policy?: Policy): ArrayStep<S>, <O, E = never>(item: ValidationChild<O, E>, policy?: Policy): ArrayStep<ValidationChild<O, E>> }
+@@ -19,2 +21,2 @@ interface ArrayContract extends ValidationContract, Generic<{ O: unknown, E: unk
+-type ArrayStep<O, E> = Configured<Bound<ArrayContract, { O: O, E: E }>, 'sync'>
+-interface ArrayFluent extends FluentOverride { method: <O, E = never>(item: Step<unknown, O, Issues<E>>, policy?: Policy) => Next<this, Output<ArrayStep<O, E>>, ErrorOf<ArrayStep<O, E>>> }
++type ArrayStep<S extends ValidationChild> = Configured<Bound<ArrayContract, { O: Output<ChildStep<S>>, E: Cause<S> }>, 'sync'>
++interface ArrayFluent extends FluentOverride { method: (<const S extends ValidationChild>(item: S, policy?: Policy) => Next<this, Output<ArrayStep<S>>, ErrorOf<ArrayStep<S>>>) & (<O, E = never>(item: ValidationChild<O, E>, policy?: Policy) => Next<this, Output<ArrayStep<ValidationChild<O, E>>>, ErrorOf<ArrayStep<ValidationChild<O, E>>>>) }
+@@ -25,16 +27,20 @@ export const array = /* @__PURE__ */ createValidationStepFactory('array', { mode
+-	.implement(({ step }) => <O, E = never>(item: Step<unknown, O, Issues<E>>, policy: Policy = 'fail-fast') => step<{ O: O, E: E }>({
+-		children: { item },
+-		execute: ({ value, success, fail, failWith, children }) => {
+-			if (!Array.isArray(value))
+-				return fail('notArray', { value })
+-			const out: O[] = []
+-			const r = visitIndexed(value.length, (index) => {
+-				const child = children.item(value[index])
+-				if (!child.ok)
+-					return failure(prependPath(index, child.error))
+-				out.push(child.value)
+-				return { ok: true, value: undefined } as const
+-			}, policy)
+-			return r.ok ? success(out) : failWith(flattenIssues(r.error))
+-		},
+-	}))
++	.implement(({ step }) => <const S extends ValidationChild>(item: S, policy: Policy = 'fail-fast') => {
++		type O = Output<ChildStep<S>>
++		type E = Cause<S>
++		return step<{ O: O, E: E }>({
++			children: { item: normalizeValidationChild(item) as Step<unknown, O, Issues<E>> },
++			execute: ({ value, success, fail, failWith, children }) => {
++				if (!Array.isArray(value))
++					return fail('notArray', { value })
++				const out: O[] = []
++				const r = visitIndexed(value.length, (index) => {
++					const child = children.item(value[index])
++					if (!child.ok)
++						return failure(prependPath(index, child.error))
++					out.push(child.value)
++					return { ok: true, value: undefined } as const
++				}, policy)
++				return r.ok ? success(out) : failWith(flattenIssues(r.error))
++			},
++		})
++	})
+diff --git a/packages/stepweave/src/validation/structures/object/object.ts b/packages/stepweave/src/validation/structures/object/object.ts
+index 06afc6a..5d7802a 100644
+--- a/packages/stepweave/src/validation/structures/object/object.ts
++++ b/packages/stepweave/src/validation/structures/object/object.ts
+@@ -5 +5 @@ import type { Issues, ValidationContract } from '../../../validation-authoring'
+-import type { Cause, ValidationChild } from '../../shared'
++import type { Cause, ChildStep, ValidationChild } from '../../shared'
+@@ -8,0 +9 @@ import { createValidationStepFactory, flattenIssues, prependPath } from '../../.
++import { normalizeValidationChild } from '../../shared'
+@@ -11 +12 @@ type Shape = Readonly<Record<PropertyKey, ValidationChild>>
+-type ShapeOutput<S extends Shape> = { -readonly [K in keyof S]: S[K] extends Step<unknown, infer O, unknown> ? O : never }
++type ShapeOutput<S extends Shape> = { -readonly [K in keyof S]: Output<ChildStep<S[K]>> }
+@@ -30 +31 @@ export const object = /* @__PURE__ */ createValidationStepFactory('object', { mo
+-			.map(key => [key, shape[key]]))) as DynamicChildren<C>
++			.map(key => [key, normalizeValidationChild(shape[key]!)]))) as DynamicChildren<C>
+diff --git a/packages/stepweave/src/validation/structures/union/union.ts b/packages/stepweave/src/validation/structures/union/union.ts
+index 65f910e..2bc40ae 100644
+--- a/packages/stepweave/src/validation/structures/union/union.ts
++++ b/packages/stepweave/src/validation/structures/union/union.ts
+@@ -4 +4 @@ import type { Issues, ValidationContract } from '../../../validation-authoring'
+-import type { Cause, ValidationChild } from '../../shared'
++import type { Cause, ChildStep, ValidationChild } from '../../shared'
+@@ -5,0 +6 @@ import { createValidationStepFactory, flattenIssues, prependBranch } from '../..
++import { normalizeValidationChild } from '../../shared'
+@@ -8 +9 @@ type Branches = readonly [ValidationChild, ...ValidationChild[]]
+-type BranchOutput<B extends Branches> = B[number] extends infer S ? S extends Step<unknown, infer O, unknown> ? O : never : never
++type BranchOutput<B extends Branches> = Output<ChildStep<B[number]>>
+@@ -30 +31 @@ export const union = /* @__PURE__ */ createValidationStepFactory('union', { mode
+-			entries[String(i)] = branches[i] as Step<unknown, O, Issues<C>>
++			entries[String(i)] = normalizeValidationChild(branches[i]!) as Step<unknown, O, Issues<C>>
+diff --git a/packages/stepweave/test/package-smoke.mjs b/packages/stepweave/test/package-smoke.mjs
+index 7f8e32d..44585bb 100644
+--- a/packages/stepweave/test/package-smoke.mjs
++++ b/packages/stepweave/test/package-smoke.mjs
+@@ -99,0 +100,21 @@ type Check<T extends true>=T
++const directChild=fluent.input().string().trim().minLength(3)
++const pipelineDirectArray=array(directChild)
++const pipelineExplicitArray=array(directChild.asStep())
++type _PipelineDirectArray=Check<Eq<typeof pipelineDirectArray,typeof pipelineExplicitArray>>
++const fluentArray=fluent.input().array(directChild)
++const explicitFluentArray=fluent.input().array(directChild.asStep())
++type _DirectFluentArray=Check<Eq<ReturnType<typeof fluentArray.execute>,ReturnType<typeof explicitFluentArray.execute>>>
++const noFailureArray=array(fluent.input())
++type _NoFailureArray=Check<Eq<typeof noFailureArray,ReturnType<typeof array<unknown,never>>>>
++const directObject=object({name:directChild,kind:literal('a')})
++const explicitObject=object({name:directChild.asStep(),kind:literal('a')})
++type _DirectObject=Check<Eq<ReturnType<typeof directObject.run>,ReturnType<typeof explicitObject.run>>>
++const directUnion=union([number(),directChild])
++const explicitUnion=union([number(),directChild.asStep()])
++type _DirectUnion=Check<Eq<ReturnType<typeof directUnion.run>,ReturnType<typeof explicitUnion.run>>>
++// @ts-expect-error typed input is not unknown
++array(fluent.input<string>().trim())
++// @ts-expect-error async Pipeline not accepted
++array(createBuilder({mode:'async'}).input())
++// @ts-expect-error non-validation failures not accepted
++array(fluent.input().transformToResult(()=>({ok:false,error:'bad'} as const)))
+@@ -343,0 +365,6 @@ assert.deepEqual(fluent.input().string().trim().minLength(2).execute(' ok '),suc
++const directChild=fluent.input().string().trim().minLength(3)
++assert.deepEqual(fluent.input().array(directChild).execute([' abc ']),success(['abc']))
++assert.deepEqual(array(directChild).run(success([' x '])),array(directChild.asStep()).run(success([' x '])))
++assert.deepEqual(object({name:directChild}).run(success({name:' abc '})),success({name:'abc'}))
++assert.deepEqual(union([literal('auto'),directChild]).run(success(' abc ')),success('abc'))
++assert.throws(()=>array({...directChild}),/unowned configured Step/)
+@@ -387,0 +415,3 @@ assert.throws(()=>array(foreignString()),/unowned configured Step/)
++const {createPipeline:foreignPipeline}=await import('./foreign-dist/index.mjs')
++const foreignChild=foreignPipeline({mode:'sync',steps:[foreignString()]})
++assert.throws(()=>array(foreignChild),/unowned configured Step/)
