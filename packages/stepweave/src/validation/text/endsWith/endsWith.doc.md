@@ -1,0 +1,1 @@
+Uses native String.endsWith with the configured suffix and optional numeric endPosition (UTF-16 code unit index, exclusive). Preserves exact input, suffix and endPosition types. No case folding, normalization, coercion or implicit additional restriction.

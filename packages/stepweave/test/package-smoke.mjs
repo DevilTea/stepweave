@@ -86,7 +86,7 @@ try {
 	writeFileSync(join(work, 'core.mts'), `
 import {createBuilder, createPipeline, success, type Result, type Step} from 'stepweave'
 import {trim} from 'stepweave/steps'
-import {string, literal, object, array, union, minLength, maxLength, length, minSize, maxSize, size, empty, notEmpty, number, bigint, boolean, symbol, never, unknown, atLeast, atMost, greaterThan, lessThan, finite, integer, safeInteger, isNaN, multipleOf, type Issues} from 'stepweave/validation'
+import {string, literal, object, array, union, minLength, maxLength, length, minSize, maxSize, size, empty, notEmpty, includes, has, hasValue, startsWith, endsWith, matches, number, bigint, boolean, symbol, never, unknown, atLeast, atMost, greaterThan, lessThan, finite, integer, safeInteger, isNaN, multipleOf, type Issues} from 'stepweave/validation'
 const p=createPipeline({mode:'sync',steps:[string(),trim(),minLength(2)]})
 const q=createBuilder({mode:'sync'}).input<readonly [1,2]>().use(minLength(2))
 const s:Result<readonly [1,2],unknown>=q.execute([1,2])
@@ -115,6 +115,30 @@ measurements.input<string>().empty(key)
 measurements.input<Set<number>>().notEmpty('length')
 // @ts-expect-error incompatible measurement
 measurements.input<number>().minLength(1)
+const membership=createBuilder({mode:'sync',methods:{includes,has,hasValue,startsWith,endsWith,matches}})
+const inc=membership.input<readonly number[]>().includes(2,-1)
+const directInc=includes(2,-1).run(success([1,2] as readonly number[]))
+type _Inc=Check<Eq<ReturnType<typeof inc.execute>,typeof directInc>>
+const omitted=membership.input<string>().includes('x')
+type _IncOmitted=Check<Eq<ReturnType<typeof omitted.execute>,Result<string,Issues<{readonly code:'notIncludes',readonly payload:{value:string,expected:'x',position:undefined}}>>>>
+const match=membership.input<'abc'>().matches(/abc/g)
+const directMatch=matches(/abc/g).run(success('abc' as const))
+type _Match=Check<Eq<ReturnType<typeof match.execute>,typeof directMatch>>
+type _MatchPayload=Check<Eq<typeof directMatch,Result<'abc',Issues<{readonly code:'notMatches',readonly payload:{value:'abc',source:string,flags:string}}>>>>
+const mapMembership=membership.input<ReadonlyMap<string,number>>().has('id').hasValue(2)
+const textMatch=membership.input<string>().startsWith('a').endsWith('z').matches(/a.*z/)
+// @ts-expect-error wrong receiver
+membership.input<string>().includes(2)
+// @ts-expect-error unknown search not accepted in full
+membership.input<number[]>().includes(2 as unknown)
+// @ts-expect-error wrong key
+has(2).run(success(new Map([['id',2]])))
+// @ts-expect-error wrong regex argument
+matches('a')
+// @ts-expect-error wrong regex receiver
+membership.input<number>().matches(/a/)
+// @ts-expect-error no values capability
+membership.input<string>().hasValue(2)
 type _G=Check<Eq<Extract<ReturnType<typeof g.execute>,{ok:true}>['value'],{name:string;items:2[];kind:'a'|'b'}>>
 type Cause<K extends string>={readonly code:K,readonly payload:{value:unknown}}
 const primitives=createBuilder({mode:'sync',methods:{number,bigint,boolean,symbol,never,unknown,array}})
@@ -309,7 +333,7 @@ void [p,s,v]
 import assert from 'node:assert/strict'
 import { createBuilder, createPipeline, success, transformToResult } from 'stepweave'
 import { trim } from 'stepweave/steps'
-import { string, minLength, object, literal, union, array, number, multipleOf, empty, notEmpty, size } from 'stepweave/validation'
+import { string, minLength, object, literal, union, array, number, multipleOf, empty, notEmpty, size, includes, has, hasValue, startsWith, endsWith, matches } from 'stepweave/validation'
 import { toStandardSchema } from 'stepweave/standard-schema'
 const p=createPipeline({mode:'sync',steps:[string(),trim(),minLength(2)]})
 assert.deepEqual(p.execute(' ok '),success('ok'))
@@ -324,6 +348,23 @@ assert.deepEqual(empty('size').run(success(dual)),success(dual))
 assert.deepEqual(empty('length').run(success(dual)),{ok:false,error:[{path:[],cause:{code:'notEmpty',payload:{value:dual,property:'length',observed:1}}}]})
 assert.deepEqual(notEmpty('length').run(success(dual)),success(dual))
 assert.deepEqual(size(1).run(success(new Set([1]))),success(new Set([1])))
+const regex=/a/g
+regex.lastIndex=10
+const regexStep=matches(regex)
+Object.defineProperty(regex,'source',{value:'b'})
+assert.deepEqual(regexStep.definition.params,['a','g'])
+assert.equal(JSON.stringify(regexStep.definition.params),'["a","g"]')
+assert.deepEqual(regexStep.run(success('a')),success('a'))
+assert.deepEqual(regexStep.run(success('a')),success('a'))
+assert.deepEqual(regexStep.run(success('b')),{ok:false,error:[{path:[],cause:{code:'notMatches',payload:{value:'b',source:'a',flags:'g'}}}]})
+assert.equal(regex.lastIndex,10)
+assert.deepEqual(createBuilder({mode:'sync',methods:{matches}}).input().use(string()).matches(/a/).execute('a'),success('a'))
+assert.equal(includes('x',-1).run(success('xy')).ok,true)
+assert.equal(includes('x',-1).run(success(['x','y'])).ok,false)
+assert.equal(has('key').run(success(new Map([['key',undefined]]))).ok,true)
+assert.equal(hasValue(NaN).run(success(new Map([['key',NaN]]))).ok,true)
+assert.equal(startsWith('a',1).run(success('ba')).ok,true)
+assert.equal(endsWith('a',1).run(success('ab')).ok,true)
 const numericPipeline=createPipeline({mode:'sync',steps:[number(),multipleOf(0.1)]})
 assert.deepEqual(numericPipeline.execute(0.3),success(0.3))
 assert.deepEqual(numericPipeline.execute(0.1+0.2),{ok:false,error:[{path:[],cause:{code:'notMultipleOf',payload:{value:0.30000000000000004,divisor:0.1}}}]})
@@ -354,22 +395,28 @@ await assert.rejects(import('stepweave/internal/core'),{code:'ERR_PACKAGE_PATH_N
 	if (!runtimeOnly) {
 		const inlineBundle = await bundle('inline-bundle.mjs', 'import {createPipeline,transform} from \'stepweave\'; export const p=createPipeline({mode:\'sync\',steps:[transform(x=>x+1)]})')
 		assert.match(inlineBundle, /transform/)
-		assert.doesNotMatch(inlineBundle, /handleResultAsync|notArray|notText|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|Accept any value/)
+		assert.doesNotMatch(inlineBundle, /handleResultAsync|notArray|notText|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|notIncludes|notHas|notStartsWith|notEndsWith|notMatches|Pattern matching|Accept any value/)
 		const validationBundle = await bundle('validation-bundle.mjs', 'import {createPipeline} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createPipeline({mode:\'sync\',steps:[string()]})')
 		assert.match(validationBundle, /notText/)
-		assert.doesNotMatch(validationBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|Accept any value|handleResultAsync/)
+		assert.doesNotMatch(validationBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|notIncludes|notHas|notStartsWith|notEndsWith|notMatches|Pattern matching|Accept any value|handleResultAsync/)
 		const registryBundle = await bundle('registry-bundle.mjs', 'import {createBuilder} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createBuilder({mode:\'sync\',methods:{string}}).input().string()')
 		assert.match(registryBundle, /notText/)
-		assert.doesNotMatch(registryBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|Accept any value/)
+		assert.doesNotMatch(registryBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|notIncludes|notHas|notStartsWith|notEndsWith|notMatches|Pattern matching|Accept any value/)
 		const numberBundle = await bundle('number-bundle.mjs', 'import {number} from \'stepweave/validation\'; export const step=number()')
 		assert.match(numberBundle, /notNumber/)
-		assert.doesNotMatch(numberBundle, /notText|notArray|notLiteral|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|Accept any value/)
+		assert.doesNotMatch(numberBundle, /notText|notArray|notLiteral|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|notIncludes|notHas|notStartsWith|notEndsWith|notMatches|Pattern matching|Accept any value/)
 		const rangeBundle = await bundle('range-bundle.mjs', 'import {atLeast} from \'stepweave/validation\'; export const step=atLeast(3)')
 		assert.match(rangeBundle, /notAtLeast/)
 		assert.doesNotMatch(rangeBundle, /notNumber|notBigint|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|notText|notArray|neverAccepted|Accept any value/)
 		const multipleBundle = await bundle('multiple-bundle.mjs', 'import {multipleOf} from \'stepweave/validation\'; export const step=multipleOf(0.1)')
 		assert.match(multipleBundle, /notMultipleOf/)
 		assert.doesNotMatch(multipleBundle, /notNumber|notBigint|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notText|notArray|neverAccepted|Accept any value/)
+		const regexBundle = await bundle('regex-bundle.mjs', 'import {createBuilder} from \'stepweave\'; import {matches} from \'stepweave/validation\'; export const p=createBuilder({mode:\'sync\',methods:{matches}}).input().matches(/a/g)')
+		assert.match(regexBundle, /notMatches/)
+		assert.doesNotMatch(regexBundle, /notIncludes|notHas|notStartsWith|notEndsWith|notText|notArray|notMultipleOf/)
+		writeFileSync(join(work, 'regex-bundled.mjs'), regexBundle)
+		writeFileSync(join(work, 'regex-bundled-test.mjs'), 'import assert from \'node:assert/strict\'; import {p} from \'./regex-bundled.mjs\'; assert.deepEqual(p.execute(\'a\'),{ok:true,value:\'a\'}); assert.deepEqual(p.execute(\'a\'),{ok:true,value:\'a\'}); assert.deepEqual(p.definition.steps[0].params,[\'a\',\'g\'])')
+		run(process.execPath, ['regex-bundled-test.mjs'])
 		writeFileSync(join(work, 'bundled.mjs'), registryBundle)
 		writeFileSync(join(work, 'bundled-test.mjs'), 'import assert from \'node:assert/strict\'; import {p} from \'./bundled.mjs\'; assert.deepEqual(p.execute(\'hi\'),{ok:true,value:\'hi\'})')
 		run(process.execPath, ['bundled-test.mjs'])

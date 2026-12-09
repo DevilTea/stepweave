@@ -1,6 +1,6 @@
 # Membership and text refinement research
 
-Status: proposed, not accepted (2026-12-09). Baselines: Stepweave main eff9873; Valchecker 38a71630495b4a0f23bcc04d501810cfcd9e7b6c.
+Status: accepted (2026-12-09), with revised MR3 below superseding the original matches(source, flags?) proposal. Baselines: Stepweave main eff9873; Valchecker 38a71630495b4a0f23bcc04d501810cfcd9e7b6c.
 
 ## MR1 — Search method capabilities
 
@@ -25,7 +25,7 @@ Propose hasValue(expected) on the structural values: () => Iterable<unknown> cap
 
 Important distinction: the expected parameter intentionally accepts any value, even a statically unrelated value type. The values method produces items, rather than accepting a lookup operand. A direct factory typed with values(): Iterable<E> incorrectly rejects Map<string, number> when E is literal 2 (covariance in the wrong direction). Requiring a map-only capability does not solve this reverse relationship. A stricter manual Fluent override could reject unrelated values but would create a direct-vs-fluent discrepancy. Recommend a uniform permissive lookup for hasValue, because comparison is well-defined for any expected value and a failure is accurate. No new Core abstraction. If uniform native-method argument checking is preferred over supporting value iteration generally, defer hasValue rather than pretend the strict direct contract has been implemented.
 
-## MR3 — Text predicates and regular-expression configuration
+## MR3 — Text predicates and regular-expression configuration (original regex proposal superseded below)
 
 | Factory | Input | Predicate | Failure payload in addition to value: V |
 | --- | --- | --- | --- |
@@ -71,17 +71,17 @@ pnpm exec vitest run "$probe"
 
 Node 24.20.0, TypeScript 6.0.3, Vitest 5.1.1: full source typecheck and three focused tests passed. The fixture contains the six representative factory implementations plus a raw-regex counterexample, not public production exports. It checks literal payloads, readonly/mixed receivers, narrow and incompatible search types, direct/fluent/pipeline negative tests, weak/typed collections, custom receiver arity, optional/union tuples and explicit undefined, NaN/zero/object identity, sparse arrays, negative string vs array offsets, prefix/suffix offsets, regex state reset, sticky behavior, immutable primitive Definition metadata, invalid syntax/types and the mutable raw-regex counterexample. No full bundle/build or cross-version validation claimed for the prototypes.
 
-Implementation follows acceptance; then add unit tests per Step, source-derived docs, exact packed consumer type checks and full CI. No existing contract is changed by this proposal.
+Implementation adds unit tests per Step, source-derived docs, exact packed consumer type checks and full CI. No existing contract is changed by these additions.
 
-## MR3 revision candidate — Normalize RegExp at authoring time
+## MR3 accepted revision — Normalize RegExp at authoring time
 
-Follow-up (2026-12-09): the caller should not need to give up RegExp literal syntax merely because Definition metadata must be inspectable. The original proposal above documents the raw-object counterexample; the following candidate supersedes its matches(source, flags?) public signature if accepted.
+Follow-up (2026-12-09): the caller should not need to give up RegExp literal syntax merely because Definition metadata must be inspectable. The original proposal above documents the raw-object counterexample; the accepted revision below supersedes its matches(source, flags?) public signature.
 
 - Public factory: matches(pattern: RegExp); preserve primitive string input type V and declare notMatches: { value: V, source: string, flags: string }. A dynamic pattern can use new RegExp(source, flags). No redundant string overload needed initially.
 - During factory configuration, read pattern.source and pattern.flags once, hand only those strings to a private configured factory, and compile a private RegExp from the same strings. Caller lastIndex is ignored, caller state is not changed or retained, execution starts at zero each time. Definition.params is the frozen normalized tuple [source, flags], not the raw authoring argument.
 - This is semantic snapshotting, not a general deep clone. Public authoring arguments and Definition configuration differ deliberately. Replay by operation requires knowledge of the normalized contract; do not promise that spreading Definition.params into public factories universally reconstructs them.
 - Use the existing internal operation identity registration and factoryMode to preserve normal factory registration, ownership checks and automatically inferred fluent type. No public Core API or general deep-clone behavior added. A plain wrapper without registration is rejected by createBuilder. A private adapter may be justified for this authoring use case; defer a general public parameter-normalization phase until more cases motivate it.
-- Use the same instanceof RegExp validation as legacy for this candidate (cross-realm instances are not accepted; structural lookalikes are rejected). Invalid source/flags captured from unusual subclasses fail during native compilation; getter exceptions propagate. Regex source/flags are strings; no literal type inference for native RegExp properties.
+- Use the same instanceof RegExp validation as legacy (cross-realm instances are not accepted; structural lookalikes are rejected). Non-string source/flags captured from unusual subclasses throw TypeError; invalid strings fail during native compilation; getter exceptions propagate. Regex source/flags are strings; no literal type inference for native RegExp properties.
 
 The second probe demonstrates the existing framework can support this without Core modifications. It constructs the normalized factory with a fixed two-string contract, and registers a private one-RegExp-argument wrapper under the same operation identity. The wrapper does not retain the input RegExp, and the private runtime receives only the extracted strings. Its public signature is inferred fixed-argument + dependent, so no Fluent override is required.
 
@@ -94,4 +94,4 @@ pnpm test:types
 pnpm exec vitest run "$probe"
 ```
 
-Full source typecheck and one focused runtime test passed on Node 24.20.0 / TS 6.0.3. Verified same operation identity, frozen JSON-readable Definition tuple, caller source/flags mutation does not affect compiled rule or failure, caller lastIndex is untouched, repeated global/sticky execution, direct and fluent result type equality, ordinary pipeline execution, and wrong argument/input rejection. Production export/bundle/packed consumer checks remain implementation work. This is a proposal revision, not an accepted public API or implementation.
+Full source typecheck and one focused runtime test passed on Node 24.20.0 / TS 6.0.3. Verified same operation identity, frozen JSON-readable Definition tuple, caller source/flags mutation does not affect compiled rule or failure, caller lastIndex is untouched, repeated global/sticky execution, direct and fluent result type equality, ordinary pipeline execution, and wrong argument/input rejection. Production export/bundle/packed consumer checks remain implementation work. The revised contract is accepted; the probe is historical research evidence, not the production implementation.

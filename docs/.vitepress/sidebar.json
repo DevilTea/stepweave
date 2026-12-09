@@ -51,6 +51,23 @@
         ]
       },
       {
+        "text": "membership",
+        "items": [
+          {
+            "text": "has",
+            "link": "/reference/validation/membership/has"
+          },
+          {
+            "text": "hasValue",
+            "link": "/reference/validation/membership/hasValue"
+          },
+          {
+            "text": "includes",
+            "link": "/reference/validation/membership/includes"
+          }
+        ]
+      },
+      {
         "text": "numeric",
         "items": [
           {
@@ -159,6 +176,23 @@
           {
             "text": "union",
             "link": "/reference/validation/structures/union"
+          }
+        ]
+      },
+      {
+        "text": "text",
+        "items": [
+          {
+            "text": "endsWith",
+            "link": "/reference/validation/text/endsWith"
+          },
+          {
+            "text": "matches",
+            "link": "/reference/validation/text/matches"
+          },
+          {
+            "text": "startsWith",
+            "link": "/reference/validation/text/startsWith"
           }
         ]
       }

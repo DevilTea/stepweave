@@ -1,0 +1,1 @@
+Uses native String.startsWith with the configured prefix and optional numeric position (UTF-16 code unit index). Preserves exact input, prefix and position types. No case folding, normalization, coercion or implicit additional restriction.
