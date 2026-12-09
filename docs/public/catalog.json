@@ -574,6 +574,33 @@
   {
     "domain": "validation",
     "group": "structures",
+    "name": "tuple",
+    "mode": "sync",
+    "description": "Validate ordered tuple segments",
+    "ownFailures": {
+      "notArray": {
+        "description": "Expected array"
+      },
+      "notLength": {
+        "description": "Expected exact tuple input length"
+      },
+      "notMinLength": {
+        "description": "Expected minimum tuple input length"
+      }
+    },
+    "signatures": [
+      "<const S extends Elements>(config: S, policy?: Policy | undefined): Step<unknown, TupleOutput<S>, Issues<Causes<Bound<TupleContract, { O: TupleOutput<S>; C: IssueCause<ErrorOf<ChildStep<Kids<S[number]>>>>; }>>>, \"sync\">"
+    ],
+    "representativeChildRoles": [
+      "spread:0",
+      "spread:1",
+      "spread:2",
+      "item:3"
+    ]
+  },
+  {
+    "domain": "validation",
+    "group": "structures",
     "name": "union",
     "mode": "sync",
     "description": "First successful branch",

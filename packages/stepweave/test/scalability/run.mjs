@@ -12,7 +12,7 @@ const compiler = require.resolve('typescript/bin/tsc')
 const compilerVersion = JSON.parse(readFileSync(require.resolve('typescript/package.json'), 'utf8')).version
 const prelude = `
 import {createPipeline,createBuilder,createStepFactory,type Output} from 'stepweave'
-import {string,minLength,literal,object,array,union} from 'stepweave/validation'
+import {string,minLength,literal,object,array,union,tuple} from 'stepweave/validation'
 import {trim} from 'stepweave/steps'
 type Eq<A,B>=(<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2)?true:false
 type Check<T extends true>=T
@@ -42,6 +42,14 @@ cases.set('object-200', `const p=object({${repeat(width, i => `k${i}:literal(${i
 cases.set('union-200', `const p=union([${repeat(width, i => `literal(${i})`)
 	.join(',')}])\ntype Assert=Check<Eq<Output<typeof p>,${repeat(width, i => i)
 	.join('|')}>>`)
+cases.set('validation-tuple-200', `const p=tuple([${repeat(width, i => `literal(${i})`)
+	.join(',')}])\ntype Assert=Check<Eq<Output<typeof p>,[${repeat(width, i => i)
+	.join(',')}]>>`)
+cases.set('tuple-spread-80', `const v=createBuilder({tuple,literal})
+const p=v.tuple([${repeat(80, i => `{spread:v.tuple([v.literal(${i * 2}),v.literal(${i * 2 + 1})]),take:2}`)
+	.join(',')}])
+type Assert=Check<Eq<Extract<ReturnType<typeof p.execute>,{ok:true}>['value'],[${repeat(160, i => i)
+	.join(',')}]>>`)
 cases.set('nested-50', `const p=${'array('.repeat(50)}literal('x')${')'.repeat(50)}\ntype Assert=Check<Eq<Output<typeof p>,'x'${'[]'.repeat(50)}>>`)
 
 for (const size of [16, 128]) {
