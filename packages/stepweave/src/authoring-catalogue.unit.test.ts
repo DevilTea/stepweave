@@ -86,7 +86,7 @@ it('contract-first factory catalogue', async () => {
 	assert.deepEqual(divideBy(0)
 		.run(success(10)), failure({ code: 'zeroDivisor' }))
 	const composite = sync.input()
-		.and(string(), literal('hi'))
+		.and(string(), literal('hi').forInput<unknown>())
 	type _And = Check<Equal<ReturnType<typeof composite.execute>, Result<[string, 'hi'], Issues<Own<{ notText: { value: unknown } }>> | Issues<Own<{ notLiteral: { value: unknown, expected: 'hi' } }>>>>>
 	assert.deepEqual(composite.execute('hi'), success(['hi', 'hi']))
 	const shape = sync.input()

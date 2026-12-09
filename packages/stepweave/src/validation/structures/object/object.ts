@@ -2,13 +2,14 @@ import type { Bound, Configured, ErrorOf, Generic, Output, Step } from '../../..
 import type { FluentOverride, Next } from '../../../internal/pipeline'
 import type { Policy } from '../../../internal/visit'
 import type { Issues, ValidationContract } from '../../../validation-authoring'
-import type { Cause, ValidationChild } from '../../shared'
+import type { Cause, ChildStep, ValidationChild } from '../../shared'
 import { failure } from '../../../index'
 import { visitIndexed } from '../../../internal/visit'
 import { createValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
+import { normalizeValidationChild } from '../../shared'
 
 type Shape = Readonly<Record<PropertyKey, ValidationChild>>
-type ShapeOutput<S extends Shape> = { -readonly [K in keyof S]: S[K] extends Step<unknown, infer O, unknown> ? O : never }
+type ShapeOutput<S extends Shape> = { -readonly [K in keyof S]: Output<ChildStep<S[K]>> }
 type DynamicChildren<C> = Readonly<Record<PropertyKey, Step<unknown, unknown, Issues<C>>>>
 interface ObjectContract extends ValidationContract, Generic<{ O: unknown, C: unknown }> {
 	input: unknown
@@ -27,7 +28,7 @@ export const object = /* @__PURE__ */ createValidationStepFactory('object', { mo
 		// Each role accepts unknown and its cause is in the union of the declared shape's causes.
 		type C = Cause<S[keyof S]>
 		const snapshot = Object.freeze(Object.fromEntries(Reflect.ownKeys(shape)
-			.map(key => [key, shape[key]]))) as DynamicChildren<C>
+			.map(key => [key, normalizeValidationChild(shape[key]!)]))) as DynamicChildren<C>
 		const keys = Reflect.ownKeys(snapshot)
 		return step<{ O: ShapeOutput<S>, C: C }>({ children: snapshot, execute: ({ value, success, fail, failWith, children }) => {
 			if (typeof value !== 'object' || value === null || Array.isArray(value))

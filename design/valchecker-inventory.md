@@ -74,6 +74,8 @@ LR1–LR3 migrate seven additional measurement units and revise the existing min
 
 - MR1–MR4 replace legacy inclusion dispatch with includes, has and hasValue; add startsWith, endsWith and matches. RegExp configuration is snapshotted to source/flags while preserving literal authoring syntax.
 
+- EN1–EN4 replace isDefined/isNonNull/isNonNullish/isOneOf with defined/nonNull/nonNullish/oneOf; existing literal covers isEqualTo. PC1–PC3 accept owned sync Pipelines and unknown-input dependent Steps directly in structural validation.
+
 ## Suggested migration order (not approved yet)
 
 1. Primitive predicates: bigint, boolean, number, null, undefined, symbol, never. Validate the distinction between accepting all numbers and refining finite/safe/integer numbers. Also review literal equality semantics and failure names independently from legacy message IDs.

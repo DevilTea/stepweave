@@ -4,6 +4,8 @@ Validate declared own properties
 
 Validates declared own keys and returns a new object containing those keys.
 
+Accepts owned synchronous validation Steps (including unknown-input dependent Steps) and configured Pipelines, including fluent Builders. Child inputs must admit unknown and child failures must be validation issues or never. No callback form or implicit async promotion.
+
 **Execution mode:** sync
 
 ## Usage
@@ -20,7 +22,7 @@ const result = pipeline.execute({ name: 'a', extra: 1 })
 ## Factory signature
 
 ```ts
-<const S extends Shape>(shape: S, policy?: Policy | undefined): Step<unknown, ShapeOutput<S>, Issues<Causes<Bound<ObjectContract, { O: ShapeOutput<S>; C: IssueCause<ErrorOf<S[keyof S]>>; }>>>, "sync">
+<const S extends Shape>(shape: S, policy?: Policy | undefined): Step<unknown, ShapeOutput<S>, Issues<Causes<Bound<ObjectContract, { O: ShapeOutput<S>; C: IssueCause<ErrorOf<ChildStep<S[keyof S]>>>; }>>>, "sync">
 ```
 
 ## Own failures

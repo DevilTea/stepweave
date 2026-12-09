@@ -1,1 +1,1 @@
-Compares a value with the configured literal using Object.is.
+Compares a primitive value with the configured literal using Object.is. Narrows the current input to its intersection with the expected type, preserving the original value (including signed zero, NaN, and symbol identity). Explicit undefined is valid; missing arguments, extra arguments or nonprimitive expectations throw TypeError.

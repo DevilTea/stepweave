@@ -27,7 +27,7 @@ for (const size of [50, 200]) {
 	cases.set(`fluent-${size}`, `const p=createBuilder({mode:'sync',methods:{string,trim,minLength}}).input().string().${steps.join('.')}\n${result}`)
 	const literals = repeat(size, i => `literal(${i})`)
 	const distinct = `
-type Assert=Check<Eq<Extract<ReturnType<typeof p.execute>,{ok:true}>['value'],${size - 1}>>
+type Assert=Check<Eq<Extract<ReturnType<typeof p.execute>,{ok:true}>['value'],never>>
 type Errors=Extract<ReturnType<typeof p.execute>,{ok:false}>['error'][number]['cause']['payload']['expected']
 type FailureAssert=Check<Eq<Errors,${repeat(size, i => i)
 	.join('|')}>>
