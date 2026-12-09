@@ -1,0 +1,45 @@
+# tuple
+
+Validate ordered tuple segments
+
+Validates an ordered tuple of synchronous validation children. A plain child consumes one input coordinate and appends its output as one element, even if it is an array. A spread descriptor `{ spread: child, take: count }` passes a fresh dense slice of the given nonnegative safe integer width to an array-output child and appends the child's output elements. Input and output widths need not be equal.
+
+Multiple fixed-width spreads (including width zero) may appear anywhere. At most one spread may use `take: 'rest'`; it consumes the initial input length minus the total fixed width, including zero. Without rest the input must have exactly the fixed width; with rest it must have at least that width. Shape failures occur before any children execute. Sparse input positions are read as undefined (ordinary indexed reads, as with array). The output is a fresh dense array.
+
+The default policy is fail-fast; collect-all visits all segments in configuration order, without overriding nested policies. Spread issue paths with a numeric first coordinate are rebased to the original input index; other paths remain unchanged. A `tuple-spread` provenance frame records the original input slice bounds, relative to the immediate tuple. Child provenance is retained.
+
+Accepts owned synchronous unknown-input validation Steps and configured Pipelines; no implicit async or callback form. Invalid configuration or a spread returning a non-array despite its type throws TypeError. Configuration widths and child references are captured once; raw Definition params retain the usual nested-reference semantics. Multiple unbounded output spans widen where TypeScript cannot express separate variadic boundaries.
+
+**Execution mode:** sync
+
+## Usage
+
+```ts
+import { createBuilder } from 'stepweave'
+import { array, boolean, literal, string, tuple } from 'stepweave/validation'
+
+const v = createBuilder({ array, boolean, literal, string, tuple })
+const a = v.tuple([v.literal(1), v.literal(2)])
+const b = v.tuple([v.literal(3), v.literal(4)])
+const pipeline = v.tuple([
+	{ spread: a, take: 2 },
+	{ spread: v.array(v.boolean()), take: 'rest' },
+	{ spread: b, take: 2 },
+	v.string(),
+])
+const result = pipeline.execute([1, 2, true, 3, 4, 'x'])
+```
+
+## Factory signature
+
+```ts
+<const S extends Elements>(config: S, policy?: Policy | undefined): Step<unknown, TupleOutput<S>, Issues<Causes<Bound<TupleContract, { O: TupleOutput<S>; C: IssueCause<ErrorOf<ChildStep<Kids<S[number]>>>>; }>>>, "sync">
+```
+
+## Own failures
+
+- `notArray`: Expected array
+- `notLength`: Expected exact tuple input length
+- `notMinLength`: Expected minimum tuple input length
+
+Child failures depend on the configured child Steps.

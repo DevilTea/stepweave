@@ -1,5 +1,5 @@
 # Tuple contract research (candidate, not accepted)
-> Historical candidate: TC1–TC4 have a proposed revision in [tuple-spread-contract.md](tuple-spread-contract.md). Neither candidate has been accepted.
+> Historical candidate: TC1–TC4 have a proposed revision in [tuple-spread-contract.md](tuple-spread-contract.md). The revised candidate was accepted on 2026-12-09; this historical candidate was superseded.
 
 Baseline: Stepweave main `f75496a`; Valchecker `38a71630495b4a0f23bcc04d501810cfcd9e7b6c`, `packages/internal/src/steps/tuple/{tuple.ts,tuple.types.test.ts,tuple.test.ts}`. Stepweave BR1–BR12 and PC1–PC3 are accepted. The following TC1–TC5 are proposals only.
 

@@ -1,4 +1,4 @@
-# Ordered tuple segments (revised candidate, not accepted)
+# Ordered tuple segments (accepted revision, research evidence)
 
 Amends TC1–TC4 in [tuple-contract.md](tuple-contract.md), based on the missing multi-spread case. The previous single-rest object layout is historical, not a second supported overload.
 
@@ -38,4 +38,4 @@ pnpm exec vitest run packages/stepweave/src/tuple-spread-research.unit.test.ts
 
 Full TypeScript check and three focused runtime tests passed. Exact type assertions cover multiple fixed spreads, mixed rest, length-changing transformation, union spread, two unbounded output arrays widening to their element union, and 80 spread segments producing a 160-element tuple. Negative type cases cover missing width, non-array spread output and async children. Runtime checks cover two fixed spreads, rest including empty, independent input/output lengths, union, rejection of repeated rest, original-coordinate failure paths, zero width, Definition roles/raw widths, and long configuration. The probe uses a mapped tuple fast path for ordinary configurations and accumulator-based flattening for spread configurations.
 
-No production implementation, full lint/CI, adversarial test suite, or merge. Await acceptance of the revised public contract before production work.
+No production implementation, full lint/CI, adversarial test suite, or merge. The revised public contract was accepted on 2026-12-09; production implementation is tracked separately from the probe.

@@ -388,7 +388,7 @@ void [p,s,v]
 import assert from 'node:assert/strict'
 import { createBuilder, createPipeline, success, transformToResult } from 'stepweave'
 import { trim } from 'stepweave/steps'
-import { defined, nonNull, nonNullish, oneOf, string, minLength, object, literal, union, array, number, multipleOf, empty, notEmpty, size, includes, has, hasValue, startsWith, endsWith, matches } from 'stepweave/validation'
+import { defined, nonNull, nonNullish, oneOf, string, minLength, object, literal, union, array, tuple, number, multipleOf, empty, notEmpty, size, includes, has, hasValue, startsWith, endsWith, matches } from 'stepweave/validation'
 import { toStandardSchema } from 'stepweave/standard-schema'
 const p=createPipeline({mode:'sync',steps:[string(),trim(),minLength(2)]})
 assert.deepEqual(p.execute(' ok '),success('ok'))
@@ -461,8 +461,14 @@ assert.throws(()=>createPipeline({mode:'sync',steps:[foreignString()]}),/unowned
 assert.throws(()=>array(foreignString()),/unowned configured Step/)
 assert.throws(()=>array(foreignLiteral(1)),/unowned configured Step/)
 const {createPipeline:foreignPipeline}=await import('./foreign-dist/index.mjs')
+const tupleBuilder=createBuilder({tuple,number,literal,array})
+const tupleHead=tupleBuilder.tuple([tupleBuilder.literal(1),tupleBuilder.literal(2)])
+const tuplePipeline=tupleBuilder.tuple([{spread:tupleHead,take:2},{spread:tupleBuilder.array(tupleBuilder.number()),take:'rest'},tupleBuilder.literal(3)])
+assert.deepEqual(tuplePipeline.execute([1,2,4,5,3]),success([1,2,4,5,3]))
+assert.deepEqual(toStandardSchema(tuplePipeline,i=>i.cause.code)['~standard'].validate([1,2,'bad',3]),{issues:[{message:'notNumber',path:[2]}]})
 const foreignChild=foreignPipeline({mode:'sync',steps:[foreignString()]})
 assert.throws(()=>array(foreignChild),/unowned configured Step/)
+assert.throws(()=>tuple([foreignChild]),/unowned configured Step/)
 assert.deepEqual(createPipeline({mode:'sync',steps:[transformToResult(x=>foreignString().run(success(x)))]}).execute('x'),success('x'))
 assert.equal('getOperationIdentity' in await import('stepweave'),false)
 assert.equal('fromFactory' in await import('stepweave'),false)

@@ -2,7 +2,7 @@ import type { ArgumentsDependent, AtArgs, Bound, BuildArgs, Children, CompleteAu
 import { createStepFactory } from './internal/core'
 
 export type NonEmpty<T> = readonly [T, ...T[]]
-export interface Issue<C> { readonly path: readonly PropertyKey[], readonly cause: C, readonly provenance?: readonly { readonly kind: 'union', readonly branchIndex: number }[] }
+export interface Issue<C> { readonly path: readonly PropertyKey[], readonly cause: C, readonly provenance?: readonly ({ readonly kind: 'union', readonly branchIndex: number } | { readonly kind: 'tuple-spread', readonly startIndex: number, readonly endIndexExclusive: number })[] }
 export type Issues<C> = NonEmpty<Issue<C>>
 export const issue = <C>(cause: C): Issues<C> => [{ path: [], cause }]
 export function prependPath<C>(key: PropertyKey, [first, ...rest]: Issues<C>): Issues<C> {
