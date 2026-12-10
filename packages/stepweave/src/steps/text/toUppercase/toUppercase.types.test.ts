@@ -1,6 +1,7 @@
 import type { ErrorOf, Result } from '../../../index'
 import { expectTypeOf } from 'vitest'
-import { createBuilder, createPipeline } from '../../../index'
+import { createBuilder } from '../../../index'
+import { createPipeline } from '../../../internal/pipeline'
 import { literal, string } from '../../../validation'
 import { toUppercase } from './toUppercase'
 

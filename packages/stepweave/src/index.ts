@@ -4,7 +4,7 @@ export {
 	type CaseStep,
 	type Channel,
 	type Configured,
-	createStepFactory,
+	defineStepFactory,
 	type Definition,
 	type Dependent,
 	type DependentStep,
@@ -27,5 +27,4 @@ export {
 	success,
 	type Success,
 } from './internal/core'
-export { handleResult, handleResultAsync, recover, recoverAsync, recoverToResult, recoverToResultAsync, transform, transformAsync, transformToResult, transformToResultAsync } from './internal/inline'
-export { type AsyncBuilderRoot, type Builder, type BuilderRoot, type Context, createBuilder, createPipeline, type FluentOverride, type Next, type Pipeline, type Registry, requires } from './internal/pipeline'
+export { type AsyncBuilderRoot, type Builder, type BuilderRoot, type Context, createBuilder, type FluentOverride, type Next, type Pipeline, type Registry, requires } from './internal/pipeline'

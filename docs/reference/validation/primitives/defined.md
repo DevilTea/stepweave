@@ -9,11 +9,11 @@ Rejects only undefined. Preserves null, falsy values, object identity and the cu
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { defined } from 'stepweave/validation'
 
-const step = defined()
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ defined })
+const pipeline = v.defined()
 const result = pipeline.execute(null)
 ```
 

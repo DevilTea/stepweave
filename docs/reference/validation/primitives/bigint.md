@@ -9,11 +9,11 @@ Accepts primitive bigint values of any magnitude or sign. Does not coerce number
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { bigint } from 'stepweave/validation'
 
-const step = bigint()
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ bigint })
+const pipeline = v.bigint()
 const input = 42n
 const result = pipeline.execute(input)
 ```

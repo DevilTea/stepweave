@@ -3,7 +3,7 @@ import type { Bound, Configured, Generic, Next, Own, Result } from './index'
 import type { FluentOverride } from './internal/pipeline'
 import assert from 'node:assert/strict'
 import { it } from 'vitest'
-import { createBuilder, createStepFactory, success } from './index'
+import { createBuilder, defineStepFactory, success } from './index'
 import { minLength, string } from './validation'
 
 it('author-owned fluent types and trusted override boundary', async () => {
@@ -12,13 +12,13 @@ it('author-owned fluent types and trusted override boundary', async () => {
 	// Convenience alias is optional; otherwise use ordinary Builder<...>.
 	interface EchoContract extends Generic<{ T: string | number }> { input: unknown, output: this['generics']['T'], factory: <T extends string | number>(x: T) => Configured<Bound<EchoContract, { T: T }>, 'sync'> }
 	interface EchoFluent extends FluentOverride { method: <const T extends string | number>(x: T) => Next<this, T> }
-	const echoAuthor = createStepFactory('echo', { mode: 'sync' })
+	const echoAuthor = defineStepFactory('echo', { mode: 'sync' })
 		.description('Echo')
-		.interfaces<EchoContract>()
+		.contract<EchoContract>()
 		.implement(({ step }) => <T extends string | number>(x: T) => step<{ T: T }>(({ success }) => success(x)))
-	const unadapted = echoAuthor.done()
-	const echo = echoAuthor.fluent<EchoFluent>()
-		.done()
+	const unadapted = echoAuthor.build()
+	const echo = echoAuthor.fluentOverride<EchoFluent>()
+		.build()
 	const b = createBuilder({ echo, minLength, string })
 	const r = b
 		.echo('hello')
@@ -31,13 +31,13 @@ it('author-owned fluent types and trusted override boundary', async () => {
 	assert.deepEqual(echo('hello').definition, unadapted('hello').definition)
 	type Converted<V> = V extends string ? number : string
 	interface ConvertFluent extends FluentOverride { method: () => Next<this, Converted<this['value']>> }
-	const convert = createStepFactory('convert', { mode: 'sync' })
+	const convert = defineStepFactory('convert', { mode: 'sync' })
 		.description('convert')
-		.interfaces<{ cases: { text: { input: string, output: number }, num: { input: number, output: string } } }>()
+		.contract<{ cases: { text: { input: string, output: number }, num: { input: number, output: string } } }>()
 		.cases({ text: { match: v => typeof v === 'string' }, num: { match: v => typeof v === 'number' } })
 		.implement(({ step }) => () => step({ text: ({ value, success }) => success(value.length), num: ({ value, success }) => success(String(value)) }))
-		.fluent<ConvertFluent>()
-		.done()
+		.fluentOverride<ConvertFluent>()
+		.build()
 	const cb = createBuilder({ convert, minLength })
 	const c = cb.input<string>()
 		.convert()
@@ -50,12 +50,12 @@ it('author-owned fluent types and trusted override boundary', async () => {
 	assert.deepEqual(n.execute(12), success('12'))
 	interface Fixed { input: number, output: number, params: [n: number] }
 	interface FixedFluent extends FluentOverride { method: (n: 1 | 2) => Next<this, number> }
-	const fixed = createStepFactory('fixed', { mode: 'sync' })
+	const fixed = defineStepFactory('fixed', { mode: 'sync' })
 		.description('fixed')
-		.interfaces<Fixed>()
+		.contract<Fixed>()
 		.implement(({ step }) => n => step(({ value, success }) => success(value + n)))
-		.fluent<FixedFluent>()
-		.done()
+		.fluentOverride<FixedFluent>()
+		.build()
 	const fb = createBuilder({ fixed })
 	assert.deepEqual(fb.input<number>()
 		.fixed(1)
@@ -72,9 +72,9 @@ it('author-owned fluent types and trusted override boundary', async () => {
 		// @ts-expect-error override still subject to factory input gate
 		fb.input<string>().fixed(1)
 		// @ts-expect-error no second override phase
-		echoAuthor.fluent<EchoFluent>().fluent<EchoFluent>()
+		echoAuthor.fluentOverride<EchoFluent>().fluentOverride<EchoFluent>()
 		// @ts-expect-error original implementation checked even with later override
-		createStepFactory('bad', { mode: 'sync' }).description('bad').interfaces<Fixed>().implement(({ step }) => _n => step(({ success }) => success('bad'))).fluent<FixedFluent>()
+		defineStepFactory('bad', { mode: 'sync' }).description('bad').contract<Fixed>().implement(({ step }) => _n => step(({ success }) => success('bad'))).fluentOverride<FixedFluent>()
 	}
 
 	const mixed = cb.input<string | number>()
@@ -84,12 +84,12 @@ it('author-owned fluent types and trusted override boundary', async () => {
 	assert.deepEqual(mixed.execute(2), success('2'))
 	interface AsyncContract { input: unknown, output: string }
 	interface AsyncFluent extends FluentOverride { method: () => Next<this, string> }
-	const asyncStep = createStepFactory('async', { mode: 'async' })
+	const asyncStep = defineStepFactory('async', { mode: 'async' })
 		.description('async')
-		.interfaces<AsyncContract>()
+		.contract<AsyncContract>()
 		.implement(({ step }) => () => step(async ({ success }) => success('ok')))
-		.fluent<AsyncFluent>()
-		.done()
+		.fluentOverride<AsyncFluent>()
+		.build()
 	const ap = createBuilder({ asyncStep, minLength }).async()
 		.input()
 		.asyncStep()
@@ -106,8 +106,8 @@ it('author-owned fluent types and trusted override boundary', async () => {
 		// eslint-disable-next-line ts/method-signature-style -- Native overloaded methods preserve polymorphic this.
 		method(value: number): Next<this, number>
 	}
-	const overloaded = echoAuthor.fluent<EchoOverloads>()
-		.done()
+	const overloaded = echoAuthor.fluentOverride<EchoOverloads>()
+		.build()
 	const ob = createBuilder({ echo: overloaded, minLength })
 	const os = ob
 		.echo('x')
@@ -123,12 +123,12 @@ it('author-owned fluent types and trusted override boundary', async () => {
 		ob.echo(false)
 	}
 	interface WrongFluent extends FluentOverride { method: (n: string) => Next<this, string> }
-	const wrong = createStepFactory('wrong', { mode: 'sync' })
+	const wrong = defineStepFactory('wrong', { mode: 'sync' })
 		.description('wrong')
-		.interfaces<Fixed>()
+		.contract<Fixed>()
 		.implement(({ step }) => n => step(({ value, success }) => success(value * n)))
-		.fluent<WrongFluent>()
-		.done()
+		.fluentOverride<WrongFluent>()
+		.build()
 	const wrongP = createBuilder({ wrong })
 		.input<number>()
 		.wrong('abc')

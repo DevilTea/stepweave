@@ -9,11 +9,12 @@ Uses Number.isInteger, including large integral represented numbers outside the 
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { integer, number } from 'stepweave/validation'
 
-const step = integer()
-const pipeline = createPipeline({ mode: 'sync', steps: [number(), step] })
+const v = createBuilder({ integer, number })
+const pipeline = v.number()
+	.integer()
 const result = pipeline.execute(4)
 ```
 

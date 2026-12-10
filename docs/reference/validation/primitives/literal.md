@@ -9,11 +9,11 @@ Compares a primitive value with the configured literal using Object.is. Narrows 
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { literal } from 'stepweave/validation'
 
-const step = literal('a')
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ literal })
+const pipeline = v.literal('a')
 const result = pipeline.execute('a')
 ```
 

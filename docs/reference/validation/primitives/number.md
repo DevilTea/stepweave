@@ -9,11 +9,11 @@ Accepts every primitive JavaScript number, including NaN, positive and negative 
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { number } from 'stepweave/validation'
 
-const step = number()
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ number })
+const pipeline = v.number()
 const input = 42
 const result = pipeline.execute(input)
 ```

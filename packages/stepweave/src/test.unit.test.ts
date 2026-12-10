@@ -2,38 +2,39 @@
 import type { Bound, CaseStep, Configured, Context, ErrorOf, Failure, Generic, Mode, Output, Own, Registry, Result, Step } from './index'
 import assert from 'node:assert/strict'
 import { it } from 'vitest'
-import { createBuilder, createPipeline, createStepFactory, failure, requires, success } from './index'
+import { createBuilder, defineStepFactory, failure, requires, success } from './index'
+import { createPipeline } from './internal/pipeline'
 import { visitIndexed } from './internal/visit'
 
 it('test contracts', async () => {
 	type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
 	type Check<T extends true> = T
 	interface NotText { notText: { value: unknown } }
-	const textPhase = createStepFactory('text', { mode: 'sync' })
+	const textPhase = defineStepFactory('text', { mode: 'sync' })
 		.description('Text')
-		.interfaces<{ input: unknown, output: string, failures: NotText }>()
-		.failures({ notText: { description: 'Expected text' } })
+		.contract<{ input: unknown, output: string, failures: NotText }>()
+		.failureDocs({ notText: { description: 'Expected text' } })
 	const text = textPhase.implement(({ step }) => () => step(({ value, success, fail }) => typeof value === 'string' ? success(value) : fail('notText', { value })))
-		.done()
+		.build()
 	const t = text()
 	type _A = Check<Eq<ErrorOf<typeof t>, Own<NotText>>>
 	assert.deepEqual(t.run(success('x')), success('x'))
 	assert.deepEqual(t.run(success(1)), failure({ code: 'notText', payload: { value: 1 } }))
 	assert.equal(t.definition.failurePolicy, 'own')
 	const bad = textPhase.implement(({ step }) => () => step(() => failure({ code: 'unknown' } as any)))
-		.done()
+		.build()
 	assert.throws(() => bad()
 		.run(success(1)), /undeclared own failure/)
 	const ownRaw = textPhase.implement(({ step }) => () => step(() => failure({ code: 'notText', payload: { value: 1 } })))
-		.done()
+		.build()
 	assert.deepEqual(ownRaw()
 		.run(success(1)), failure({ code: 'notText', payload: { value: 1 } }))
-	const num = createStepFactory('number', { mode: 'sync' })
+	const num = defineStepFactory('number', { mode: 'sync' })
 		.description('Number')
-		.interfaces<{ input: unknown, output: number, failures: { notNumber: void } }>()
-		.failures({ notNumber: { description: 'Expected number' } })
+		.contract<{ input: unknown, output: number, failures: { notNumber: void } }>()
+		.failureDocs({ notNumber: { description: 'Expected number' } })
 		.implement(({ step }) => () => step(({ value, success, fail }) => typeof value === 'number' ? success(value) : fail('notNumber')))
-		.done()
+		.build()
 	const n = num()
 	// eslint-disable-next-line ts/consistent-type-definitions -- Record-compatible closed property map.
 	type PairKids<A, B, E, F> = { left: Step<unknown, A, E>, right: Step<unknown, B, F> }
@@ -44,9 +45,9 @@ it('test contracts', async () => {
 		failureOutput: { kind: 'forward' }
 		factory: <A, B, E, F>(left: Step<unknown, A, E>, right: Step<unknown, B, F>) => Configured<Bound<And, { A: A, B: B, E: E, F: F }>, 'sync'>
 	}
-	const andPhase = createStepFactory('and', { mode: 'sync' })
+	const andPhase = defineStepFactory('and', { mode: 'sync' })
 		.description('Both')
-		.interfaces<And>()
+		.contract<And>()
 	const and = andPhase.failureOutput('forward')
 		.implement(({ step }) => <A, B, E, F>(left: Step<unknown, A, E>, right: Step<unknown, B, F>) => step<{ A: A, B: B, E: E, F: F }>({
 			children: { left, right },
@@ -60,7 +61,7 @@ it('test contracts', async () => {
 				return success([l.value, r.value])
 			},
 		}))
-		.done()
+		.build()
 	const both = and(t, n)
 	type _B = Check<Eq<ErrorOf<typeof both>, Own<NotText> | Own<{ notNumber: void }>>>
 	type _C = Check<Eq<Output<typeof both>, [string, number]>>
@@ -73,16 +74,16 @@ it('test contracts', async () => {
 	assert.equal(both.definition.children[0]!.definition, t.definition)
 	const prior = failure({ previous: true })
 	assert.equal(both.run(prior), prior)
-	const forwardPhase = createStepFactory('forward', { mode: 'sync' })
+	const forwardPhase = defineStepFactory('forward', { mode: 'sync' })
 		.description('Forward')
-		.interfaces<{ input: unknown, output: string, children: { item: typeof t }, failureOutput: { kind: 'forward' } }>()
+		.contract<{ input: unknown, output: string, children: { item: typeof t }, failureOutput: { kind: 'forward' } }>()
 		.failureOutput('forward')
 	const forward = forwardPhase.implement(({ step }) => () => step({ children: { item: t }, execute: ({ value, children }) => children.item(value) }))
-		.done()
+		.build()
 	assert.deepEqual(forward()
 		.run(success(1)), failure({ code: 'notText', payload: { value: 1 } }))
 	const forged = forwardPhase.implement(({ step }) => () => step({ children: { item: t }, execute: () => failure({ code: 'notText', payload: { value: 1 } }) }))
-		.done()
+		.build()
 	assert.throws(() => forged()
 		.run(success(1)), /unrecognized/)
 	let stored: Failure<Own<NotText>> | undefined
@@ -94,14 +95,14 @@ it('test contracts', async () => {
 			stored = r
 		return r
 	} }))
-		.done()()
+		.build()()
 	assert.deepEqual(stale.run(success(1)), failure({ code: 'notText', payload: { value: 1 } }))
 	assert.throws(() => stale.run(success(2)), /unrecognized/)
 	const cloned = forwardPhase.implement(({ step }) => () => step({ children: { item: t }, execute: ({ value, children }) => {
 		const r = children.item(value)
 		return r.ok ? r : { ...r }
 	} }))
-		.done()
+		.build()
 	assert.throws(() => cloned()
 		.run(success(1)), /unrecognized/)
 	type NonEmpty<T> = readonly [T, ...T[]]
@@ -111,16 +112,16 @@ it('test contracts', async () => {
 	const at = <C>(key: PropertyKey, [first, ...rest]: Issues<C>): Issues<C> => [{ ...first, path: [key, ...first.path] }, ...rest.map(i => ({ ...i, path: [key, ...i.path] }))]
 	const flatten = <C>([first, ...rest]: NonEmpty<Issues<C>>): Issues<C> => [first[0], ...first.slice(1), ...rest.flat()]
 	interface Projection<E> { kind: 'project', error: E }
-	const vTextPhase = createStepFactory('vText', { mode: 'sync' })
+	const vTextPhase = defineStepFactory('vText', { mode: 'sync' })
 		.description('Text validation')
-		.interfaces<{ input: unknown, output: string, failures: NotText, failureOutput: Projection<Issues<Own<NotText>>> }>()
-		.failures({ notText: { description: 'Expected text' } })
+		.contract<{ input: unknown, output: string, failures: NotText, failureOutput: Projection<Issues<Own<NotText>>> }>()
+		.failureDocs({ notText: { description: 'Expected text' } })
 	const vText = vTextPhase.failureOutput('project')
 		.implement(({ step }) => () => step({
 			projectOwn: issue,
 			execute: ({ value, success, fail }) => typeof value === 'string' ? success(value) : fail('notText', { value }),
 		}))
-		.done()
+		.build()
 	interface NotArray { notArray: { value: unknown } }
 	// eslint-disable-next-line ts/consistent-type-definitions -- Record-compatible closed property map.
 	type VChild<O, E> = { item: Step<unknown, O, Issues<E>> }
@@ -132,10 +133,10 @@ it('test contracts', async () => {
 		failureOutput: Projection<Issues<Own<NotArray> | this['generics']['E']>>
 		factory: <O, E>(item: Step<unknown, O, Issues<E>>, policy?: 'fail-fast' | 'collect-all') => Configured<Bound<VArray, { O: O, E: E }>, 'sync'>
 	}
-	const vArrayPhase = createStepFactory('vArray', { mode: 'sync' })
+	const vArrayPhase = defineStepFactory('vArray', { mode: 'sync' })
 		.description('Array validation')
-		.interfaces<VArray>()
-		.failures({ notArray: { description: 'Expected array' } })
+		.contract<VArray>()
+		.failureDocs({ notArray: { description: 'Expected array' } })
 		.failureOutput('project')
 	const vArray = vArrayPhase.implement(({ step }) => <O, E>(item: Step<unknown, O, Issues<E>>, policy: 'fail-fast' | 'collect-all' = 'fail-fast') => step<{ O: O, E: E }>({
 		children: { item },
@@ -154,7 +155,7 @@ it('test contracts', async () => {
 			return r.ok ? success(out) : failWith(flatten(r.error))
 		},
 	}))
-		.done()
+		.build()
 
 	const vt = vText()
 	const va = vArray(vt, 'collect-all')
@@ -179,17 +180,17 @@ it('test contracts', async () => {
 	assert.equal(va.definition.failurePolicy, 'project')
 	const rawProj = vTextPhase.failureOutput('project')
 		.implement(({ step }) => () => step({ projectOwn: issue, execute: () => failure(issue({ code: 'notText', payload: { value: 1 } })) }))
-		.done()
+		.build()
 	assert.throws(() => rawProj()
 		.run(success(1)), /unrecognized/)
 	const castProj = vTextPhase.failureOutput('project')
 		.implement(({ step }) => () => step({ projectOwn: issue, execute: ({ failWith }) => failWith([] as any) }))
-		.done()
+		.build()
 	assert.deepEqual(castProj()
 		.run(success(1)), failure([])) // explicit constructor isn't payload validation
 	const wrongCode = vTextPhase.failureOutput('project')
 		.implement(({ step }) => () => step({ projectOwn: issue, execute: ({ fail }) => (fail as any)('unknown') }))
-		.done()
+		.build()
 	assert.throws(() => wrongCode()
 		.run(success(1)), /undeclared own failure/)
 	if (false) {
@@ -214,24 +215,24 @@ it('test contracts', async () => {
 		// @ts-expect-error forward mode has no projection constructor
 		forwardPhase.implement(({ step }) => () => step({ children: { item: t }, execute: ({ failWith }) => failWith({ code: 'notText', payload: { value: 1 } }) }))
 	}
-	const asyncText = createStepFactory('asyncText', { mode: 'async' })
+	const asyncText = defineStepFactory('asyncText', { mode: 'async' })
 		.description('Async text')
-		.interfaces<{ input: unknown, output: string, failures: NotText }>()
-		.failures({ notText: { description: 'Not text' } })
+		.contract<{ input: unknown, output: string, failures: NotText }>()
+		.failureDocs({ notText: { description: 'Not text' } })
 		.implement(({ step }) => () => step(async ({ value, success, fail }) => {
 			await Promise.resolve()
 			if (value === 'throw')
 				throw new Error('child exception')
 			return typeof value === 'string' ? success(value) : fail('notText', { value })
 		}))
-		.done()
+		.build()
 	const asyncChild = asyncText()
-	const asyncForwardPhase = createStepFactory('asyncForward', { mode: 'async' })
+	const asyncForwardPhase = defineStepFactory('asyncForward', { mode: 'async' })
 		.description('Async forward')
-		.interfaces<{ input: unknown, output: string, children: { item: typeof asyncChild }, failureOutput: { kind: 'forward' } }>()
+		.contract<{ input: unknown, output: string, children: { item: typeof asyncChild }, failureOutput: { kind: 'forward' } }>()
 		.failureOutput('forward')
 	const asyncForward = asyncForwardPhase.implement(({ step }) => () => step({ children: { item: asyncChild }, execute: ({ value, children }) => children.item(value) }))
-		.done()
+		.build()
 	let other: Failure<Own<NotText>> | undefined
 	let release: () => void = () => {}
 	const barrier = new Promise<void>((resolve) => {
@@ -248,7 +249,7 @@ it('test contracts', async () => {
 		await barrier
 		return other!
 	} }))
-		.done()()
+		.build()()
 	async function asyncTests() {
 		const p = asyncForward()
 			.run(success(1))
@@ -269,23 +270,23 @@ it('test contracts', async () => {
 	}
 	await asyncTests()
 	// Forward may generate explicitly declared own failures and transparently return child failure.
-	const ownForward = createStepFactory('ownForward', { mode: 'sync' })
+	const ownForward = defineStepFactory('ownForward', { mode: 'sync' })
 		.description('Own or child')
-		.interfaces<{ input: unknown, output: string, failures: { missing: void }, children: { item: typeof t }, failureOutput: { kind: 'forward' } }>()
-		.failures({ missing: { description: 'Missing' } })
+		.contract<{ input: unknown, output: string, failures: { missing: void }, children: { item: typeof t }, failureOutput: { kind: 'forward' } }>()
+		.failureDocs({ missing: { description: 'Missing' } })
 		.failureOutput('forward')
 		.implement(({ step }) => () => step({ children: { item: t }, execute: ({ value, fail, children }) => value === null ? fail('missing') : children.item(value) }))
-		.done()
+		.build()
 	type _I = Check<Eq<ErrorOf<ReturnType<typeof ownForward>>, Own<{ missing: void }> | Own<NotText>>>
 	assert.deepEqual(ownForward()
 		.run(success(null)), failure({ code: 'missing' }))
 	assert.deepEqual(ownForward()
 		.run(success(false)), failure({ code: 'notText', payload: { value: false } }))
 	// or does not need special policy: all child failures are contained in own payload.
-	const or = createStepFactory('or', { mode: 'sync' })
+	const or = defineStepFactory('or', { mode: 'sync' })
 		.description('Either')
-		.interfaces<{ input: unknown, output: string | number, children: { left: typeof t, right: typeof n }, failures: { noMatch: { left: ErrorOf<typeof t>, right: ErrorOf<typeof n> } } }>()
-		.failures({ noMatch: { description: 'No match' } })
+		.contract<{ input: unknown, output: string | number, children: { left: typeof t, right: typeof n }, failures: { noMatch: { left: ErrorOf<typeof t>, right: ErrorOf<typeof n> } } }>()
+		.failureDocs({ noMatch: { description: 'No match' } })
 		.implement(({ step }) => () => step({ children: { left: t, right: n }, execute: ({ value, children, fail }) => {
 			const l = children.left(value)
 			if (l.ok)
@@ -295,37 +296,37 @@ it('test contracts', async () => {
 				return r
 			return fail('noMatch', { left: l.error, right: r.error })
 		} }))
-		.done()
+		.build()
 	assert.deepEqual(or()
 		.run(success(1)), success(1))
 	assert.deepEqual(or()
 		.run(success(false)), failure({ code: 'noMatch', payload: { left: { code: 'notText', payload: { value: false } }, right: { code: 'notNumber' } } }))
 	assert.equal(or().definition.failurePolicy, 'own')
-	const trim = createStepFactory('trim', { mode: 'sync' })
+	const trim = defineStepFactory('trim', { mode: 'sync' })
 		.description('Trim')
-		.interfaces<{ input: string, output: string }>()
+		.contract<{ input: string, output: string }>()
 		.implement(({ step }) => () => step(({ value, success }) => success(value.trim())))
-		.done()
-	const length = createStepFactory('length', { mode: 'sync' })
+		.build()
+	const length = defineStepFactory('length', { mode: 'sync' })
 		.description('Length')
-		.interfaces<{ input: string, output: number }>()
+		.contract<{ input: string, output: number }>()
 		.implement(({ step }) => () => step(({ value, success }) => success(value.length)))
-		.done()
-	const fallback = createStepFactory('fallback', { mode: 'sync', channel: 'failure' })
+		.build()
+	const fallback = defineStepFactory('fallback', { mode: 'sync', channel: 'failure' })
 		.description('Recover notText')
-		.interfaces<{ params: [fallback: string], error: Own<NotText>, output: string }>()
+		.contract<{ params: [fallback: string], error: Own<NotText>, output: string }>()
 		.implement(({ step }) => fallback => step(({ success }) => success(fallback)))
-		.done()
-	const keep = createStepFactory('keep', { mode: 'sync', channel: 'failure', retainFailure: true })
+		.build()
+	const keep = defineStepFactory('keep', { mode: 'sync', channel: 'failure', retainFailure: true })
 		.description('Keep errors')
-		.interfaces<{ error: Own<NotText>, output: string }>()
+		.contract<{ error: Own<NotText>, output: string }>()
 		.implement(({ step }) => () => step(({ result, retainFailure }) => retainFailure(result)))
-		.done()
-	const raw = createStepFactory('raw', { mode: 'sync', channel: 'result' })
+		.build()
+	const raw = defineStepFactory('raw', { mode: 'sync', channel: 'result' })
 		.description('Raw')
-		.interfaces<{ input: number, error: Own<NotText>, output: boolean }>()
+		.contract<{ input: number, error: Own<NotText>, output: boolean }>()
 		.implement(({ step }) => () => step(({ result, success }) => success(result.ok && result.value > 1)))
-		.done()
+		.build()
 	const p = createPipeline({ mode: 'sync', steps: [t, trim(), fallback('none'), length()] })
 	type _J = Check<Eq<ReturnType<typeof p.execute>, Result<number>>>
 	assert.deepEqual(p.execute(' hi '), success(2))
@@ -347,12 +348,12 @@ it('test contracts', async () => {
 	assert.deepEqual(vArray(vt)
 		.run(success(['x'])), success(['x']))
 	// Use a pipeline as the child in the generic array factory, not just leaf Steps.
-	const vTrim = createStepFactory('vTrim', { mode: 'sync' })
+	const vTrim = defineStepFactory('vTrim', { mode: 'sync' })
 		.description('Trim')
-		.interfaces<{ input: string, output: string, failureOutput: Projection<Issues<never>> }>()
+		.contract<{ input: string, output: string, failureOutput: Projection<Issues<never>> }>()
 		.failureOutput('project')
 		.implement(({ step }) => () => step({ execute: ({ value, success }) => success(value.trim()) }))
-		.done()
+		.build()
 	const vp = createPipeline({ mode: 'sync', steps: [vt, vTrim()] })
 	const vpArray = vArray(vp.asStep(), 'collect-all')
 	type _M = Check<Eq<ErrorOf<typeof vpArray>, Issues<Own<NotArray> | Own<NotText>>>>
@@ -378,11 +379,11 @@ it('test contracts', async () => {
 	type _O = Check<Eq<ReturnType<typeof fArray.execute>, Result<string[], Issues<Own<NotArray> | Own<NotText>>>>>
 	assert.deepEqual(fArray.execute([' a ']), success(['a']))
 	assert.equal(Object.getPrototypeOf(author.input<string>()), Object.getPrototypeOf(author.input<number>()))
-	const unrelated = createStepFactory('unrelated', { mode: 'sync', channel: 'failure' })
+	const unrelated = defineStepFactory('unrelated', { mode: 'sync', channel: 'failure' })
 		.description('Unrelated')
-		.interfaces<{ error: { code: 'other' }, output: number }>()
+		.contract<{ error: { code: 'other' }, output: number }>()
 		.implement(({ step }) => () => step(({ success }) => success(1)))
-		.done()
+		.build()
 	if (false) {
 		// @ts-expect-error incompatible value input in function chain
 		createPipeline({ mode: 'sync', steps: [length(), trim()] })
@@ -415,11 +416,11 @@ it('test contracts', async () => {
 	// Both accept string; their combined output is string|number, so a downstream string-only Step is unsafe.
 	const unionOk = createPipeline({ mode: 'sync', steps: [conditionalStep(true)] })
 	// A single incompatible alternative may not silently vanish.
-	const toBool = createStepFactory('toBool', { mode: 'sync' })
+	const toBool = defineStepFactory('toBool', { mode: 'sync' })
 		.description('Boolean')
-		.interfaces<{ input: boolean, output: boolean }>()
+		.contract<{ input: boolean, output: boolean }>()
 		.implement(({ step }) => () => step(({ value, success }) => success(!value)))
-		.done()
+		.build()
 	function mixedInput(flag: boolean) {
 		return flag ? trim() : toBool()
 	}
@@ -437,9 +438,9 @@ it('test contracts', async () => {
 		cases: MappingCases<this['generics']['T'], this['generics']['U']>
 		factory: <T, U>(map: (value: T) => U) => CaseStep<MappingCases<T, U>, 'sync'>
 	}
-	const mappingPhase = createStepFactory('mapItems', { mode: 'sync' })
+	const mappingPhase = defineStepFactory('mapItems', { mode: 'sync' })
 		.description('Map collection')
-		.interfaces<Mapping>()
+		.contract<Mapping>()
 		.cases({ array: { match: Array.isArray }, set: { match: v => v instanceof Set, failures: { duplicate: { description: 'Duplicate mapped value' } } } })
 	const mapping = mappingPhase.implement(({ step }) => <T, U>(map: (value: T) => U) => step<{ T: T, U: U }>({
 		array: ({ value, success }) => success(value.map(map)),
@@ -454,7 +455,7 @@ it('test contracts', async () => {
 			return success(out)
 		},
 	}))
-		.done()
+		.build()
 	const mapper = mapping((value: number) => String(value % 2))
 	const mappedArray = mapper.run(success([1, 2]))
 	const mappedSet = mapper.run(success(new Set([1, 3])))
@@ -502,7 +503,7 @@ it('test contracts', async () => {
 		mappingPhase.implement(({ step }) => <T, U>(map: (value: T) => U) => step<{ T: T, U: U }>({ array: ({ value, fail }) => fail('duplicate', { item: value[0]!, mapped: map(value[0]!) }), set: ({ success }) => success(new Set<U>()) }))
 	}
 	const forgedCases = mappingPhase.implement(({ step }) => <T, U>(_map: (value: T) => U) => step<{ T: T, U: U }>({ array: () => failure({ code: 'duplicate', payload: {} } as any) as any, set: ({ success }) => success(new Set<U>()) }))
-		.done()
+		.build()
 	assert.throws(() => forgedCases(String)
 		.run(success([1])), /undeclared own failure/)
 	if (false) {
@@ -512,7 +513,7 @@ it('test contracts', async () => {
 		createBuilder().input<Set<number>>().use(mapper)
 	}
 	const wrongSync = textPhase.implement(({ step }) => () => step(() => Object.assign(success('x'), { then() {} })))
-		.done()
+		.build()
 	assert.throws(() => wrongSync()
 		.run(success(1)), /thenable in sync/)
 	assert.throws(() => vArray(fallback('x') as any), /child must use success channel/)

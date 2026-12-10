@@ -1,7 +1,7 @@
 import type { ArgumentsDependent, Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
 import type { Narrow, Primitive } from '../shared'
-import { createValidationStepFactory } from '../../../validation-authoring'
+import { defineValidationStepFactory } from '../../../validation-authoring'
 import { requirePrimitive } from '../shared'
 
 interface OneOfFailure<V, E> { notOneOf: { value: V, expectedValues: readonly E[] } }
@@ -13,10 +13,10 @@ interface OneOfContract extends ValidationContract, Dependent, ArgumentsDependen
 	output: Narrow<this['currentInput'], this['args'][number]>
 	failures: OneOfFailure<this['currentInput'], this['args'][number]>
 }
-export const oneOf = /* @__PURE__ */ createValidationStepFactory('oneOf', { mode: 'sync' })
+export const oneOf = /* @__PURE__ */ defineValidationStepFactory('oneOf', { mode: 'sync' })
 	.description('One of')
-	.interfaces<OneOfContract>()
-	.failures({ notOneOf: { description: 'Expected one of' } })
+	.contract<OneOfContract>()
+	.failureDocs({ notOneOf: { description: 'Expected one of' } })
 	.dependent()
 	.implement(({ step }) => <const A extends OneOfContract['params']>(...args: A) => {
 		if (!args.length)
@@ -25,4 +25,4 @@ export const oneOf = /* @__PURE__ */ createValidationStepFactory('oneOf', { mode
 		const expectedValues = Object.freeze(args)
 		return step<A>({ evidence: Object.freeze({ kind: 'stepweave.validation/finite-members', members: expectedValues }), execute: ({ value, success, fail }) => expectedValues.some(expected => Object.is(value, expected)) ? success(value as Parameters<typeof success>[0]) : fail('notOneOf', { value, expectedValues }) })
 	})
-	.done()
+	.build()

@@ -1,4 +1,4 @@
-import type { FluentOverride } from './pipeline'
+import type { FluentOverride, Pipeline } from './pipeline'
 
 export interface Success<O> { readonly ok: true, readonly value: O }
 export interface Failure<E> { readonly ok: false, readonly error: E }
@@ -17,6 +17,15 @@ interface RuntimeReference { readonly run: Execution, readonly operation: symbol
 // Configured nodes have one immutable execution reference. Public descriptors remain metadata.
 const runtimeReferences = new WeakMap<Definition, RuntimeReference>()
 const ownedSteps = new WeakSet<object>()
+const ownedPipelines = new WeakSet<object>()
+export function rememberPipeline<P extends object>(pipeline: P): P {
+	ownedPipelines.add(pipeline)
+	return pipeline
+}
+export function isOwnedPipeline(value: object): boolean {
+	return ownedPipelines.has(value)
+}
+
 const factoryIdentities = new WeakMap<object, symbol>()
 export function registerOperationFactory<F extends object>(factory: F, identity: symbol): F {
 	factoryIdentities.set(factory, identity)
@@ -99,9 +108,9 @@ export type NextEvidence<Q, S> = ComposedEvidence<EvidenceOf<S>, AdvanceOutput<Q
 export interface Step<I, O, E, M extends Mode = 'sync', T = unknown, B = StartBoundary<TerminalOf<T>>> extends EvidenceCarrier<T> { readonly [inputBoundary]: B, readonly [contract]: { input: (value: I) => void, output: O, error: E }, readonly case?: never, readonly forInput?: never, readonly channel: 'success', readonly mode: M, readonly definition: Definition, readonly run: <P = never>(r: Result<I, P>) => Complete<M, Result<O, P | E>> }
 export interface RecoveryStep<E, O, F, M extends Mode, K extends boolean = false> { readonly [contract]: { errorInput: (value: E) => void, output: O, error: F }, readonly channel: 'failure', readonly retainFailure: K, readonly mode: M, readonly definition: Definition, readonly run: <V = never, P extends E = never>(r: Result<V, P>) => Complete<M, Result<V | O, F|(K extends true ? P : never)>> }
 export interface RawStep<I, E, O, F, M extends Mode, K extends boolean = false> { readonly [contract]: { input: (value: I) => void, errorInput: (value: E) => void, output: O, error: F }, readonly channel: 'result', readonly retainFailure: K, readonly mode: M, readonly definition: Definition, readonly run: <P extends E = never>(r: Result<I, P>) => Complete<M, Result<O, F|(K extends true ? P : never)>> }
-export type Input<S> = S extends Step<infer I, any, any, any> ? I : S extends DependentStep<infer F, Mode> ? InputOf<F> : never
-export type Output<S> = S extends Step<any, infer O, any, any> ? O : S extends DependentStep<infer F, Mode> ? At<F, InputOf<F>>['output'] : never
-export type ErrorOf<S> = S extends Step<any, any, infer E, any> ? E : S extends DependentStep<infer F, Mode> ? FinalError<At<F, InputOf<F>>> : never
+export type Input<S> = S extends Pipeline<infer I, any, any, any, any, any> ? I : S extends Step<infer I, any, any, any> ? I : S extends DependentStep<infer F, Mode> ? InputOf<F> : never
+export type Output<S> = S extends Pipeline<any, infer O, any, any, any, any> ? O : S extends Step<any, infer O, any, any> ? O : S extends DependentStep<infer F, Mode> ? At<F, InputOf<F>>['output'] : never
+export type ErrorOf<S> = S extends Pipeline<any, any, infer E, any, any, any> ? E : S extends Step<any, any, infer E, any> ? E : S extends DependentStep<infer F, Mode> ? FinalError<At<F, InputOf<F>>> : never
 type Kids<M extends Mode> = Readonly<Record<PropertyKey, Step<never, unknown, unknown, M extends 'sync' ? 'sync' : Mode>>>
 export interface Spec { input?: unknown, error?: unknown, output: unknown, failures?: object, failureOutput?: { kind: 'forward' } | { kind: 'project', error: unknown }, children?: Kids<Mode>, params?: unknown[] }
 export type Failures<F> = F extends { failures: infer X extends object } ? X : Record<never, never>
@@ -121,7 +130,9 @@ type Context<F extends Spec, M extends Mode, C extends Channel, K extends boolea
 }&(C extends 'success' ? { value: InputOf<F> } : C extends 'failure' ? { error: P, result: Failure<P> } : { result: Result<InputOf<F>, P> })&(K extends true ? { retainFailure: (result: Failure<P>) => Failure<P> } : Record<never, never>)&(PolicyOf<F> extends 'project' ? { failWith: (error: FinalError<F>) => Failure<FinalError<F>> } : Record<never, never>)
 type ProjectOwn<F extends Spec> = PolicyOf<F> extends 'project' ? keyof Failures<F> extends never ? Record<never, never> : { projectOwn: (own: Own<Failures<F>>) => FinalError<F> } : Record<never, never>
 export type Run<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = C extends 'success' ? F extends Dependent ? <T extends InputOf<F>, Q>(ctx: Context<At<F, T, Q>, M, C, K, never> & { value: T }) => Callback<M, Result<At<F, T, Q>['output'], FinalError<At<F, T, Q>>>> : (ctx: Context<F, M, C, K, never>) => Callback<M, Result<F['output'], FinalError<F>>> : <P extends ErrorInput<F>>(ctx: Context<F, M, C, K, P>) => Callback<M, Result<F['output'], FinalError<F>|(K extends true ? P : never)>>
-export type BuildArgs<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = keyof Children<F> extends never ? F extends { readonly evidence: unknown } ? [options: { execute: Run<F, M, C, K> } & ProjectOwn<F> & EvidenceOption<F>] : PolicyOf<F> extends 'project' ? [options: { execute: Run<F, M, C, K> } & ProjectOwn<F>] : [execute: Run<F, M, C, K>] : [options: { children: Children<F> & Kids<M>, execute: Run<F, M, C, K> } & ProjectOwn<F> & EvidenceOption<F>]
+type ChildConfiguration<S> = S extends Step<infer I, infer O, infer E, infer M, infer T, infer B> ? S | Pipeline<I, O, E, M, T, B> : S
+type ConfiguredChildren<F, M extends Mode> = { [K in keyof Children<F>]: ChildConfiguration<Children<F>[K]> & { readonly mode: M extends 'sync' ? 'sync' : Mode } }
+export type BuildArgs<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = keyof Children<F> extends never ? F extends { readonly evidence: unknown } ? [options: { execute: Run<F, M, C, K> } & ProjectOwn<F> & EvidenceOption<F>] : PolicyOf<F> extends 'project' ? [options: { execute: Run<F, M, C, K> } & ProjectOwn<F>] : [execute: Run<F, M, C, K>] : [options: { children: ConfiguredChildren<F, M>, execute: Run<F, M, C, K> } & ProjectOwn<F> & EvidenceOption<F>]
 export interface DependentStep<F extends Spec & Dependent, M extends Mode> { readonly [contract]: { family: F }, readonly channel: 'success', readonly mode: M, readonly definition: Definition, readonly run: <T extends InputOf<F>, P = never>(r: Result<T, P>) => Complete<M, Result<At<F, T>['output'], P | FinalError<At<F, T>>>>, readonly forInput: <T extends InputOf<F>>() => Step<T, At<F, T>['output'], FinalError<At<F, T>>, M, LocalEvidence<EvidenceOf<DependentStep<F, M>>>> }
 export type DependentView<I, O, E, M extends Mode> = Pick<DependentStep<any, M>, typeof contract | 'definition' | 'mode' | 'channel'> & { readonly run: Step<I, O, E, M>['run'], readonly forInput: () => Step<I, O, E, M> }
 export type Configured<F extends Spec, M extends Mode, C extends Channel = 'success', K extends boolean = false> = C extends 'success' ? F extends Dependent ? DependentStep<F, M> : Step<InputOf<F>, F['output'], FinalError<F>, M, LocalEvidence<F extends { readonly evidence: infer T } ? T : unknown>> : C extends 'failure' ? RecoveryStep<ErrorInput<F>, F['output'], FinalError<F>, M, K> : RawStep<InputOf<F>, ErrorInput<F>, F['output'], FinalError<F>, M, K>
@@ -145,10 +156,10 @@ export type Factory<F extends Spec, M extends Mode, C extends Channel, K extends
 export type Docs<F> = { [K in keyof Failures<F>]-?: K extends string ? { description: string } : never }
 type DependentPhase<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = F extends Dependent ? { dependent: () => Impl<F, M, C, K> } : Impl<F, M, C, K>
 /** The optional Fluent override affects types only; execution remains the declared factory. */
-export interface CompleteAuthor<F extends (...args: any[]) => unknown, M extends Mode, S = ReturnType<F>> { done: () => F, fluent: <O extends FluentOverride>() => { done: () => F & FluentMeta<O, S, M> } }
+export interface CompleteAuthor<F extends (...args: any[]) => unknown, M extends Mode, S = ReturnType<F>> { build: () => F, fluentOverride: <O extends FluentOverride>() => { build: () => F & FluentMeta<O, S, M> } }
 interface Impl<F extends Spec, M extends Mode, C extends Channel, K extends boolean> { implement: (fn: (ctx: { step: Build<F, M, C, K> }) => Factory<F, M, C, K>) => CompleteAuthor<RegisteredFactory<F, M, C, K>, M, Configured<F, M, C, K>> }
 type OutputPhase<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = PolicyOf<F> extends 'own' ? DependentPhase<F, M, C, K> : { failureOutput: (kind: PolicyOf<F>) => DependentPhase<F, M, C, K> }
-type Phase<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = keyof Failures<F> extends never ? OutputPhase<F, M, C, K> : { failures: <D extends Docs<F>>(docs: D & Record<Exclude<keyof D, keyof Failures<F>>, never>) => OutputPhase<F, M, C, K> }
+type Phase<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = keyof Failures<F> extends never ? OutputPhase<F, M, C, K> : { failureDocs: <D extends Docs<F>>(docs: D & Record<Exclude<keyof D, keyof Failures<F>>, never>) => OutputPhase<F, M, C, K> }
 interface CaseSpec { input: unknown, output: unknown, failures?: object, failureOutput?: never, children?: never, currentInput?: never }
 type CaseMap = Record<string, CaseSpec>
 interface CasesSpec { cases: CaseMap, params?: unknown[] }
@@ -163,14 +174,14 @@ type CaseFactory<F extends CasesSpec, M extends Mode> = F extends Generic<object
 interface CasePhase<F extends CasesSpec, M extends Mode> { cases: <D extends CaseMeta<F['cases']>>(metadata: D & ExactCaseMeta<D, F['cases']>) => { implement: (fn: (ctx: { step: CaseBuild<F, M> }) => CaseFactory<F, M>) => CompleteAuthor<CaseFactory<F, M> & FactoryMeta<M> & Manual, M, CaseStep<F['cases'], M>> } }
 type AuthorSpec<C extends Channel> = C extends 'success' ? (Spec & { input: unknown }) | CasesSpec : C extends 'failure' ? Spec & { error: unknown, currentInput?: never } : Spec & { input: unknown, error: unknown, currentInput?: never }
 type AuthorPhase<F, M extends Mode, C extends Channel, K extends boolean> = F extends CasesSpec ? CasePhase<F, M> : F extends Spec ? Phase<F, M, C, K> : never
-export function createStepFactory<M extends Mode, C extends Channel = 'success', K extends boolean = false>(operation: string, options: { mode: M, channel?: C, retainFailure?: K }&(C extends 'success' ? { retainFailure?: false } : { channel: C })&(K extends true ? { retainFailure: true } : unknown)) {
+export function defineStepFactory<M extends Mode, C extends Channel = 'success', K extends boolean = false>(operation: string, options: { mode: M, channel?: C, retainFailure?: K }&(C extends 'success' ? { retainFailure?: false } : { channel: C })&(K extends true ? { retainFailure: true } : unknown)) {
 	const { mode } = options
 	const channel = options.channel ?? 'success'
 	const keep = options.retainFailure ?? false
 	if (!['sync', 'async'].includes(mode) || !['success', 'failure', 'result'].includes(channel) || (channel === 'success' && keep))
 		throw new TypeError('invalid factory options')
 	return { description(description: string) {
-		return { interfaces<F extends AuthorSpec<C>>(): AuthorPhase<F, M, C, K> {
+		return { contract<F extends AuthorSpec<C>>(): AuthorPhase<F, M, C, K> {
 			function phase(docs: Record<string, { description: string }>, caseMeta?: Record<string, { match: (v: unknown) => boolean, failures?: Record<string, { description: string }> }>) {
 				const snapshotDocs = (docs: Record<string, { description: string }>) => Object.freeze(Object.fromEntries(Object.entries(docs)
 					.map(([code, doc]) => {
@@ -190,7 +201,7 @@ export function createStepFactory<M extends Mode, C extends Channel = 'success',
 					if (!['own', 'forward', 'project'].includes(policy))
 						throw new TypeError('invalid failure policy')
 					return { dependent: () => policyPhase(policy, true), implement(make: (ctx: { step: any }) => (...args: any[]) => unknown) {
-						const completion = { done() {
+						const completion = { build() {
 							const operationIdentity = Symbol(operation)
 							let frame: { params: readonly unknown[], owned: WeakSet<object> } | undefined
 							const step = (arg: any) => {
@@ -206,7 +217,9 @@ export function createStepFactory<M extends Mode, C extends Channel = 'success',
 								const projectOwn = arg.projectOwn
 								if (policy === 'project' && codes.length && typeof projectOwn !== 'function')
 									throw new TypeError('missing own projector')
-								const kids = Object.freeze({ ...caseMeta || typeof arg === 'function' ? {} : arg.children }) as Record<PropertyKey, Step<unknown, unknown, unknown, Mode>>
+								const rawKids = { ...caseMeta || typeof arg === 'function' ? {} : arg.children }
+								const kids = Object.freeze(Object.fromEntries(Reflect.ownKeys(rawKids)
+									.map(role => [role, isOwnedPipeline(rawKids[role]) ? rawKids[role].asStep() : rawKids[role]]))) as Record<PropertyKey, Step<unknown, unknown, unknown, Mode>>
 								const roles = Reflect.ownKeys(kids)
 								for (const k of roles) {
 									requireOwnedStep(kids[k]!)
@@ -308,12 +321,12 @@ export function createStepFactory<M extends Mode, C extends Channel = 'success',
 							}
 							return registerOperationFactory(Object.defineProperty(wrapped, factoryMode, { value: mode }), operationIdentity)
 						} }
-						return { ...completion, fluent: () => completion }
+						return { ...completion, fluentOverride: () => completion }
 					} }
 				}
 				return { ...policyPhase('own'), failureOutput: (kind: Policy) => policyPhase(kind) }
 			}
-			return { ...phase({}), failures: phase, cases: (metadata: Record<string, { match: (v: unknown) => boolean, failures?: Record<string, { description: string }> }>) => phase({}, metadata) } as unknown as AuthorPhase<F, M, C, K>
+			return { ...phase({}), failureDocs: phase, cases: (metadata: Record<string, { match: (v: unknown) => boolean, failures?: Record<string, { description: string }> }>) => phase({}, metadata) } as unknown as AuthorPhase<F, M, C, K>
 		} }
 	} }
 }

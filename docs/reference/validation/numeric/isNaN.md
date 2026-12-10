@@ -9,11 +9,12 @@ Uses Number.isNaN, accepting only NaN. The output type is the current input type
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { isNaN, number } from 'stepweave/validation'
 
-const step = isNaN()
-const pipeline = createPipeline({ mode: 'sync', steps: [number(), step] })
+const v = createBuilder({ isNaN, number })
+const pipeline = v.number()
+	.isNaN()
 const result = pipeline.execute(Number.NaN)
 ```
 

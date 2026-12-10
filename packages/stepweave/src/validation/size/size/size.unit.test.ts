@@ -3,7 +3,8 @@ import type { Result } from '../../../index'
 import type { Issues } from '../../../validation-authoring'
 import assert from 'node:assert/strict'
 import { it } from 'vitest'
-import { createBuilder, createPipeline, failure, success } from '../../../index'
+import { createBuilder, failure, success } from '../../../index'
+import { createPipeline } from '../../../internal/pipeline'
 import { size } from './size'
 
 type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false

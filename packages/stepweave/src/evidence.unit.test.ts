@@ -1,7 +1,8 @@
 import type { Pipeline } from './index'
 import type { EvidenceOf } from './internal/core'
 import { expect, it } from 'vitest'
-import { createBuilder, createPipeline, createStepFactory, success } from './index'
+import { createBuilder, defineStepFactory, success } from './index'
+import { createPipeline } from './internal/pipeline'
 import { array, length, literal, number, oneOf, string, tuple } from './validation'
 
 type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
@@ -96,11 +97,11 @@ it('metadata captures computed width, not mutable raw params', () => {
 })
 
 it('permits general-purpose author-declared evidence without special validation factory logic', () => {
-	const channel = createStepFactory('example-channel', { mode: 'sync' })
+	const channel = defineStepFactory('example-channel', { mode: 'sync' })
 		.description('Example evidence')
-		.interfaces<{ input: unknown, output: string, readonly evidence: { readonly kind: 'example-channel', readonly name: 'example' } }>()
+		.contract<{ input: unknown, output: string, readonly evidence: { readonly kind: 'example-channel', readonly name: 'example' } }>()
 		.implement(({ step }) => () => step({ evidence: { kind: 'example-channel', name: 'example' }, execute: ({ success }) => success('example') }))
-		.done()
+		.build()
 	const p = createBuilder({ channel })
 		.channel()
 	type _E = Check<Eq<EvidenceOf<typeof p>, { readonly kind: 'example-channel', readonly name: 'example' }>>
@@ -213,25 +214,25 @@ it('infers input width independently of output shape and rejects definite multip
 })
 
 it('establishing a new output fact dominates preservation and relation widening is conservative', () => {
-	const old = createStepFactory('old', { mode: 'sync' })
+	const old = defineStepFactory('old', { mode: 'sync' })
 		.description('Old fact')
-		.interfaces<{ input: unknown, output: number[], evidence: { outputFact: 'probe/old' } }>()
+		.contract<{ input: unknown, output: number[], evidence: { outputFact: 'probe/old' } }>()
 		.implement(({ step }) => () => step({ evidence: { outputFact: 'probe/old' }, execute: ({ success }) => success([1]) }))
-		.done()
-	const replace = createStepFactory('replace', { mode: 'sync' })
+		.build()
+	const replace = defineStepFactory('replace', { mode: 'sync' })
 		.description('Replace fact')
-		.interfaces<{ input: number[], output: number[], evidence: { outputFact: 'probe/new', preservesOutput: 'probe/old' } }>()
+		.contract<{ input: number[], output: number[], evidence: { outputFact: 'probe/new', preservesOutput: 'probe/old' } }>()
 		.implement(({ step }) => () => step({ evidence: { outputFact: 'probe/new', preservesOutput: 'probe/old' }, execute: ({ value, success }) => success(value) }))
-		.done()
+		.build()
 	const b = createBuilder({ old, replace })
 	const _p = b.old()
 		.replace()
 	type _New = Check<Eq<import('./internal/core').FactOf<(typeof _p)[typeof import('./internal/core').stepEvidence]>, 'probe/new'>>
-	const rel = createStepFactory('relation', { mode: 'sync' })
+	const rel = defineStepFactory('relation', { mode: 'sync' })
 		.description('Widened relation')
-		.interfaces<{ input: unknown, output: number[], evidence: { input: { kind: 'stepweave.validation/segment-width', take: 'rest' }, preserves: string } }>()
+		.contract<{ input: unknown, output: number[], evidence: { input: { kind: 'stepweave.validation/segment-width', take: 'rest' }, preserves: string } }>()
 		.implement(({ step }) => () => step({ evidence: { input: { kind: 'stepweave.validation/segment-width', take: 'rest' }, preserves: 'other-plugin/length' }, execute: ({ success }) => success([1, 2]) }))
-		.done()
+		.build()
 	const q = createBuilder({ rel, length })
 		.rel()
 		.length(2)

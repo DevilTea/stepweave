@@ -9,11 +9,12 @@ Checks `value <= maximum` using native comparison. Requires an already typed num
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { atMost, number } from 'stepweave/validation'
 
-const step = atMost(3)
-const pipeline = createPipeline({ mode: 'sync', steps: [number(), step] })
+const v = createBuilder({ atMost, number })
+const pipeline = v.number()
+	.atMost(3)
 const result = pipeline.execute(2)
 ```
 

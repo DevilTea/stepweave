@@ -5,7 +5,7 @@ import type { Issues, ValidationContract } from '../../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
 import { failure } from '../../../index'
 import { visitIndexed } from '../../../internal/visit'
-import { createValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
+import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
 
 interface NotArray { notArray: { value: unknown } }
@@ -22,10 +22,10 @@ interface ArrayContract extends ValidationContract, Generic<{ O: unknown, E: unk
 }
 type ArrayStep<S extends ValidationChild> = Configured<Bound<ArrayContract, { O: Output<ChildStep<S>>, E: Cause<S> }>, 'sync'>
 interface ArrayFluent extends FluentOverride { method: (<const S extends ValidationChild>(item: S, policy?: Policy) => Next<this, Output<ArrayStep<S>>, ErrorOf<ArrayStep<S>>, ArrayEvidence>) & (<O, E = never>(item: ValidationChild<O, E>, policy?: Policy) => Next<this, Output<ArrayStep<ValidationChild<O, E>>>, ErrorOf<ArrayStep<ValidationChild<O, E>>>, ArrayEvidence>) }
-export const array = /* @__PURE__ */ createValidationStepFactory('array', { mode: 'sync' })
+export const array = /* @__PURE__ */ defineValidationStepFactory('array', { mode: 'sync' })
 	.description('Array')
-	.interfaces<ArrayContract>()
-	.failures({ notArray: { description: 'Expected array' } })
+	.contract<ArrayContract>()
+	.failureDocs({ notArray: { description: 'Expected array' } })
 	.implement(({ step }) => <const S extends ValidationChild>(item: S, policy: Policy = 'fail-fast') => {
 		type O = Output<ChildStep<S>>
 		type E = Cause<S>
@@ -47,5 +47,5 @@ export const array = /* @__PURE__ */ createValidationStepFactory('array', { mode
 			},
 		})
 	})
-	.fluent<ArrayFluent>()
-	.done()
+	.fluentOverride<ArrayFluent>()
+	.build()

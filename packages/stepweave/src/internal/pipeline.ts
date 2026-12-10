@@ -1,5 +1,5 @@
 import type { AdvanceBoundary, AdvanceFact, AdvanceOutput, AdvanceState, AppendBoundary, ArgMeta, ArgumentsDependent, At, AtArgs, AutoMeta, BoundaryOf, CaseStep, Channel, ComposedEvidence, Configured, Definition, Dependent, DependentStep, EmptyBoundary, EvidenceCarrier, EvidenceOf, FactOf, FactoryMeta, FinalError, FluentMeta, inputBoundary, InputOf, Mode, NextEvidence, PipelineDefinition, RawStep, RecoveryStep, Result, Spec, StartBoundary, Step, stepEvidence, TerminalOf } from './core'
-import { factoryMode, getOperationIdentity, getRuntime, rememberRuntime, requireOwnedStep, success, verifyResult } from './core'
+import { factoryMode, getOperationIdentity, getRuntime, isOwnedPipeline, rememberPipeline, rememberRuntime, requireOwnedStep, success, verifyResult } from './core'
 import * as helpers from './inline'
 
 type Completion<M extends Mode, T> = M extends 'sync' ? T : Promise<T>
@@ -14,14 +14,6 @@ type Allowed<M extends Mode> = [M] extends ['async'] ? Mode : 'sync'
 type Fold<V, E, M extends Mode, S extends readonly AnyStep[], Q = unknown> = S extends readonly [infer H extends AnyStep, ...infer T extends AnyStep[]] ? H['mode'] extends Allowed<M> ? Apply<V, E, H, Q> extends infer N ? [N] extends [never] ? never : [N] extends [State<infer O, infer F>] ? Fold<O, F, M, T, AdvanceOutput<Q, H>> : never : never : never : State<V, E>
 export interface Pipeline<I, O, E, M extends Mode, T = unknown, B = unknown> extends EvidenceCarrier<T> { readonly [inputBoundary]: B, readonly mode: M, readonly definition: PipelineDefinition, execute: (input: I) => Completion<M, Result<O, E>>, asStep: () => Step<I, O, E, M, T, B> }
 const nestedPipelineOperation = Symbol('pipeline.asStep')
-const ownedPipelines = new WeakSet<object>()
-function rememberPipeline<P extends object>(pipeline: P): P {
-	ownedPipelines.add(pipeline)
-	return pipeline
-}
-export function isOwnedPipeline(value: object): boolean {
-	return ownedPipelines.has(value)
-}
 interface RuntimeBoundary { initial: unknown, refined: unknown, relation: unknown, clean: boolean }
 function summarizeBoundary(steps: readonly Definition[]): RuntimeBoundary | EmptyBoundary | undefined {
 	let summary: RuntimeBoundary | EmptyBoundary | undefined = { empty: true }
@@ -95,9 +87,10 @@ export function requires<A extends readonly Rule[]>(): { readonly requires?: A }
 type Match<V, E, A> = A extends Rule ? (A extends { value: infer I } ? [V] extends [I] ? true : false : true) extends true ? (A extends { error: infer F } ? [E] extends [F] ? true : false : true) extends true ? (A extends { hasFailure: true } ? [E] extends [never] ? false : true : true) : false : false : false
 type Available<V, E, A> = A extends readonly Rule[] ? true extends Match<V, E, A[number]> ? true : false : true
 declare const state: unique symbol
+type UseStep<S> = S extends Pipeline<infer I, infer O, infer E, infer M, infer T, infer B> ? Step<I, O, E, M, T, B> : S
 export type Context<I, V, E, M extends Mode, R extends Registry, T = unknown, B = unknown> = Pipeline<I, V, E, M, T, B> & {
 	readonly [state]: { input: I, value: V, error: E, mode: M, registry: R }
-	use: (<F extends Spec & Dependent>(step: (DependentStep<F, 'sync'> | DependentStep<F, Allowed<M>>)&([V] extends [InputOf<F>] ? unknown : never)) => Builder<I, At<F, V, FactOf<T>>['output'], E | FinalError<At<F, V, FactOf<T>>>, M, R, NextEvidence<FactOf<T>, Configured<F, 'sync'>>, AppendBoundary<B, BoundaryOf<Configured<F, 'sync'>>>>) & (<O, F, J, N>(step: Step<V, O, F, 'sync', J, N> | Step<V, O, F, Allowed<M>, J, N>) => Builder<I, O, E | F, M, R, ComposedEvidence<TerminalOf<J>, AdvanceState<FactOf<T>, J>>, AppendBoundary<B, N>>) & (<O, F, K extends boolean>(step: RecoveryStep<E, O, F, 'sync', K> | RecoveryStep<E, O, F, Allowed<M>, K>) => Builder<I, V | O, F|(K extends true ? E : never), M, R>) & (<O, F, K extends boolean>(step: RawStep<V, E, O, F, 'sync', K> | RawStep<V, E, O, F, Allowed<M>, K>) => Builder<I, O, F|(K extends true ? E : never), M, R>)
+	use: (<F extends Spec & Dependent>(step: (DependentStep<F, 'sync'> | DependentStep<F, Allowed<M>>)&([V] extends [InputOf<F>] ? unknown : never)) => Builder<I, At<F, V, FactOf<T>>['output'], E | FinalError<At<F, V, FactOf<T>>>, M, R, NextEvidence<FactOf<T>, Configured<F, 'sync'>>, AppendBoundary<B, BoundaryOf<Configured<F, 'sync'>>>>) & (<O, F, J, N>(step: Step<V, O, F, 'sync', J, N> | Step<V, O, F, Allowed<M>, J, N>) => Builder<I, O, E | F, M, R, ComposedEvidence<TerminalOf<J>, AdvanceState<FactOf<T>, J>>, AppendBoundary<B, N>>) & (<O, F, K extends boolean>(step: RecoveryStep<E, O, F, 'sync', K> | RecoveryStep<E, O, F, Allowed<M>, K>) => Builder<I, V | O, F|(K extends true ? E : never), M, R>) & (<O, F, K extends boolean>(step: RawStep<V, E, O, F, 'sync', K> | RawStep<V, E, O, F, Allowed<M>, K>) => Builder<I, O, F|(K extends true ? E : never), M, R>) & (<S extends AnyStep | Pipeline<any, any, any, Mode, any, any>>(step: S & ([S['mode']] extends [Allowed<M>] ? unknown : never) & ([Apply<V, E, UseStep<S>, FactOf<T>>] extends [never] ? never : unknown)) => Builder<I, Apply<V, E, UseStep<S>, FactOf<T>>['value'], Apply<V, E, UseStep<S>, FactOf<T>>['error'], M, R, NextEvidence<FactOf<T>, UseStep<S>>, AdvanceBoundary<B, UseStep<S>>>)
 }
 type InlineMethods<I, V, E, M extends Mode, R extends Registry, B = unknown> = {
 	transform: <O>(fn: (v: V) => O) => Builder<I, O, E, M, R, unknown, AppendBoundary<B, unknown>>
@@ -127,8 +120,8 @@ function createBuilderCore<M extends Mode, R extends Registry>(mode: M, registry
 			Object.defineProperty(proto, key, { value: entry.method })
 	}
 	function build(steps: readonly AnyStep[]): any {
-		return rememberPipeline(Object.freeze(Object.assign(Object.create(proto), makePipeline(mode, steps), { use(s: AnyStep) {
-			return build([...steps, s])
+		return rememberPipeline(Object.freeze(Object.assign(Object.create(proto), makePipeline(mode, steps), { use(s: AnyStep | Pipeline<any, any, any, Mode>) {
+			return build([...steps, isOwnedPipeline(s) ? (s as Pipeline<any, any, any, Mode>).asStep() : s as AnyStep])
 		} })))
 	}
 	const input = <I = unknown>(): Builder<I, I, never, M, R, unknown, EmptyBoundary> => build([])

@@ -13,11 +13,12 @@ Nonfinite input fails. Both signed zeros are valid values and retain their ident
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { multipleOf, number } from 'stepweave/validation'
 
-const step = multipleOf(0.1)
-const pipeline = createPipeline({ mode: 'sync', steps: [number(), step] })
+const v = createBuilder({ multipleOf, number })
+const pipeline = v.number()
+	.multipleOf(0.1)
 const result = pipeline.execute(0.3)
 ```
 

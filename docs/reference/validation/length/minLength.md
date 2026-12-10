@@ -9,11 +9,12 @@ Checks `value.length >= minimum` using native numeric comparison. Requires an al
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { minLength } from 'stepweave/validation'
 
-const step = minLength(3)
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ minLength })
+const pipeline = v.input<string>()
+	.minLength(3)
 const value = 'aaa'
 const result = pipeline.execute(value)
 ```

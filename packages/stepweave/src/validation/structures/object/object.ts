@@ -5,7 +5,7 @@ import type { Issues, ValidationContract } from '../../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
 import { failure } from '../../../index'
 import { visitIndexed } from '../../../internal/visit'
-import { createValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
+import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
 
 type Shape = Readonly<Record<PropertyKey, ValidationChild>>
@@ -20,10 +20,10 @@ interface ObjectContract extends ValidationContract, Generic<{ O: unknown, C: un
 }
 type ObjectStep<S extends Shape> = Configured<Bound<ObjectContract, { O: ShapeOutput<S>, C: Cause<S[keyof S]> }>, 'sync'>
 interface ObjectFluent extends FluentOverride { method: <const S extends Shape>(shape: S, policy?: Policy) => Next<this, Output<ObjectStep<S>>, ErrorOf<ObjectStep<S>>> }
-export const object = /* @__PURE__ */ createValidationStepFactory('object', { mode: 'sync' })
+export const object = /* @__PURE__ */ defineValidationStepFactory('object', { mode: 'sync' })
 	.description('Validate declared own properties')
-	.interfaces<ObjectContract>()
-	.failures({ notObject: { description: 'Expected a non-array object' }, missingKey: { description: 'Missing required own property' } })
+	.contract<ObjectContract>()
+	.failureDocs({ notObject: { description: 'Expected a non-array object' }, missingKey: { description: 'Missing required own property' } })
 	.implement(({ step }) => <const S extends Shape>(shape: S, policy: Policy = 'fail-fast') => {
 		// Each role accepts unknown and its cause is in the union of the declared shape's causes.
 		type C = Cause<S[keyof S]>
@@ -47,5 +47,5 @@ export const object = /* @__PURE__ */ createValidationStepFactory('object', { mo
 			return r.ok ? success(out as ShapeOutput<S>) : failWith(flattenIssues(r.error))
 		} })
 	})
-	.fluent<ObjectFluent>()
-	.done()
+	.fluentOverride<ObjectFluent>()
+	.build()

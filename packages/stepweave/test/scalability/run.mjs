@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url)
 const compiler = require.resolve('typescript/bin/tsc')
 const compilerVersion = JSON.parse(readFileSync(require.resolve('typescript/package.json'), 'utf8')).version
 const prelude = `
-import {createPipeline,createBuilder,createStepFactory,type Output} from 'stepweave'
+import {createBuilder,defineStepFactory,type Output} from 'stepweave'
 import {string,minLength,length,literal,object,array,union,tuple,number,record,oneOf} from 'stepweave/validation'
 import {trim} from 'stepweave/steps'
 type Eq<A,B>=(<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2)?true:false
@@ -23,7 +23,8 @@ const repeat = (n, make) => Array.from({ length: n }, (_, i) => make(i))
 for (const size of [50, 200]) {
 	const steps = repeat(size - 1, i => i % 2 ? 'minLength(1)' : 'trim()')
 	const result = 'type Assert=Check<Eq<Extract<ReturnType<typeof p.execute>,{ok:true}>[\'value\'],string>>'
-	cases.set(`tuple-${size}`, `const p=createPipeline({mode:'sync',steps:[string(),${steps.join(',')}]})\n${result}`)
+	cases.set(`use-${size}`, `const p=createBuilder().use(string())${steps.map(step => `.use(${step})`)
+		.join('')}\n${result}`)
 	cases.set(`fluent-${size}`, `const p=createBuilder({string,trim,minLength}).string().${steps.join('.')}\n${result}`)
 	const literals = repeat(size, i => `literal(${i})`)
 	const distinct = `
@@ -32,7 +33,8 @@ type Errors=Extract<ReturnType<typeof p.execute>,{ok:false}>['error'][number]['c
 type FailureAssert=Check<Eq<Errors,${repeat(size, i => i)
 	.join('|')}>>
 `
-	cases.set(`distinct-tuple-${size}`, `const p=createPipeline({mode:'sync',steps:[${literals.join(',')}]})\n${distinct}`)
+	cases.set(`distinct-use-${size}`, `const p=createBuilder()${literals.map(step => `.use(${step})`)
+		.join('')}\n${distinct}`)
 	cases.set(`distinct-fluent-${size}`, `const p=createBuilder({literal}).${literals.join('.')}\n${distinct}`)
 }
 const width = 200
@@ -53,7 +55,7 @@ type Assert=Check<Eq<Extract<ReturnType<typeof p.execute>,{ok:true}>['value'],[$
 cases.set('nested-50', `const p=${'array('.repeat(50)}literal('x')${')'.repeat(50)}\ntype Assert=Check<Eq<Output<typeof p>,'x'${'[]'.repeat(50)}>>`)
 
 for (const size of [16, 128]) {
-	const factories = repeat(size, i => `const f${i}=createStepFactory('f${i}',{mode:'sync'}).description('Synthetic factory').interfaces<{input:number,output:number,failures:{e${i}:{value:number}}}>().failures({e${i}:{description:'failure'}}).implement(({step})=>()=>step(({value,success,fail})=>value>=0?success(value):fail('e${i}',{value}))).done()`)
+	const factories = repeat(size, i => `const f${i}=defineStepFactory('f${i}',{mode:'sync'}).description('Synthetic factory').contract<{input:number,output:number,failures:{e${i}:{value:number}}}>().failureDocs({e${i}:{description:'failure'}}).implement(({step})=>()=>step(({value,success,fail})=>value>=0?success(value):fail('e${i}',{value}))).build()`)
 	const methods = `const methods={${repeat(size, i => `f${i}`)
 		.join(',')}}`
 	const authoring = [factories.join('\n'), methods].join('\n')
@@ -70,7 +72,7 @@ type FailureAssert=Check<Eq<Errors,${repeat(size, i => `'e${i}'`)
 
 const lengthCases = {
 	'length-fluent-200': `const p=v.array(v.number())${'.length(dynamic)'.repeat(199)}.length(2)\ntype A=Check<Out<typeof p>['length'] extends 2?true:false>`,
-	'length-direct-200': `const p=createPipeline({mode:'sync',steps:[array(number()),${'length(dynamic),'.repeat(199)}length(2)]})\ntype A=Check<Out<typeof p>['length'] extends 2?true:false>`,
+	'length-use-200': `const p=createBuilder().use(array(number()))${'.use(length(dynamic))'.repeat(199)}.use(length(2))\ntype A=Check<Out<typeof p>['length'] extends 2?true:false>`,
 	'length-union-64': `declare const u:${repeat(64, i => i + 1)
 		.join('|')}\nconst p=v.array(v.number()).length(u)\ntype A=Check<Out<typeof p>['length'] extends typeof u?true:false>`,
 	'length-spread-80': `const p=v.tuple([${repeat(80, () => '{spread:v.array(v.number()).length(2)}')

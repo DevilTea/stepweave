@@ -7,7 +7,7 @@ import type { Cause, ChildStep, ValidationChild } from '../../shared'
 import type { Marker } from '../shared'
 import { failure } from '../../../index'
 import { visitIndexed } from '../../../internal/visit'
-import { createValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
+import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
 import { claim, pair } from '../shared'
 
@@ -49,10 +49,10 @@ function keyIssue<C>(source: PropertyKey, issues: Issues<C>): Issues<C> {
 	const annotate = (i: typeof first) => ({ ...i, provenance: [{ kind: 'record-key' as const }, ...(i.provenance ?? [])] })
 	return [annotate(first), ...rest.map(annotate)]
 }
-export const record = /* @__PURE__ */ createValidationStepFactory('record', { mode: 'sync' })
+export const record = /* @__PURE__ */ defineValidationStepFactory('record', { mode: 'sync' })
 	.description('Validate record keys and values')
-	.interfaces<RecordContract>()
-	.failures({ notObject: { description: 'Expected a non-array object' }, missingKey: { description: 'Missing record key' }, duplicateTransformedKey: { description: 'Duplicate transformed record key' } })
+	.contract<RecordContract>()
+	.failureDocs({ notObject: { description: 'Expected a non-array object' }, missingKey: { description: 'Missing record key' }, duplicateTransformedKey: { description: 'Duplicate transformed record key' } })
 	.implement(({ step }) => <const S extends RecordShape>(shape: S, policy: Policy = 'fail-fast') => {
 		type K = Extract<ChildOutput<S['key']>, PropertyKey>
 		type V = ChildOutput<S['value']>
@@ -112,5 +112,5 @@ export const record = /* @__PURE__ */ createValidationStepFactory('record', { mo
 			return missing.ok ? success(out) : failWith(flattenIssues(missing.error))
 		} })
 	})
-	.fluent<RecordFluent>()
-	.done()
+	.fluentOverride<RecordFluent>()
+	.build()

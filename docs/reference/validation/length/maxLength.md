@@ -9,11 +9,12 @@ Checks `value.length <= maximum` using native numeric comparison. Requires an al
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { maxLength } from 'stepweave/validation'
 
-const step = maxLength(3)
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ maxLength })
+const pipeline = v.input<string>()
+	.maxLength(3)
 const value = 'aa'
 const result = pipeline.execute(value)
 ```

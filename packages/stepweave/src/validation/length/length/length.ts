@@ -1,7 +1,7 @@
 import type { ArgumentsDependent, Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
 import type { LengthBearing } from '../../measurement/shared'
-import { createValidationStepFactory } from '../../../validation-authoring'
+import { defineValidationStepFactory } from '../../../validation-authoring'
 
 interface LengthFailure<V, N> { notLength: { value: V, expected: N, length: number } }
 interface SegmentWidth<N> { readonly kind: 'stepweave.validation/segment-width', readonly take: N }
@@ -25,13 +25,13 @@ interface LengthContract extends ValidationContract, Dependent, ArgumentsDepende
 	output: RefineLength<this['currentInput'], this['args'][0], this['currentEvidence']>
 	failures: LengthFailure<this['currentInput'], this['args'][0]>
 }
-export const length = /* @__PURE__ */ createValidationStepFactory('length', { mode: 'sync' })
+export const length = /* @__PURE__ */ defineValidationStepFactory('length', { mode: 'sync' })
 	.description('Expected exact length')
-	.interfaces<LengthContract>()
-	.failures({ notLength: { description: 'Expected exact length' } })
+	.contract<LengthContract>()
+	.failureDocs({ notLength: { description: 'Expected exact length' } })
 	.dependent()
 	.implement(({ step }) => <const A extends LengthContract['params']>(...args: A) => step<A>({ evidence: Object.freeze({ kind: 'stepweave.validation/segment-width', take: args[0], input: Object.freeze({ kind: 'stepweave.validation/segment-width', take: args[0] }), refinement: Object.freeze({ kind: 'stepweave.validation/segment-width', take: args[0] }), preserves: 'stepweave.validation/array-length', preservesOutput: 'stepweave.validation/dense-array' }), execute: ({ value, success, fail }) => {
 		const length = value.length
 		return length === args[0] ? success(value as Parameters<typeof success>[0]) : fail('notLength', { value, expected: args[0], length })
 	} }))
-	.done()
+	.build()

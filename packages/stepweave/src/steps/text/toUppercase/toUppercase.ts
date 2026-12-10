@@ -1,7 +1,7 @@
-import { createStepFactory } from '../../../index'
+import { defineStepFactory } from '../../../index'
 
-export const toUppercase = /* @__PURE__ */ createStepFactory('toUppercase', { mode: 'sync' })
+export const toUppercase = /* @__PURE__ */ defineStepFactory('toUppercase', { mode: 'sync' })
 	.description('Converts a string to uppercase.')
-	.interfaces<{ input: string, output: string }>()
+	.contract<{ input: string, output: string }>()
 	.implement(({ step }) => () => step(({ value, success }) => success(value.toUpperCase())))
-	.done()
+	.build()

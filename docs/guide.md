@@ -3,14 +3,14 @@
 Build a pipeline from named factories.
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { trim } from 'stepweave/steps'
 import { minLength, string } from 'stepweave/validation'
 
-const pipeline = createPipeline({
-	mode: 'sync',
-	steps: [string(), trim(), minLength(3)],
-})
+const pipeline = createBuilder({ string, trim, minLength })
+	.string()
+	.trim()
+	.minLength(3)
 ```
 
 See the [machine-readable catalog](/catalog.json) and the generated reference.
@@ -39,11 +39,11 @@ A finite record key domain must provide every required destination. Literal and 
 Evidence is an optional, trusted declaration for success-channel factory authors. Declare its shape in interfaces, then pass the configured metadata alongside execute to step. For example:
 
 ```ts
-import { createStepFactory } from 'stepweave'
+import { defineStepFactory } from 'stepweave'
 
-const nonempty = createStepFactory('nonempty', { mode: 'sync' })
+const nonempty = defineStepFactory('nonempty', { mode: 'sync' })
 	.description('Create a nonempty array')
-	.interfaces<{
+	.contract<{
 	input: unknown
 	output: number[]
 	readonly evidence: { readonly outputFact: 'example/nonempty' }
@@ -52,7 +52,7 @@ const nonempty = createStepFactory('nonempty', { mode: 'sync' })
 		evidence: { outputFact: 'example/nonempty' },
 		execute: ({ success }) => success([42]),
 	}))
-	.done()
+	.build()
 ```
 
 Dependent contracts can examine this fact using currentEvidence. A successor can declare preservesOutput for a compatible fact, establish a new fact (which takes precedence), or omit the declaration to clear it. Raw and recovery operations clear facts. A nested Pipeline carries only independently established facts; it does not reapply its last local preservation rule to the outer context. Direct run and forInput use the conservative default rather than assuming the caller's preceding operations. Evidence does not change the Result or add a runtime proof check.

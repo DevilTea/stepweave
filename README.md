@@ -9,14 +9,15 @@ Stepweave is a general-purpose extensible pipeline library. Validation is one ap
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { toUppercase, trim } from 'stepweave/steps'
 import { minLength, string } from 'stepweave/validation'
 
-const pipeline = createPipeline({
-	mode: 'sync',
-	steps: [string(), trim(), minLength(3), toUppercase()],
-})
+const pipeline = createBuilder({ string, trim, minLength, toUppercase })
+	.string()
+	.trim()
+	.minLength(3)
+	.toUppercase()
 
 pipeline.execute(' hello ') // { ok: true, value: 'HELLO' }
 ```

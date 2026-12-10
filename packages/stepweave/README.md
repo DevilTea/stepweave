@@ -7,14 +7,14 @@ Typed, inspectable Result pipelines. Validation is one application of the core, 
 ## Compose and execute
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { trim } from 'stepweave/steps'
 import { minLength, string } from 'stepweave/validation'
 
-const pipeline = createPipeline({
-	mode: 'sync',
-	steps: [string(), trim(), minLength(3)],
-})
+const pipeline = createBuilder({ string, trim, minLength })
+	.string()
+	.trim()
+	.minLength(3)
 
 pipeline.execute(' hello ') // { ok: true, value: 'hello' }
 pipeline.definition
@@ -44,7 +44,7 @@ Direct registration infers fixed, input-dependent, and supported argument-depend
 Reusable named factories declare contracts before implementation. The authoring phases guide the author to provide code documentation, policy metadata and a compatible implementation.
 
 ```ts
-import { createStepFactory } from 'stepweave'
+import { defineStepFactory } from 'stepweave'
 
 interface NonEmptyContract {
 	input: string
@@ -52,14 +52,14 @@ interface NonEmptyContract {
 	failures: { empty: void }
 }
 
-const nonEmpty = createStepFactory('nonEmpty', { mode: 'sync' })
+const nonEmpty = defineStepFactory('nonEmpty', { mode: 'sync' })
 	.description('Reject empty strings.')
-	.interfaces<NonEmptyContract>()
-	.failures({ empty: { description: 'Empty string' } })
+	.contract<NonEmptyContract>()
+	.failureDocs({ empty: { description: 'Empty string' } })
 	.implement(({ step }) => () => step(({ value, success, fail }) =>
 		value.length ? success(value) : fail('empty'),
 	))
-	.done()
+	.build()
 ```
 
 A configured Step owns immutable structural metadata and a Result-to-Result executor. Each configured Definition has a private, unique runtime association. A Pipeline derives its execution references from its ordered Definition nodes once at construction. Its executor retains the same Result-to-Result semantics; there is no mandatory compilation phase. Factory operation identity is distinct from configured Definition identity and does not rely on the display name. Named factories have synchronous configuration; execution mode is declared separately. The shallow argument snapshot retains the original references; it does not deep-clone input or configuration. Failure docs and child links are structurally frozen. Call `getImplementationSource(step.definition)` for optional original callback source; this is diagnostic text only, not semantic proof or an executable serialized definition.
@@ -70,7 +70,7 @@ Fixed factories infer their Fluent signature automatically. An author may explic
 
 ```ts
 import type { Bound, Configured, FluentOverride, Generic, Next } from 'stepweave'
-import { createStepFactory } from 'stepweave'
+import { defineStepFactory } from 'stepweave'
 
 interface EchoContract extends Generic<{ T: string | number }> {
 	input: unknown
@@ -82,21 +82,21 @@ interface EchoFluent extends FluentOverride {
 	method: <const T extends string | number>(value: T) => Next<this, T>
 }
 
-const echo = createStepFactory('echo', { mode: 'sync' })
+const echo = defineStepFactory('echo', { mode: 'sync' })
 	.description('Return a configured value.')
-	.interfaces<EchoContract>()
+	.contract<EchoContract>()
 	.implement(({ step }) => <T extends string | number>(value: T) =>
 		step<{ T: T }>(({ success }) => success(value)),
 	)
-	.fluent<EchoFluent>()
-	.done()
+	.fluentOverride<EchoFluent>()
+	.build()
 ```
 
-`Next` models a success-channel append, retaining earlier failure types. Use an explicit Builder return type for recovery and whole-Result operations. `fluent<T>()` is intentionally trusted, not a proof of the runtime signature: it cannot replace the declared execution contract, mode or input/error availability gate, but an incorrect override can misrepresent arguments, output or errors.
+`Next` models a success-channel append, retaining earlier failure types. Use an explicit Builder return type for recovery and whole-Result operations. `fluentOverride<T>()` is intentionally trusted, not a proof of the runtime signature: it cannot replace the declared execution contract, mode or input/error availability gate, but an incorrect override can misrepresent arguments, output or errors.
 
 ### Ownership and inspection
 
-Configure Steps using named factories, inline helpers, or `pipeline.asStep()`. The core also owns dependent and case projections. Hand-constructed objects and spreads of legitimate Steps are rejected at composition boundaries, even if TypeScript accepts the structural copy. Children and pipelines enforce the same rule. A plugin should share the host's Stepweave runtime instance (for example, a peer dependency). Distinct independently loaded copies cannot directly exchange Steps; explicitly wrap foreign execution in a local Result callback or factory. Such a bridge does not automatically import foreign metadata.
+Configure Pipelines through the Fluent Builder. Named factories configure Steps for registration or use; inline helpers are Builder methods. The core also owns dependent and case projections. Hand-constructed objects and spreads of legitimate Steps are rejected at composition boundaries, even if TypeScript accepts the structural copy. Children and pipelines enforce the same rule. A plugin should share the host's Stepweave runtime instance (for example, a peer dependency). Distinct independently loaded copies cannot directly exchange Steps; explicitly wrap foreign execution in a local Result callback or factory. Such a bridge does not automatically import foreign metadata.
 
 Definition metadata is not executable serialization. Optional analysis, JSON Schema conversion and JIT can use in-process operation identity and runtime references, but those APIs are not provided by this implementation baseline. JSON compatibility, exact input acceptance, and callback semantic equivalence must not be inferred from raw metadata or source text.
 
@@ -112,17 +112,15 @@ Named steps use declared failure codes with own, forward or project policy. Forw
 
 ## Validation
 
-`createValidationStepFactory` adapts the named authoring lifecycle. It derives nonempty issue lists from own and child causes. The representative sync factories are `string`, `literal`, `minLength`, `array`, `object` and `union`. Arrays and objects accept fail-fast or collect-all. Object validates declared required own keys (missing is distinct from present undefined), ignores extra keys, and reconstructs output. Union evaluates a nonempty ordered list of configured Steps until the first success, or gathers all branch issues; provenance uses branch indices separate from data paths. Accept owned sync Pipelines directly as validation children, or use explicit `pipeline.asStep()`. These are not full Valchecker compatibility implementations.
+`defineValidationStepFactory` adapts the named authoring lifecycle. It derives nonempty issue lists from own and child causes. The representative sync factories are `string`, `literal`, `minLength`, `array`, `object` and `union`. Arrays and objects accept fail-fast or collect-all. Object validates declared required own keys (missing is distinct from present undefined), ignores extra keys, and reconstructs output. Union evaluates a nonempty ordered list of configured Steps until the first success, or gathers all branch issues; provenance uses branch indices separate from data paths. Accept owned sync Pipelines directly as validation children. These are not full Valchecker compatibility implementations.
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { toStandardSchema } from 'stepweave/standard-schema'
 import { array, literal, object, string } from 'stepweave/validation'
 
-const pipeline = createPipeline({
-	mode: 'sync',
-	steps: [object({ name: string(), tags: array(literal('tag')) })],
-})
+const v = createBuilder({ object, string, array, literal })
+const pipeline = v.object({ name: v.string(), tags: v.array(v.literal('tag')) })
 const schema = toStandardSchema(pipeline, issue => issue.cause.code)
 ```
 

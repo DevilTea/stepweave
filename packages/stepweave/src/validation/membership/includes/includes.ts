@@ -1,7 +1,7 @@
 import type { ArgumentsDependent, Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
 import type { OptionalSecond, SearchArgument } from '../../shared'
-import { createValidationStepFactory } from '../../../validation-authoring'
+import { defineValidationStepFactory } from '../../../validation-authoring'
 
 interface IncludesCapability<E> { includes: (expected: E, position?: number) => boolean }
 interface IncludesFailure<V, E, P> { notIncludes: { value: V, expected: E, position: P } }
@@ -11,10 +11,10 @@ interface Includes extends ValidationContract, ArgumentsDependent, Dependent {
 	output: this['currentInput']
 	failures: IncludesFailure<this['currentInput'], this['args'][0], OptionalSecond<this['args']>>
 }
-export const includes = /* @__PURE__ */ createValidationStepFactory('includes', { mode: 'sync' })
+export const includes = /* @__PURE__ */ defineValidationStepFactory('includes', { mode: 'sync' })
 	.description('Includes')
-	.interfaces<Includes>()
-	.failures({ notIncludes: { description: 'Not included' } })
+	.contract<Includes>()
+	.failureDocs({ notIncludes: { description: 'Not included' } })
 	.dependent()
 	.implement(({ step }) => <const A extends Includes['params']>(...args: A) => step<A>(({ value, success, fail }) => {
 		const expected = args[0] as SearchArgument<A>
@@ -22,4 +22,4 @@ export const includes = /* @__PURE__ */ createValidationStepFactory('includes', 
 		const found = args.length === 1 ? value.includes(expected) : value.includes(expected, position)
 		return found ? success(value) : fail('notIncludes', { value, expected: args[0], position })
 	}))
-	.done()
+	.build()

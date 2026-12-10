@@ -9,11 +9,12 @@ Removes surrounding whitespace from a string.
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { trim } from 'stepweave/steps'
 
-const step = trim()
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ trim })
+const pipeline = v.input<string>()
+	.trim()
 const result = pipeline.execute('  hi  ')
 ```
 

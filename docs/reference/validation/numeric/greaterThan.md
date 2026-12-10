@@ -9,11 +9,12 @@ Checks `value > minimum` using native comparison. Requires an already typed numb
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { greaterThan, number } from 'stepweave/validation'
 
-const step = greaterThan(3)
-const pipeline = createPipeline({ mode: 'sync', steps: [number(), step] })
+const v = createBuilder({ greaterThan, number })
+const pipeline = v.number()
+	.greaterThan(3)
 const result = pipeline.execute(4)
 ```
 

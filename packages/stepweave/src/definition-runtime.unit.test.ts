@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { it } from 'vitest'
-import { createBuilder, createPipeline, createStepFactory, success, transform } from './index'
+import { createBuilder, defineStepFactory, success } from './index'
 import { getOperationIdentity, getRuntime, verifyResult } from './internal/core'
+import { transform } from './internal/inline'
+import { createPipeline } from './internal/pipeline'
 import { array, literal, minLength, object, string, union } from './validation'
 
 it('resolves owned runtime from configured definitions without pipeline construction', () => {
@@ -52,11 +54,11 @@ it('rejects foreign and copied steps in every composition boundary', () => {
 	assert.deepEqual(step.run(success('abc')), success('abc'))
 })
 it('distinguishes factory family and configured node identity, including namesakes and views', () => {
-	const base = createStepFactory('string', { mode: 'sync' })
+	const base = defineStepFactory('string', { mode: 'sync' })
 		.description('String')
-		.interfaces<{ input: unknown, output: number }>()
+		.contract<{ input: unknown, output: number }>()
 		.implement(({ step }) => () => step(({ success }) => success(42)))
-		.done()
+		.build()
 	const first = string()
 	const second = string()
 	assert.notEqual(first.definition, second.definition)
@@ -66,12 +68,12 @@ it('distinguishes factory family and configured node identity, including namesak
 	assert.notEqual(getOperationIdentity(base().definition), getOperationIdentity(string))
 	const dep = minLength(2)
 	assert.equal(getOperationIdentity(dep.definition), getOperationIdentity(dep.forInput<string>().definition))
-	const c = createStepFactory('overloaded', { mode: 'sync' })
+	const c = defineStepFactory('overloaded', { mode: 'sync' })
 		.description('Case')
-		.interfaces<{ cases: { text: { input: string, output: string }, number: { input: number, output: number } } }>()
+		.contract<{ cases: { text: { input: string, output: string }, number: { input: number, output: number } } }>()
 		.cases({ text: { match: x => typeof x === 'string' }, number: { match: x => typeof x === 'number' } })
 		.implement(({ step }) => () => step({ text: ({ value, success }) => success(value), number: ({ value, success }) => success(value + 1) }))
-		.done()
+		.build()
 	const configured = c()
 	const unionView = configured.asUnion()
 	const selected = configured.case('number')

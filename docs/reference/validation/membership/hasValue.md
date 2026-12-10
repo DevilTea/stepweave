@@ -9,11 +9,12 @@ Scans the input's values() iterable once, stopping at the first SameValueZero ma
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { hasValue } from 'stepweave/validation'
 
-const step = hasValue(2)
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ hasValue })
+const pipeline = v.input<Map<string, number>>()
+	.hasValue(2)
 const value = new Map([['id', 2]])
 const result = pipeline.execute(value)
 ```

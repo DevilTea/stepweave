@@ -2,8 +2,9 @@
 import type { Own, Result } from '../../../index'
 import type { Issues } from '../../../validation-authoring'
 import { expect, it } from 'vitest'
-import { createBuilder, createPipeline, failure, success } from '../../../index'
+import { createBuilder, failure, success } from '../../../index'
 import { getOperationIdentity } from '../../../internal/core'
+import { createPipeline } from '../../../internal/pipeline'
 import { matches } from './matches'
 
 type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false

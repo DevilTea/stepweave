@@ -9,11 +9,12 @@ Uses Number.isSafeInteger, accepting integral numbers from Number.MIN_SAFE_INTEG
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { number, safeInteger } from 'stepweave/validation'
 
-const step = safeInteger()
-const pipeline = createPipeline({ mode: 'sync', steps: [number(), step] })
+const v = createBuilder({ number, safeInteger })
+const pipeline = v.number()
+	.safeInteger()
 const result = pipeline.execute(4)
 ```
 

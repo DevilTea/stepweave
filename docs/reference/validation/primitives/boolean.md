@@ -9,11 +9,11 @@ Accepts only primitive true and false. Does not apply truthiness, coerce strings
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { boolean } from 'stepweave/validation'
 
-const step = boolean()
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ boolean })
+const pipeline = v.boolean()
 const input = false
 const result = pipeline.execute(input)
 ```

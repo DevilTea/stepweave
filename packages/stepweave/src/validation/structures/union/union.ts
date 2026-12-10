@@ -2,7 +2,7 @@ import type { Bound, Configured, ErrorOf, FinalError, Generic, Output, Step } fr
 import type { FluentOverride, Next } from '../../../internal/pipeline'
 import type { Issues, ValidationContract } from '../../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
-import { createValidationStepFactory, flattenIssues, prependBranch } from '../../../validation-authoring'
+import { defineValidationStepFactory, flattenIssues, prependBranch } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
 
 type Branches = readonly [ValidationChild, ...ValidationChild[]]
@@ -16,9 +16,9 @@ interface UnionContract extends ValidationContract, Generic<{ O: unknown, C: unk
 }
 type UnionStep<B extends Branches> = Configured<Bound<UnionContract, { O: BranchOutput<B>, C: Cause<B[number]> }>, 'sync'>
 interface UnionFluent extends FluentOverride { method: <const B extends Branches>(branches: B) => Next<this, Output<UnionStep<B>>, ErrorOf<UnionStep<B>>> }
-export const union = /* @__PURE__ */ createValidationStepFactory('union', { mode: 'sync' })
+export const union = /* @__PURE__ */ defineValidationStepFactory('union', { mode: 'sync' })
 	.description('First successful branch')
-	.interfaces<UnionContract>()
+	.contract<UnionContract>()
 	.implement(({ step }) => <const B extends Branches>(branches: B) => {
 		if (branches.length === 0)
 			throw new TypeError('Expected nonempty dense branches')
@@ -46,5 +46,5 @@ export const union = /* @__PURE__ */ createValidationStepFactory('union', { mode
 			return failWith(flattenIssues([first, ...rest]) as FinalError<Bound<UnionContract, { O: O, C: C }>>)
 		} })
 	})
-	.fluent<UnionFluent>()
-	.done()
+	.fluentOverride<UnionFluent>()
+	.build()

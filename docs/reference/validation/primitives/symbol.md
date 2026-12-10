@@ -9,11 +9,11 @@ Accepts primitive symbols, including well-known and globally registered symbols,
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { symbol } from 'stepweave/validation'
 
-const step = symbol()
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ symbol })
+const pipeline = v.symbol()
 const input = Symbol('id')
 const result = pipeline.execute(input)
 ```

@@ -6,7 +6,7 @@ import type { Cause, ChildStep, ValidationChild } from '../../shared'
 import type { Marker } from '../shared'
 import { failure } from '../../../index'
 import { visitIndexed } from '../../../internal/visit'
-import { createValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
+import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
 import { claim, pair } from '../shared'
 
@@ -35,10 +35,10 @@ interface MapContract extends ValidationContract, Generic<{ K: unknown, V: unkno
 }
 type MapStep<S extends PairShape> = Configured<Bound<MapContract, { K: ChildOutput<S['key']>, V: ChildOutput<S['value']>, C: Cause<S['key'] | S['value']> }>, 'sync'>
 interface MapFluent extends FluentOverride { method: <const S extends PairShape>(shape: S, policy?: Policy) => Next<this, Output<MapStep<S>>, ErrorOf<MapStep<S>>> }
-export const map = /* @__PURE__ */ createValidationStepFactory('map', { mode: 'sync' })
+export const map = /* @__PURE__ */ defineValidationStepFactory('map', { mode: 'sync' })
 	.description('Validate Map keys and values')
-	.interfaces<MapContract>()
-	.failures({ notMap: { description: 'Expected Map' }, duplicateTransformedKey: { description: 'Duplicate transformed Map key' } })
+	.contract<MapContract>()
+	.failureDocs({ notMap: { description: 'Expected Map' }, duplicateTransformedKey: { description: 'Duplicate transformed Map key' } })
 	.implement(({ step }) => <const S extends PairShape>(shape: S, policy: Policy = 'fail-fast') => {
 		type K = ChildOutput<S['key']>
 		type V = ChildOutput<S['value']>
@@ -64,5 +64,5 @@ export const map = /* @__PURE__ */ createValidationStepFactory('map', { mode: 's
 			return visited.ok ? success(out) : failWith(flattenIssues(visited.error))
 		} })
 	})
-	.fluent<MapFluent>()
-	.done()
+	.fluentOverride<MapFluent>()
+	.build()

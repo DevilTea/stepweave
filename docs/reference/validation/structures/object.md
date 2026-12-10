@@ -11,11 +11,11 @@ Accepts owned synchronous validation Steps (including unknown-input dependent St
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { object, string } from 'stepweave/validation'
 
-const step = object({ name: string() })
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ object, string })
+const pipeline = v.object({ name: v.string() })
 const result = pipeline.execute({ name: 'a', extra: 1 })
 ```
 

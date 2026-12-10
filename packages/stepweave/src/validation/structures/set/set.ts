@@ -6,7 +6,7 @@ import type { Cause, ChildStep, ValidationChild } from '../../shared'
 import type { Marker } from '../shared'
 import { failure } from '../../../index'
 import { visitIndexed } from '../../../internal/visit'
-import { createValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
+import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
 import { claim } from '../shared'
 
@@ -47,10 +47,10 @@ interface SetContract extends ValidationContract, Generic<{ O: unknown, C: unkno
 }
 type SetStep<S extends ValidationChild, A extends SetArgs> = Configured<Bound<SetContract, { O: ChildOutput<S>, C: Cause<S>, D: ConfiguredDuplicate<A> }>, 'sync'>
 interface SetFluent extends FluentOverride { method: <const S extends ValidationChild, const A extends SetArgs = SetArgs>(item: S, ...args: A) => Next<this, Output<SetStep<S, A>>, ErrorOf<SetStep<S, A>>, SetEvidence> }
-export const set = /* @__PURE__ */ createValidationStepFactory('set', { mode: 'sync' })
+export const set = /* @__PURE__ */ defineValidationStepFactory('set', { mode: 'sync' })
 	.description('Validate Set items')
-	.interfaces<SetContract>()
-	.failures({ notSet: { description: 'Expected Set' }, duplicateTransformedItem: { description: 'Duplicate transformed Set item' } })
+	.contract<SetContract>()
+	.failureDocs({ notSet: { description: 'Expected Set' }, duplicateTransformedItem: { description: 'Duplicate transformed Set item' } })
 	.implement(({ step }) => <const S extends ValidationChild, const A extends SetArgs = SetArgs>(item: S, ...args: A) => {
 		type O = ChildOutput<S>
 		type C = Cause<S>
@@ -77,5 +77,5 @@ export const set = /* @__PURE__ */ createValidationStepFactory('set', { mode: 's
 		// The captured policy controls the only duplicate failure site; child causes remain intact.
 		return configured as SetStep<S, A>
 	})
-	.fluent<SetFluent>()
-	.done()
+	.fluentOverride<SetFluent>()
+	.build()

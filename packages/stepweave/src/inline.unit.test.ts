@@ -2,7 +2,9 @@
 import type { Result } from './index'
 import assert from 'node:assert/strict'
 import { it } from 'vitest'
-import { createBuilder, createPipeline, failure, handleResult, handleResultAsync, recover, recoverToResult, success, transform, transformAsync, transformToResult, transformToResultAsync } from './index'
+import { createBuilder, failure, success } from './index'
+import { handleResult, handleResultAsync, recover, recoverToResult, transform, transformAsync, transformToResult, transformToResultAsync } from './internal/inline'
+import { createPipeline } from './internal/pipeline'
 
 it('inline-test contracts', async () => {
 	type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false

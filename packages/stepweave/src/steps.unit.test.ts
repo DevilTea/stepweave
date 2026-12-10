@@ -2,7 +2,8 @@ import type { ErrorOf, Output, Result } from './index'
 import type { Issues } from './validation'
 import assert from 'node:assert/strict'
 import { expectTypeOf, it } from 'vitest'
-import { createBuilder, createPipeline, createStepFactory, failure, getImplementationSource, success } from './index'
+import { createBuilder, defineStepFactory, failure, getImplementationSource, success } from './index'
+import { createPipeline } from './internal/pipeline'
 import { toStandardSchema } from './standard-schema'
 import { trim } from './steps'
 import { array, literal, minLength, object, string, union } from './validation'
@@ -59,13 +60,13 @@ it('union keeps branch provenance separate from data paths, stops at first succe
 		{ path: [], cause: { code: 'notLiteral', payload: { value: { name: 1 }, expected: 'a' } }, provenance: [{ kind: 'union', branchIndex: 0 }] },
 		{ path: ['name'], cause: { code: 'notText', payload: { value: 1 } }, provenance: [{ kind: 'union', branchIndex: 1 }] },
 	]))
-	const stop = createStepFactory('stop', { mode: 'sync' })
+	const stop = defineStepFactory('stop', { mode: 'sync' })
 		.description('Throw if executed')
-		.interfaces<{ input: unknown, output: never }>()
+		.contract<{ input: unknown, output: never }>()
 		.implement(({ step }) => () => step(() => {
 			throw new Error('not short-circuited')
 		}))
-		.done()
+		.build()
 	assert.deepEqual(union([literal('a'), stop()])
 		.run(success('a')), success('a'))
 	assert.throws(() => union([] as any), /nonempty/)
@@ -79,13 +80,13 @@ it('union keeps branch provenance separate from data paths, stops at first succe
 
 it('definition snapshots metadata, source is opt-in, builder is immutable', () => {
 	const docs = { bad: { description: 'Original' } }
-	const contract = createStepFactory('check', { mode: 'sync' })
+	const contract = defineStepFactory('check', { mode: 'sync' })
 		.description('Check description')
-		.interfaces<{ input: string, output: string, failures: { bad: void } }>()
-		.failures(docs)
+		.contract<{ input: string, output: string, failures: { bad: void } }>()
+		.failureDocs(docs)
 	docs.bad.description = 'changed'
 	const s = contract.implement(({ step }) => () => step(({ value, success }) => success(value)))
-		.done()()
+		.build()()
 	assert.equal(s.definition.description, 'Check description')
 	assert.equal(s.definition.failureDocs?.bad?.description, 'Original')
 	assert(Object.isFrozen(s.definition.failureDocs?.bad))
@@ -118,22 +119,22 @@ it('functional and fluent consumption, Standard Schema integration', () => {
 
 it('validates metadata and refuses unsafe union mode composition', () => {
 	const dynamicMode: 'sync' | 'async' = Math.random() > 0.5 ? 'sync' : 'async'
-	const step = createStepFactory('async', { mode: 'async' })
+	const step = defineStepFactory('async', { mode: 'async' })
 		.description('Async')
-		.interfaces<{ input: string, output: string }>()
+		.contract<{ input: string, output: string }>()
 		.implement(({ step }) => () => step(async ({ value, success }) => success(value)))
-		.done()()
-	const phase = createStepFactory('optional', { mode: 'sync' })
+		.build()()
+	const phase = defineStepFactory('optional', { mode: 'sync' })
 		.description('Optional code')
-		.interfaces<{ input: string, output: string, failures: { empty?: void } }>()
-	const configured = phase.failures({ empty: { description: 'Empty' } })
+		.contract<{ input: string, output: string, failures: { empty?: void } }>()
+	const configured = phase.failureDocs({ empty: { description: 'Empty' } })
 		.implement(({ step }) => () => step(({ value, success, fail }) => value ? success(value) : fail('empty')))
-		.done()()
+		.build()()
 	assert.deepEqual(configured.run(success('')), failure({ code: 'empty' }))
 	if (false) {
 		// @ts-expect-error a potentially synchronous pipeline may not accept async steps
 		createPipeline({ mode: dynamicMode, steps: [step] })
 		// @ts-expect-error an optional property is still a declared failure code requiring docs
-		phase.failures({})
+		phase.failureDocs({})
 	}
 })

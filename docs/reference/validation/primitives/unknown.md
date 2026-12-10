@@ -9,11 +9,11 @@ Accepts every input and preserves its original value/reference. Output remains u
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { unknown } from 'stepweave/validation'
 
-const step = unknown()
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ unknown })
+const pipeline = v.unknown()
 const input = { arbitrary: 42 }
 const result = pipeline.execute(input)
 ```

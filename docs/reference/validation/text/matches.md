@@ -9,11 +9,12 @@ Matches a string against a private RegExp compiled once from a snapshot of the c
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { matches } from 'stepweave/validation'
 
-const step = matches(/^he/i)
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ matches })
+const pipeline = v.input<string>()
+	.matches(/^he/i)
 const value = 'Hello'
 const result = pipeline.execute(value)
 ```

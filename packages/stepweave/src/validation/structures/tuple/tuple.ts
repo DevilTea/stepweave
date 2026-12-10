@@ -6,7 +6,7 @@ import type { Issue, Issues, ValidationContract } from '../../../validation-auth
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
 import { failure } from '../../../index'
 import { visitIndexed } from '../../../internal/visit'
-import { createValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
+import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
 
 interface SegmentWidth { readonly kind: 'stepweave.validation/segment-width', readonly take: number | 'rest' }
@@ -59,10 +59,10 @@ function projectSpread<C>(startIndex: number, endIndexExclusive: number, [first,
 	return [project(first), ...rest.map(project)]
 }
 
-export const tuple = /* @__PURE__ */ createValidationStepFactory('tuple', { mode: 'sync' })
+export const tuple = /* @__PURE__ */ defineValidationStepFactory('tuple', { mode: 'sync' })
 	.description('Validate ordered tuple segments')
-	.interfaces<TupleContract>()
-	.failures({ notArray: { description: 'Expected array' }, notLength: { description: 'Expected exact tuple input length' }, notMinLength: { description: 'Expected minimum tuple input length' } })
+	.contract<TupleContract>()
+	.failureDocs({ notArray: { description: 'Expected array' }, notLength: { description: 'Expected exact tuple input length' }, notMinLength: { description: 'Expected minimum tuple input length' } })
 	.implement(({ step }) => <const S extends Elements>(config: S, policy: Policy = 'fail-fast') => {
 		type C = Cause<Kids<S[number]>>
 		if (!Array.isArray(config))
@@ -140,5 +140,5 @@ export const tuple = /* @__PURE__ */ createValidationStepFactory('tuple', { mode
 			return visited.ok ? success(out as TupleOutput<S>) : failWith(flattenIssues(visited.error))
 		} })
 	})
-	.fluent<TupleFluent>()
-	.done()
+	.fluentOverride<TupleFluent>()
+	.build()

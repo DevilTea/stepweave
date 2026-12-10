@@ -2,7 +2,7 @@ import type { Dependent } from '../../../index'
 import type { FactoryMeta } from '../../../internal/core'
 import type { ValidationContract } from '../../../validation-authoring'
 import { factoryMode, getOperationIdentity, registerOperationFactory } from '../../../internal/core'
-import { createValidationStepFactory } from '../../../validation-authoring'
+import { defineValidationStepFactory } from '../../../validation-authoring'
 
 interface MatchFailure<V> { notMatches: { value: V, source: string, flags: string } }
 interface MatchContract extends ValidationContract, Dependent {
@@ -11,10 +11,10 @@ interface MatchContract extends ValidationContract, Dependent {
 	output: this['currentInput']
 	failures: MatchFailure<this['currentInput']>
 }
-const normalizedMatches = /* @__PURE__ */ createValidationStepFactory('matches', { mode: 'sync' })
+const normalizedMatches = /* @__PURE__ */ defineValidationStepFactory('matches', { mode: 'sync' })
 	.description('Pattern matching')
-	.interfaces<MatchContract>()
-	.failures({ notMatches: { description: 'Pattern mismatch' } })
+	.contract<MatchContract>()
+	.failureDocs({ notMatches: { description: 'Pattern mismatch' } })
 	.dependent()
 	.implement(({ step }) => (source, flags) => {
 		const regex = new RegExp(source, flags)
@@ -23,7 +23,7 @@ const normalizedMatches = /* @__PURE__ */ createValidationStepFactory('matches',
 			return regex.test(value) ? success(value) : fail('notMatches', { value, source, flags })
 		})
 	})
-	.done()
+	.build()
 
 function createMatchesFactory() {
 	const identity = getOperationIdentity(normalizedMatches)

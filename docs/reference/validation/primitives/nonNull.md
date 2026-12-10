@@ -9,11 +9,11 @@ Rejects only null. Preserves undefined, falsy values, object identity and the cu
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { nonNull } from 'stepweave/validation'
 
-const step = nonNull()
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ nonNull })
+const pipeline = v.nonNull()
 const result = pipeline.execute(undefined)
 ```
 

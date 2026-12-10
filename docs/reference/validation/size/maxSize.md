@@ -9,11 +9,12 @@ Checks `value.size <= maximum` using native numeric comparison. Requires an alre
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { maxSize } from 'stepweave/validation'
 
-const step = maxSize(3)
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ maxSize })
+const pipeline = v.input<Set<number>>()
+	.maxSize(3)
 const value = new Set([1, 2])
 const result = pipeline.execute(value)
 ```

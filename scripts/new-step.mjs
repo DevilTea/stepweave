@@ -9,25 +9,26 @@ const dir = path.join('packages/stepweave/src', domain, group, name)
 const groups = fs.readdirSync(path.join('packages/stepweave/src', domain), { withFileTypes: true })
 	.filter(e => e.isDirectory())
 assert(!groups.some(g => fs.existsSync(path.join('packages/stepweave/src', domain, g.name, name))), 'duplicate unit name')
-const factory = domain === 'validation' ? 'createValidationStepFactory' : 'createStepFactory'
+const factory = domain === 'validation' ? 'defineValidationStepFactory' : 'defineStepFactory'
 const importPath = domain === 'validation' ? '../../../validation-authoring' : '../../../index'
 const files = {
 	'.ts': `import { ${factory} } from '${importPath}'
 ${domain === 'validation' ? 'import type { ValidationContract } from \'../../../validation-authoring\'\n' : ''}
 export const ${name} = /* @__PURE__ */ ${factory}('${name}', { mode: 'sync' })
  .description('TODO: describe the step')
- .interfaces<{ input: unknown, output: unknown }${domain === 'validation' ? ' & ValidationContract' : ''}>()
+ .contract<{ input: unknown, output: unknown }${domain === 'validation' ? ' & ValidationContract' : ''}>()
  .implement(({ step }) => () => step(() => { throw new Error('TODO: implement ${name}') }))
- .done()
+ .build()
 `,
 	'.unit.test.ts': `import { it } from 'vitest'
 it('${name}: replace with discriminating contract assertions', () => { throw new Error('TODO: test ${name}') })
 `,
 	'.examples.ts': `// #region usage
+import { createBuilder } from 'stepweave'
 import { ${name} } from 'stepweave/${domain}'
-const step = ${name}()
+const pipeline = createBuilder({ ${name} }).${name}()
 // #endregion usage
-export const definition = step.definition
+export const definition = pipeline.definition.steps[0]!
 throw new Error('TODO: verify example')
 `,
 	'.doc.md': 'TODO: Explain semantics and edge cases.\n',
