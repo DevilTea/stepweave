@@ -18,7 +18,8 @@ The prototype adds a constant-size summary (initial input evidence, optional ref
 
 ```ts
 const pair = v.tuple([v.number(), v.number()])
-const two = v.array(v.number()).length(2)
+const two = v.array(v.number())
+	.length(2)
 
 v.tuple([{ spread: pair }, { spread: two }])
 v.tuple([{ spread: pair.transform(xs => xs.slice(0, 1)) }, v.string()])
@@ -26,8 +27,8 @@ v.tuple([{ spread: two.transform(xs => xs.slice(0, 1)) }, v.string()])
 v.tuple([{ spread: v.array(v.number()) }, v.string()])
 
 const ambiguous = v.array(v.number())
-  .transform(xs => xs.slice(0, 2))
-  .length(2)
+	.transform(xs => xs.slice(0, 2))
+	.length(2)
 
 // Not enough original-input evidence: omitted take rejected both statically
 // and by construction from JS. A deliberate allocation works:
@@ -77,7 +78,7 @@ Observed type aliases:
 - Pair: number[]
 - PairBoundary.refined.take: 2 (literal; checked)
 - FixedArray: [...number[], string]
-- Sliced: [...(1 | 2)[], string]
+- Sliced: `[...(1 | 2)[], string]`
 - Explicit: [1, string]
 - Allowed: [...number[], string]
 - MultipleRest: number[] (currently accepted by the compiler, rejected by the constructor).

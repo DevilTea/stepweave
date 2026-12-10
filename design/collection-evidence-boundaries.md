@@ -19,7 +19,8 @@ Reject two statically definite rest segments in both direct factory and fluent c
 Examples (source probes cover direct/fluent, literal/union/dynamic/large widths, transforms and nested pipelines):
 
 ```ts
-const pair = v.array(v.number()).length(2)
+const pair = v.array(v.number())
+	.length(2)
 const more = v.tuple([v.string(), { spread: v.array(v.number()) }])
 const schema = v.tuple([{ spread: pair }, { spread: more }])
 // [number, number, string, ...number[]]; one rest

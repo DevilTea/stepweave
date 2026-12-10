@@ -24,7 +24,8 @@ import { createBuilder } from 'stepweave'
 import { array, length, number, string, tuple } from 'stepweave/validation'
 
 const v = createBuilder({ array, length, number, string, tuple })
-const pair = v.array(v.number()).length(2)
+const pair = v.array(v.number())
+	.length(2)
 const pipeline = v.tuple([{ spread: pair }, v.string()])
 // Success value: [number, number, string]
 ```
@@ -43,10 +44,10 @@ import { createStepFactory } from 'stepweave'
 const nonempty = createStepFactory('nonempty', { mode: 'sync' })
 	.description('Create a nonempty array')
 	.interfaces<{
-		input: unknown
-		output: number[]
-		readonly evidence: { readonly outputFact: 'example/nonempty' }
-	}>()
+	input: unknown
+	output: number[]
+	readonly evidence: { readonly outputFact: 'example/nonempty' }
+}>()
 	.implement(({ step }) => () => step({
 		evidence: { outputFact: 'example/nonempty' },
 		execute: ({ success }) => success([42]),

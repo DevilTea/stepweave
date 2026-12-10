@@ -10,9 +10,9 @@ For illustration (experimental, not final public authoring syntax):
 
 ```ts
 interface Example {
-  input: unknown
-  output: string
-  readonly evidence: { readonly kind: 'example-channel'; readonly name: 'example' }
+	input: unknown
+	output: string
+	readonly evidence: { readonly kind: 'example-channel', readonly name: 'example' }
 }
 // same createStepFactory state machine; configured step takes { evidence, execute }
 ```
@@ -23,7 +23,9 @@ Automatically inferred factory, argument-dependent factory, direct use, createPi
 
 ```ts
 v.record({ key: v.oneOf('a', 'b'), value: v.number() })
-v.record({ key: v.string().transform(s => s.toLowerCase()).oneOf('a', 'b'), value: v.number() })
+v.record({ key: v.string()
+	.transform(s => s.toLowerCase())
+	.oneOf('a', 'b'), value: v.number() })
 ```
 
 The final success-channel literal or oneOf provides finite-members evidence; record can get the actual configured members even through a pipeline without inspecting operation names. Output remains Record<K,V>; check missing destination after executing all children. Continue CC1/CC4 collision/provenance behavior and record revision ordinary object output. Open domains need no finite evidence. An explicitly declared requiredKeys remains an escape hatch for arbitrary finite/mixed-output pipelines with no terminal evidence (prior witness checks). No finite tuple shorthand is needed for the demonstrated cases.
@@ -39,7 +41,8 @@ const a = v.tuple([v.literal(1), v.literal(2)])
 const b = v.tuple([v.literal(3), v.literal(4)])
 v.tuple([{ spread: a }, { spread: b }])
 v.tuple([{ spread: a }, { spread: v.array(v.boolean()) }, { spread: b }])
-v.tuple([{ spread: v.array(v.number()).length(2) }, { spread: b }])
+v.tuple([{ spread: v.array(v.number())
+	.length(2) }, { spread: b }])
 ```
 
 Counterexample (verified): array(number()).transform(xs => xs.slice(0,2)).length(2) succeeds on length three; selecting take=2 from its final length predicate rejects a parent input that should succeed with take=3. Likewise transform before a terminal tuple can change cardinality. Even terminal tuple's own input constraint is not necessarily the original pipeline input constraint. Conversely a tuple at the beginning can consume a known fixed width even if later transformation changes output width.

@@ -6,7 +6,7 @@ Baseline: Stepweave main bb93ad1; legacy Valchecker set/map/record units at the 
 ## CC1: shared collision rule and public factories
 
 ```ts
-v.set(v.string())                         // Set<string>
+v.set(v.string()) // Set<string>
 v.map({ key: v.string(), value: v.number() }) // Map<string, number>
 v.record({ key: v.string(), value: v.number() }) // Partial<Record<string, number>>
 ```

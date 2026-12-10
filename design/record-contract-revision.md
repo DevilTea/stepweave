@@ -25,9 +25,11 @@ v.record({ key: v.oneOf('a', 'b'), value: v.number(), requiredKeys: ['a', 'b'] }
 // Record<'a' | 'b', number>
 
 v.record({
-  key: v.string().transform(s => s.toLowerCase()).oneOf('a', 'b'),
-  value: v.number(),
-  requiredKeys: ['a', 'b'],
+	key: v.string()
+		.transform(s => s.toLowerCase())
+		.oneOf('a', 'b'),
+	value: v.number(),
+	requiredKeys: ['a', 'b'],
 })
 // { A: 1, B: 2 } -> { a: 1, b: 2 }; { A: 1 } fails
 ```
