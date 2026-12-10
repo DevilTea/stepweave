@@ -32,3 +32,17 @@ if (false) {
 	map({ key: v.input<number>()
 		.number(), value: unknown() })
 }
+
+const dedupe = set(v.string()
+	.transform(s => s.toLowerCase()), { onDuplicate: 'dedupe' })
+type Dedupe = Check<Eq<ErrorOf<typeof dedupe>[number]['cause']['code'], 'notSet' | 'notText'>>
+const fluentDedupe = v.set(v.literal('x'), { onDuplicate: 'dedupe' })
+type FluentDedupe = Check<Eq<Extract<ReturnType<typeof fluentDedupe.execute>, { ok: false }>['error'][number]['cause']['code'], 'notSet' | 'notLiteral'>>
+const nestedDedupe = v.set(v.set(v.string()), { onDuplicate: 'dedupe' })
+type NestedDedupe = Check<Eq<Extract<ReturnType<typeof nestedDedupe.execute>, { ok: false }>['error'][number]['cause']['code'], 'notSet' | 'notText' | 'duplicateTransformedItem'>>
+const optional: { onDuplicate?: 'dedupe' } = {}
+const optionalDedupe = set(v.string(), optional)
+type OptionalDedupe = Check<Eq<ErrorOf<typeof optionalDedupe>[number]['cause']['code'], 'notSet' | 'notText' | 'duplicateTransformedItem'>>
+const deduped = dedupe.run({ ok: true, value: new Set(['A', 'a', 'B']) })
+if (!deduped.ok || JSON.stringify([...deduped.value]) !== '["a","b"]')
+	throw new Error('Set dedupe mismatch')

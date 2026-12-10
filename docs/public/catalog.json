@@ -633,7 +633,7 @@
       }
     },
     "signatures": [
-      "<const S extends ValidationChild>(item: S, policy?: Policy | undefined): Step<unknown, Set<Output<ChildStep<S>>>, Issues<Causes<Bound<SetContract, { O: Output<ChildStep<S>>; C: IssueCause<ErrorOf<ChildStep<S>>>; }>>>, \"sync\", unknown, unknown>"
+      "<const S extends ValidationChild, const A extends SetArgs = SetArgs>(item: S, ...args: A): Step<unknown, Set<Output<ChildStep<S>>>, \"notSet\" | keyof ([DuplicatePolicy & ConfiguredDuplicate<A>] extends [\"dedupe\"] ? Record<never, never> : { duplicateTransformedItem: DuplicateItem<Output<ChildStep<S>>>; }) extends never ? [IssueCause<ErrorOf<ChildStep<S>>>] extends [never] ? never : Issues<IssueCause<ErrorOf<ChildStep<S>>>> : Issues<Causes<Bound<SetContract, { O: Output<ChildStep<S>>; C: IssueCause<ErrorOf<ChildStep<S>>>; D: ConfiguredDuplicate<A>; }>>>, \"sync\", { readonly kind: \"local\"; readonly terminal: SetEvidence; }, unknown>"
     ],
     "representativeChildRoles": [
       "item"
