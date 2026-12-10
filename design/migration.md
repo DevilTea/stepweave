@@ -16,6 +16,7 @@ Valchecker is the legacy behavioral reference, not a dependency. Research baseli
 - EN1–EN4 add defined, nonNull, nonNullish and oneOf, revise literal narrowing and default-bound type inspection; PC1–PC3 admit configured Pipelines and dependent Steps directly as validation children. See [equality narrowing](equality-narrowing.md) and [Pipeline composition](pipeline-composition.md).
 - BR1–BR12 introduce immutable reusable Builder roots, scoped registry extension, explicit async selection and optional input. See [Builder root decisions](decisions.md#builder-roots-br1br12-accepted-2026-12-09).
 - TC1–TC5 add tuple with ordered fixed/rest spread composition, projected failures and exact variadic inference where representable. See [tuple decisions](decisions.md#tuple-composition-tc1tc5-accepted-2026-12-09).
+- CE1–CE5 integrate contextual Step evidence, inferred Tuple input boundaries, dense array length refinement and native Record validation with finite witnesses. See [collection evidence decisions](decisions.md#collection-evidence-and-record-ce1ce5-accepted-2026-12-10).
 - Standalone Workspace, generated reference and catalog, verified example/packed consumer workflow.
 - Dependency configuration preserves minimum release age, trust no-downgrade and inherited resolutions; initial fresh resolution was blocked by a docsearch trust downgrade. Do not relax the policy.
 

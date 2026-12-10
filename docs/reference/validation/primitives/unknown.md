@@ -21,7 +21,7 @@ const result = pipeline.execute(input)
 ## Factory signature
 
 ```ts
-(): Step<unknown, unknown, never, "sync">
+(): Step<unknown, unknown, never, "sync", unknown, unknown>
 ```
 
 ## Own failures

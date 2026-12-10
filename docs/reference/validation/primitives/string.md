@@ -20,7 +20,7 @@ const result = pipeline.execute('hi')
 ## Factory signature
 
 ```ts
-(): Step<unknown, string, Issues<{ readonly code: "notText"; readonly payload: { value: unknown; }; }>, "sync">
+(): Step<unknown, string, Issues<{ readonly code: "notText"; readonly payload: { value: unknown; }; }>, "sync", unknown, unknown>
 ```
 
 ## Own failures

@@ -7,9 +7,9 @@ const v = createBuilder({ array, boolean, literal, string, tuple })
 const a = v.tuple([v.literal(1), v.literal(2)])
 const b = v.tuple([v.literal(3), v.literal(4)])
 const pipeline = v.tuple([
-	{ spread: a, take: 2 },
-	{ spread: v.array(v.boolean()), take: 'rest' },
-	{ spread: b, take: 2 },
+	{ spread: a },
+	{ spread: v.array(v.boolean()) },
+	{ spread: b },
 	v.string(),
 ])
 const result = pipeline.execute([1, 2, true, 3, 4, 'x'])

@@ -10,7 +10,7 @@ type Complete<M extends Mode, T> = M extends 'sync' ? T : Promise<T>
 type Callback<M extends Mode, T> = M extends 'sync' ? T : T | PromiseLike<T>
 export type Channel = 'success' | 'failure' | 'result'
 type Policy = 'own' | 'forward' | 'project'
-export type Definition = { readonly operation: string, readonly mode: Mode, readonly description?: string, readonly failureDocs?: Readonly<Record<string, { readonly description: string }>>, readonly caseFailureDocs?: Readonly<Record<string, Readonly<Record<string, { readonly description: string }>>>>, readonly channel: Channel, readonly retainFailure: boolean, readonly dependent?: true, readonly failurePolicy?: Policy, readonly inline?: 'value' | 'result', readonly cases?: Readonly<Record<string, readonly string[]>>, readonly selectedCase?: string, readonly params: readonly unknown[], readonly children: readonly { readonly role: PropertyKey, readonly definition: Definition | PipelineDefinition }[] }&({ readonly failureInventory: 'opaque', readonly failures?: never } | { readonly failureInventory: 'declared', readonly failures: readonly string[] })
+export type Definition = { readonly operation: string, readonly evidence?: unknown, readonly boundary?: unknown, readonly mode: Mode, readonly description?: string, readonly failureDocs?: Readonly<Record<string, { readonly description: string }>>, readonly caseFailureDocs?: Readonly<Record<string, Readonly<Record<string, { readonly description: string }>>>>, readonly channel: Channel, readonly retainFailure: boolean, readonly dependent?: true, readonly failurePolicy?: Policy, readonly inline?: 'value' | 'result', readonly cases?: Readonly<Record<string, readonly string[]>>, readonly selectedCase?: string, readonly params: readonly unknown[], readonly children: readonly { readonly role: PropertyKey, readonly definition: Definition | PipelineDefinition }[] }&({ readonly failureInventory: 'opaque', readonly failures?: never } | { readonly failureInventory: 'declared', readonly failures: readonly string[] })
 type Execution = (result: Result<any, any>) => Result<any, any> | Promise<Result<any, any>>
 interface RuntimeStep { readonly definition: Definition, readonly run: Execution }
 interface RuntimeReference { readonly run: Execution, readonly operation: symbol }
@@ -73,7 +73,30 @@ export function runChannel(mode: Mode, channel: Channel, r: Result<unknown, unkn
 }
 // Required phantom contract rejects hand-written Steps; runtime ownership still guards spreads and JS.
 declare const contract: unique symbol
-export interface Step<I, O, E, M extends Mode = 'sync'> { readonly [contract]: { input: (value: I) => void, output: O, error: E }, readonly case?: never, readonly forInput?: never, readonly channel: 'success', readonly mode: M, readonly definition: Definition, readonly run: <P = never>(r: Result<I, P>) => Complete<M, Result<O, P | E>> }
+export declare const stepEvidence: unique symbol
+export type LocalEvidence<T> = unknown extends T ? unknown : { readonly kind: 'local', readonly terminal: T }
+export type ComposedEvidence<T, Q> = unknown extends T ? unknown extends Q ? unknown : { readonly kind: 'composed', readonly terminal: T, readonly output: Q } : { readonly kind: 'composed', readonly terminal: T, readonly output: Q }
+export interface EvidenceCarrier<T> { readonly [stepEvidence]: T }
+export type TerminalOf<T> = T extends { readonly terminal: infer E } ? E : unknown
+export type FactOf<T> = T extends { readonly kind: 'composed', readonly output: infer Q } ? Q : T extends { readonly kind: 'local', readonly terminal: infer E } ? OutputFact<E> : unknown
+export type EvidenceOf<S> = S extends EvidenceCarrier<infer T> ? TerminalOf<T> : S extends DependentStep<infer F, any> ? F extends { readonly evidence: infer T } ? T : unknown : unknown
+export declare const inputBoundary: unique symbol
+export interface BoundaryCarrier<B> { readonly [inputBoundary]: B }
+export interface EmptyBoundary { readonly empty: true }
+export type Relation<T> = T extends { readonly preserves: infer R extends string } ? R : unknown
+export type StartBoundary<T> = T extends { readonly input: infer I } ? { initial: I, refined: T extends { readonly refinement: infer F } ? F : unknown, relation: Relation<T>, clean: true } : unknown
+export type BoundaryOf<S> = S extends BoundaryCarrier<infer B> ? B : StartBoundary<EvidenceOf<S>>
+type IsUnion<T, U = T> = T extends unknown ? [U] extends [T] ? false : true : never
+type ConcreteRelation<R> = [R] extends [string] ? [R] extends [never] ? false : true extends IsUnion<R> ? false : Record<never, never> extends Record<Extract<R, string>, never> ? false : true : false
+export type AppendBoundary<B, N> = [B] extends [EmptyBoundary] ? N : [N] extends [EmptyBoundary] ? B : B extends { initial: infer I, refined: infer F, relation: infer R, clean: infer C } ? N extends { initial: unknown, refined: infer G, relation: infer Q, clean: true } ? ConcreteRelation<R> extends true ? [R, Q] extends [Q, R] ? { initial: I, refined: unknown extends G ? F : G, relation: R, clean: C } : { initial: I, refined: F, relation: unknown, clean: false } : { initial: I, refined: F, relation: unknown, clean: false } : { initial: I, refined: F, relation: unknown, clean: false } : unknown
+export type AdvanceBoundary<B, S> = S extends { channel: 'success' } ? AppendBoundary<B, BoundaryOf<S>> : unknown
+export type EvidenceOption<F> = F extends { readonly evidence: infer T } ? { readonly evidence: T } : Record<never, never>
+export type OutputFact<T> = T extends { readonly outputFact: infer Q } ? Q : unknown
+export type AdvanceFact<Q, T> = T extends { readonly outputFact: infer F } ? F : T extends { readonly preservesOutput: infer P } ? [Q] extends [P] ? Q : unknown : unknown
+export type AdvanceState<Q, T> = T extends { readonly kind: 'composed', readonly output: infer F } ? F : T extends { readonly kind: 'local', readonly terminal: infer E } ? AdvanceFact<Q, E> : unknown
+export type AdvanceOutput<Q, S> = S extends { channel: 'success' } ? S extends EvidenceCarrier<infer T> ? AdvanceState<Q, T> : AdvanceFact<Q, EvidenceOf<S>> : unknown
+export type NextEvidence<Q, S> = ComposedEvidence<EvidenceOf<S>, AdvanceOutput<Q, S>>
+export interface Step<I, O, E, M extends Mode = 'sync', T = unknown, B = StartBoundary<TerminalOf<T>>> extends EvidenceCarrier<T> { readonly [inputBoundary]: B, readonly [contract]: { input: (value: I) => void, output: O, error: E }, readonly case?: never, readonly forInput?: never, readonly channel: 'success', readonly mode: M, readonly definition: Definition, readonly run: <P = never>(r: Result<I, P>) => Complete<M, Result<O, P | E>> }
 export interface RecoveryStep<E, O, F, M extends Mode, K extends boolean = false> { readonly [contract]: { errorInput: (value: E) => void, output: O, error: F }, readonly channel: 'failure', readonly retainFailure: K, readonly mode: M, readonly definition: Definition, readonly run: <V = never, P extends E = never>(r: Result<V, P>) => Complete<M, Result<V | O, F|(K extends true ? P : never)>> }
 export interface RawStep<I, E, O, F, M extends Mode, K extends boolean = false> { readonly [contract]: { input: (value: I) => void, errorInput: (value: E) => void, output: O, error: F }, readonly channel: 'result', readonly retainFailure: K, readonly mode: M, readonly definition: Definition, readonly run: <P extends E = never>(r: Result<I, P>) => Complete<M, Result<O, F|(K extends true ? P : never)>> }
 export type Input<S> = S extends Step<infer I, any, any, any> ? I : S extends DependentStep<infer F, Mode> ? InputOf<F> : never
@@ -87,8 +110,8 @@ export type Own<F> = { [K in keyof F & string]-?: [F[K]] extends [void] ? { read
 type Args<F> = { [K in keyof F & string]-?: [F[K]] extends [void] ? [K] : [K, F[K]] }[keyof F & string]
 type PolicyOf<F> = F extends { failureOutput: { kind: infer K extends Policy } } ? K : 'own'
 export type FinalError<F> = F extends { failureOutput: { kind: 'project', error: infer E } } ? E : F extends { failureOutput: { kind: 'forward' } } ? Own<Failures<F>> | ErrorOf<Children<F>[keyof Children<F>]> : Own<Failures<F>>
-export interface Dependent { readonly currentInput: unknown }
-export type At<F, T> = F & { readonly currentInput: T }
+export interface Dependent { readonly currentInput: unknown, readonly currentEvidence: unknown }
+export type At<F, T, Q = unknown> = F & { readonly currentInput: T, readonly currentEvidence: Q }
 export type InputOf<F> = F extends { input: infer I } ? I : never
 type ErrorInput<F> = F extends { error: infer E } ? E : never
 type Context<F extends Spec, M extends Mode, C extends Channel, K extends boolean, P> = {
@@ -97,11 +120,11 @@ type Context<F extends Spec, M extends Mode, C extends Channel, K extends boolea
 	children: { readonly [K in keyof Children<F>]: (input: Input<Children<F>[K]>) => Complete<M, Result<Output<Children<F>[K]>, ErrorOf<Children<F>[K]>>> }
 }&(C extends 'success' ? { value: InputOf<F> } : C extends 'failure' ? { error: P, result: Failure<P> } : { result: Result<InputOf<F>, P> })&(K extends true ? { retainFailure: (result: Failure<P>) => Failure<P> } : Record<never, never>)&(PolicyOf<F> extends 'project' ? { failWith: (error: FinalError<F>) => Failure<FinalError<F>> } : Record<never, never>)
 type ProjectOwn<F extends Spec> = PolicyOf<F> extends 'project' ? keyof Failures<F> extends never ? Record<never, never> : { projectOwn: (own: Own<Failures<F>>) => FinalError<F> } : Record<never, never>
-export type Run<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = C extends 'success' ? F extends Dependent ? <T extends InputOf<F>>(ctx: Context<At<F, T>, M, C, K, never> & { value: T }) => Callback<M, Result<At<F, T>['output'], FinalError<At<F, T>>>> : (ctx: Context<F, M, C, K, never>) => Callback<M, Result<F['output'], FinalError<F>>> : <P extends ErrorInput<F>>(ctx: Context<F, M, C, K, P>) => Callback<M, Result<F['output'], FinalError<F>|(K extends true ? P : never)>>
-export type BuildArgs<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = keyof Children<F> extends never ? PolicyOf<F> extends 'project' ? [options: { execute: Run<F, M, C, K> } & ProjectOwn<F>] : [execute: Run<F, M, C, K>] : [options: { children: Children<F> & Kids<M>, execute: Run<F, M, C, K> } & ProjectOwn<F>]
-export interface DependentStep<F extends Spec & Dependent, M extends Mode> { readonly [contract]: { family: F }, readonly channel: 'success', readonly mode: M, readonly definition: Definition, readonly run: <T extends InputOf<F>, P = never>(r: Result<T, P>) => Complete<M, Result<At<F, T>['output'], P | FinalError<At<F, T>>>>, readonly forInput: <T extends InputOf<F>>() => Step<T, At<F, T>['output'], FinalError<At<F, T>>, M> }
+export type Run<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = C extends 'success' ? F extends Dependent ? <T extends InputOf<F>, Q>(ctx: Context<At<F, T, Q>, M, C, K, never> & { value: T }) => Callback<M, Result<At<F, T, Q>['output'], FinalError<At<F, T, Q>>>> : (ctx: Context<F, M, C, K, never>) => Callback<M, Result<F['output'], FinalError<F>>> : <P extends ErrorInput<F>>(ctx: Context<F, M, C, K, P>) => Callback<M, Result<F['output'], FinalError<F>|(K extends true ? P : never)>>
+export type BuildArgs<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = keyof Children<F> extends never ? F extends { readonly evidence: unknown } ? [options: { execute: Run<F, M, C, K> } & ProjectOwn<F> & EvidenceOption<F>] : PolicyOf<F> extends 'project' ? [options: { execute: Run<F, M, C, K> } & ProjectOwn<F>] : [execute: Run<F, M, C, K>] : [options: { children: Children<F> & Kids<M>, execute: Run<F, M, C, K> } & ProjectOwn<F> & EvidenceOption<F>]
+export interface DependentStep<F extends Spec & Dependent, M extends Mode> { readonly [contract]: { family: F }, readonly channel: 'success', readonly mode: M, readonly definition: Definition, readonly run: <T extends InputOf<F>, P = never>(r: Result<T, P>) => Complete<M, Result<At<F, T>['output'], P | FinalError<At<F, T>>>>, readonly forInput: <T extends InputOf<F>>() => Step<T, At<F, T>['output'], FinalError<At<F, T>>, M, LocalEvidence<EvidenceOf<DependentStep<F, M>>>> }
 export type DependentView<I, O, E, M extends Mode> = Pick<DependentStep<any, M>, typeof contract | 'definition' | 'mode' | 'channel'> & { readonly run: Step<I, O, E, M>['run'], readonly forInput: () => Step<I, O, E, M> }
-export type Configured<F extends Spec, M extends Mode, C extends Channel = 'success', K extends boolean = false> = C extends 'success' ? F extends Dependent ? DependentStep<F, M> : Step<InputOf<F>, F['output'], FinalError<F>, M> : C extends 'failure' ? RecoveryStep<ErrorInput<F>, F['output'], FinalError<F>, M, K> : RawStep<InputOf<F>, ErrorInput<F>, F['output'], FinalError<F>, M, K>
+export type Configured<F extends Spec, M extends Mode, C extends Channel = 'success', K extends boolean = false> = C extends 'success' ? F extends Dependent ? DependentStep<F, M> : Step<InputOf<F>, F['output'], FinalError<F>, M, LocalEvidence<F extends { readonly evidence: infer T } ? T : unknown>> : C extends 'failure' ? RecoveryStep<ErrorInput<F>, F['output'], FinalError<F>, M, K> : RawStep<InputOf<F>, ErrorInput<F>, F['output'], FinalError<F>, M, K>
 export interface ArgumentsDependent<P extends unknown[] = unknown[]> { params: P, readonly args: Readonly<P> }
 export type AtArgs<F, A> = F & { readonly args: A }
 declare const argFamily: unique symbol
@@ -192,7 +215,7 @@ export function createStepFactory<M extends Mode, C extends Channel = 'success',
 									if (mode === 'sync' && kids[k]!.mode !== 'sync')
 										throw new TypeError('async child in sync parent')
 								}
-								const definition = Object.freeze({ operation, description, mode, channel, retainFailure: keep, failureInventory: 'declared' as const, failures: codes, failureDocs: declaredDocs, failurePolicy: policy, ...(dependent ? { dependent: true as const } : {}), params, ...(caseMeta ? { cases: caseCodes, caseFailureDocs: caseDocs } : {}), children: Object.freeze(roles.map(role => Object.freeze({ role, definition: kids[role]!.definition }))) })
+								const definition = Object.freeze({ ...(caseMeta || channel !== 'success' || arg.evidence === undefined ? {} : { evidence: Object.freeze(arg.evidence) }), operation, description, mode, channel, retainFailure: keep, failureInventory: 'declared' as const, failures: codes, failureDocs: declaredDocs, failurePolicy: policy, ...(dependent ? { dependent: true as const } : {}), params, ...(caseMeta ? { cases: caseCodes, caseFailureDocs: caseDocs } : {}), children: Object.freeze(roles.map(role => Object.freeze({ role, definition: kids[role]!.definition }))) })
 								const verify = verifyResult
 								const run = (r: Result<unknown, unknown>, selected?: string) => {
 									return runChannel(mode, channel, r, () => {

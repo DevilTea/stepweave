@@ -23,8 +23,8 @@ const result = pipeline.execute(['a', 'b'])
 ## Factory signature
 
 ```ts
-<const S extends ValidationChild>(item: S, policy?: Policy | undefined): Step<unknown, Output<ChildStep<S>>[], Issues<Causes<Bound<ArrayContract, { O: Output<ChildStep<S>>; E: IssueCause<ErrorOf<ChildStep<S>>>; }>>>, "sync">
-<O, E = never>(item: ValidationChild<O, E>, policy?: Policy | undefined): Step<unknown, O[], Issues<Causes<Bound<ArrayContract, { O: O; E: E; }>>>, "sync">
+<const S extends ValidationChild>(item: S, policy?: Policy | undefined): Step<unknown, Output<ChildStep<S>>[], Issues<Causes<Bound<ArrayContract, { O: Output<ChildStep<S>>; E: IssueCause<ErrorOf<ChildStep<S>>>; }>>>, "sync", { readonly kind: "local"; readonly terminal: ArrayEvidence; }, { initial: { readonly kind: "stepweave.validation/segment-width"; readonly take: "rest"; }; refined: unknown; relation: "stepweave.validation/array-length"; clean: true; }>
+<O, E = never>(item: ValidationChild<O, E>, policy?: Policy | undefined): Step<unknown, O[], Issues<Causes<Bound<ArrayContract, { O: O; E: E; }>>>, "sync", { readonly kind: "local"; readonly terminal: ArrayEvidence; }, { initial: { readonly kind: "stepweave.validation/segment-width"; readonly take: "rest"; }; refined: unknown; relation: "stepweave.validation/array-length"; clean: true; }>
 ```
 
 ## Own failures

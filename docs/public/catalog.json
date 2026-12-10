@@ -7,7 +7,7 @@
     "description": "Converts a string to uppercase.",
     "ownFailures": {},
     "signatures": [
-      "(): Step<string, string, never, \"sync\">"
+      "(): Step<string, string, never, \"sync\", unknown, unknown>"
     ],
     "representativeChildRoles": []
   },
@@ -19,7 +19,7 @@
     "description": "Trim surrounding whitespace.",
     "ownFailures": {},
     "signatures": [
-      "(): Step<string, string, never, \"sync\">"
+      "(): Step<string, string, never, \"sync\", unknown, unknown>"
     ],
     "representativeChildRoles": []
   },
@@ -307,7 +307,7 @@
       }
     },
     "signatures": [
-      "(): Step<unknown, bigint, Issues<{ readonly code: \"notBigint\"; readonly payload: { value: unknown; }; }>, \"sync\">"
+      "(): Step<unknown, bigint, Issues<{ readonly code: \"notBigint\"; readonly payload: { value: unknown; }; }>, \"sync\", unknown, unknown>"
     ],
     "representativeChildRoles": []
   },
@@ -323,7 +323,7 @@
       }
     },
     "signatures": [
-      "(): Step<unknown, boolean, Issues<{ readonly code: \"notBoolean\"; readonly payload: { value: unknown; }; }>, \"sync\">"
+      "(): Step<unknown, boolean, Issues<{ readonly code: \"notBoolean\"; readonly payload: { value: unknown; }; }>, \"sync\", unknown, unknown>"
     ],
     "representativeChildRoles": []
   },
@@ -371,7 +371,7 @@
       }
     },
     "signatures": [
-      "(): Step<unknown, never, Issues<{ readonly code: \"neverAccepted\"; readonly payload: { value: unknown; }; }>, \"sync\">"
+      "(): Step<unknown, never, Issues<{ readonly code: \"neverAccepted\"; readonly payload: { value: unknown; }; }>, \"sync\", unknown, unknown>"
     ],
     "representativeChildRoles": []
   },
@@ -419,7 +419,7 @@
       }
     },
     "signatures": [
-      "(): Step<unknown, number, Issues<{ readonly code: \"notNumber\"; readonly payload: { value: unknown; }; }>, \"sync\">"
+      "(): Step<unknown, number, Issues<{ readonly code: \"notNumber\"; readonly payload: { value: unknown; }; }>, \"sync\", unknown, unknown>"
     ],
     "representativeChildRoles": []
   },
@@ -451,7 +451,7 @@
       }
     },
     "signatures": [
-      "(): Step<unknown, string, Issues<{ readonly code: \"notText\"; readonly payload: { value: unknown; }; }>, \"sync\">"
+      "(): Step<unknown, string, Issues<{ readonly code: \"notText\"; readonly payload: { value: unknown; }; }>, \"sync\", unknown, unknown>"
     ],
     "representativeChildRoles": []
   },
@@ -467,7 +467,7 @@
       }
     },
     "signatures": [
-      "(): Step<unknown, symbol, Issues<{ readonly code: \"notSymbol\"; readonly payload: { value: unknown; }; }>, \"sync\">"
+      "(): Step<unknown, symbol, Issues<{ readonly code: \"notSymbol\"; readonly payload: { value: unknown; }; }>, \"sync\", unknown, unknown>"
     ],
     "representativeChildRoles": []
   },
@@ -479,7 +479,7 @@
     "description": "Accept any value",
     "ownFailures": {},
     "signatures": [
-      "(): Step<unknown, unknown, never, \"sync\">"
+      "(): Step<unknown, unknown, never, \"sync\", unknown, unknown>"
     ],
     "representativeChildRoles": []
   },
@@ -543,8 +543,8 @@
       }
     },
     "signatures": [
-      "<const S extends ValidationChild>(item: S, policy?: Policy | undefined): Step<unknown, Output<ChildStep<S>>[], Issues<Causes<Bound<ArrayContract, { O: Output<ChildStep<S>>; E: IssueCause<ErrorOf<ChildStep<S>>>; }>>>, \"sync\">",
-      "<O, E = never>(item: ValidationChild<O, E>, policy?: Policy | undefined): Step<unknown, O[], Issues<Causes<Bound<ArrayContract, { O: O; E: E; }>>>, \"sync\">"
+      "<const S extends ValidationChild>(item: S, policy?: Policy | undefined): Step<unknown, Output<ChildStep<S>>[], Issues<Causes<Bound<ArrayContract, { O: Output<ChildStep<S>>; E: IssueCause<ErrorOf<ChildStep<S>>>; }>>>, \"sync\", { readonly kind: \"local\"; readonly terminal: ArrayEvidence; }, { initial: { readonly kind: \"stepweave.validation/segment-width\"; readonly take: \"rest\"; }; refined: unknown; relation: \"stepweave.validation/array-length\"; clean: true; }>",
+      "<O, E = never>(item: ValidationChild<O, E>, policy?: Policy | undefined): Step<unknown, O[], Issues<Causes<Bound<ArrayContract, { O: O; E: E; }>>>, \"sync\", { readonly kind: \"local\"; readonly terminal: ArrayEvidence; }, { initial: { readonly kind: \"stepweave.validation/segment-width\"; readonly take: \"rest\"; }; refined: unknown; relation: \"stepweave.validation/array-length\"; clean: true; }>"
     ],
     "representativeChildRoles": [
       "item"
@@ -565,10 +565,35 @@
       }
     },
     "signatures": [
-      "<const S extends Shape>(shape: S, policy?: Policy | undefined): Step<unknown, ShapeOutput<S>, Issues<Causes<Bound<ObjectContract, { O: ShapeOutput<S>; C: IssueCause<ErrorOf<ChildStep<S[keyof S]>>>; }>>>, \"sync\">"
+      "<const S extends Shape>(shape: S, policy?: Policy | undefined): Step<unknown, ShapeOutput<S>, Issues<Causes<Bound<ObjectContract, { O: ShapeOutput<S>; C: IssueCause<ErrorOf<ChildStep<S[keyof S]>>>; }>>>, \"sync\", unknown, unknown>"
     ],
     "representativeChildRoles": [
       "name"
+    ]
+  },
+  {
+    "domain": "validation",
+    "group": "structures",
+    "name": "record",
+    "mode": "sync",
+    "description": "Validate record keys and values",
+    "ownFailures": {
+      "notObject": {
+        "description": "Expected a non-array object"
+      },
+      "missingKey": {
+        "description": "Missing record key"
+      },
+      "duplicateTransformedKey": {
+        "description": "Duplicate transformed record key"
+      }
+    },
+    "signatures": [
+      "<const S extends RecordShape>(shape: S & Witness<S>, policy?: Policy | undefined): Step<unknown, RecordOutput<Extract<Output<ChildStep<S[\"key\"]>>, PropertyKey>, Output<ChildStep<S[\"value\"]>>>, Issues<Causes<Bound<RecordContract, { K: Extract<Output<ChildStep<S[\"key\"]>>, PropertyKey>; V: Output<ChildStep<S[\"value\"]>>; C: IssueCause<ErrorOf<ChildStep<S[\"key\"]>>> | IssueCause<ErrorOf<ChildStep<S[\"value\"]>>>; }>>>, \"sync\", { readonly kind: \"local\"; readonly terminal: RecordEvidence; }, unknown>"
+    ],
+    "representativeChildRoles": [
+      "key",
+      "value"
     ]
   },
   {
@@ -589,7 +614,7 @@
       }
     },
     "signatures": [
-      "<const S extends Elements>(config: S, policy?: Policy | undefined): Step<unknown, TupleOutput<S>, Issues<Causes<Bound<TupleContract, { O: TupleOutput<S>; C: IssueCause<ErrorOf<ChildStep<Kids<S[number]>>>>; }>>>, \"sync\">"
+      "<const S extends Elements>(config: S, ...policy: Policies<S>): Step<unknown, TupleOutput<S>, Issues<Causes<Bound<TupleContract, { O: TupleOutput<S>; C: IssueCause<ErrorOf<ChildStep<Kids<S[number]>>>>; W: Width<S>; }>>>, \"sync\", { readonly kind: \"local\"; readonly terminal: TupleEvidence<(number | \"rest\") & Width<S>>; }, { initial: { readonly kind: \"stepweave.validation/segment-width\"; readonly take: (number | \"rest\") & Width<S>; }; refined: unknown; relation: unknown; clean: true; }>"
     ],
     "representativeChildRoles": [
       "spread:0",
@@ -606,7 +631,7 @@
     "description": "First successful branch",
     "ownFailures": {},
     "signatures": [
-      "<const B extends Branches>(branches: B): Step<unknown, Output<ChildStep<B[number]>>, [IssueCause<ErrorOf<ChildStep<B[number]>>>] extends [never] ? never : Issues<IssueCause<ErrorOf<ChildStep<B[number]>>>>, \"sync\">"
+      "<const B extends Branches>(branches: B): Step<unknown, Output<ChildStep<B[number]>>, [IssueCause<ErrorOf<ChildStep<B[number]>>>] extends [never] ? never : Issues<IssueCause<ErrorOf<ChildStep<B[number]>>>>, \"sync\", unknown, unknown>"
     ],
     "representativeChildRoles": [
       "0",
