@@ -23,6 +23,7 @@ Valchecker is the legacy behavioral reference, not a dependency. Research baseli
 - DT1–DT3 migrate native Date validation and strict date comparisons with epoch snapshots and exact dependent subtype inference.
 - IO1–IO3 migrate instance, blob and file validation, including custom instanceof type predicates and ambient-independent platform declarations.
 - J1–J3 migrate JSON text validation, parsing and native serialization, preserving structural issue paths; strict serialization is deferred.
+- PCV1–PCV4 migrate nine primitive conversion/parsing Steps; no new Core API.
 - Standalone Workspace, generated reference and catalog, verified example/packed consumer workflow.
 - Dependency configuration preserves minimum release age, trust no-downgrade and inherited resolutions; initial fresh resolution was blocked by a docsearch trust downgrade. Do not relax the policy.
 

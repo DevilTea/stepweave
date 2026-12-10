@@ -1,0 +1,1 @@
+With no arguments uses native String(value), including null, undefined, symbols and conversion hooks. With radix, requires number or bigint and an integer radix from 2 through 36; invalid configuration throws TypeError. Uses native numeric intrinsics rather than arbitrary instance methods. Native conversion exceptions are conversionFailed.

@@ -1,6 +1,30 @@
 [
   {
     "domain": "steps",
+    "group": "conversion",
+    "name": "toBoolean",
+    "mode": "sync",
+    "description": "Convert with native Boolean truthiness.",
+    "ownFailures": {},
+    "signatures": [
+      "(): Step<unknown, boolean, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "conversion",
+    "name": "toDate",
+    "mode": "sync",
+    "description": "Construct a Date with native semantics.",
+    "ownFailures": {},
+    "signatures": [
+      "(): Step<string | number, Date, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
     "group": "text",
     "name": "normalize",
     "mode": "sync",
@@ -80,6 +104,118 @@
     "ownFailures": {},
     "signatures": [
       "(): Step<string, string, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "conversion",
+    "name": "parseBigint",
+    "mode": "sync",
+    "description": "Parse nonblank text with native BigInt grammar.",
+    "ownFailures": {
+      "invalidBigintText": {
+        "description": "Invalid bigint text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<Contract$6, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "conversion",
+    "name": "parseBoolean",
+    "mode": "sync",
+    "description": "Parse exactly true or false text.",
+    "ownFailures": {
+      "invalidBooleanText": {
+        "description": "Invalid boolean text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<Contract$5, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "conversion",
+    "name": "parseNumber",
+    "mode": "sync",
+    "description": "Parse nonblank text into a finite number.",
+    "ownFailures": {
+      "invalidNumberText": {
+        "description": "Invalid number text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<Contract$4, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "conversion",
+    "name": "toBigint",
+    "mode": "sync",
+    "description": "Convert with native BigInt semantics.",
+    "ownFailures": {
+      "conversionFailed": {
+        "description": "Native conversion threw"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<Contract$3, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "conversion",
+    "name": "toNumber",
+    "mode": "sync",
+    "description": "Convert with native Number semantics.",
+    "ownFailures": {
+      "conversionFailed": {
+        "description": "Native conversion threw"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<Contract$2, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "conversion",
+    "name": "toSafeNumber",
+    "mode": "sync",
+    "description": "Convert a bigint within the safe integer range to number.",
+    "ownFailures": {
+      "outOfSafeIntegerRange": {
+        "description": "Bigint is outside the safe integer range"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<Contract$1, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "conversion",
+    "name": "toString",
+    "mode": "sync",
+    "description": "Convert with native String semantics, or format a number or bigint in a radix.",
+    "ownFailures": {
+      "conversionFailed": {
+        "description": "Native conversion threw"
+      }
+    },
+    "signatures": [
+      "<const A extends [] | [radix: number]>(...params: A): DependentStep<AtArgs<Contract, A>, \"sync\">"
     ],
     "representativeChildRoles": []
   },

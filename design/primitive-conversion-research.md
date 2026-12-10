@@ -1,4 +1,4 @@
-# Primitive conversion research (pending PCV1–PCV4)
+# Primitive conversion research (PCV1–PCV4 accepted 2026-12-10)
 
 Legacy baseline: Valchecker 38a7163, toNumber, toBigint, toBoolean, toString,
 toSafeNumber, toDate, toMappedBoolean, looseNumber, looseBigint, looseBoolean.
@@ -42,7 +42,7 @@ and `node <file>`.
   boundaries; checking original bigint instead preserves original payload.
   It does not recover precision previously lost in a number input.
 
-## Candidates (not accepted)
+## Candidates (subsequently accepted)
 
 - PCV1: native conversion toNumber(), toBigint(), toBoolean(), toString().
   Unknown input, retain native output semantics, no implicit parsing, validity,
@@ -72,4 +72,4 @@ and `node <file>`.
   plus parser covers the use case. Keep template-literal checker compatibility
   independent from these native conversion and semantic parsing contracts.
 
-No public API changes until these candidates are accepted.
+PCV1–PCV4 were subsequently accepted; see decisions.md for the canonical contract.

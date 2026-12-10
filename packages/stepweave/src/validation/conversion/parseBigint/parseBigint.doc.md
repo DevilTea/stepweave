@@ -1,0 +1,1 @@
+Rejects empty and whitespace-only strings, otherwise uses native BigInt string grammar. Allows leading zeros, surrounding whitespace, signed decimal and unsigned radix forms; rejects fractions, exponent syntax, signed radix forms and numeric separators.

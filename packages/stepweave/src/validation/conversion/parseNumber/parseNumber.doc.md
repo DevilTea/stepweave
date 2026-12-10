@@ -1,0 +1,1 @@
+Rejects empty and whitespace-only strings. Uses native Number on the complete text and requires a finite result. Native bases, surrounding whitespace, decimal points and exponents are permitted; no safe-integer or precision guarantee.

@@ -1,0 +1,1 @@
+Native BigInt(value). Accepts integer numbers, booleans and native integer strings including blanks; precision already lost in a number cannot be restored. Native exceptions become conversionFailed with original value and caught error.

@@ -3,6 +3,19 @@
     "text": "steps",
     "items": [
       {
+        "text": "conversion",
+        "items": [
+          {
+            "text": "toBoolean",
+            "link": "/reference/steps/conversion/toBoolean"
+          },
+          {
+            "text": "toDate",
+            "link": "/reference/steps/conversion/toDate"
+          }
+        ]
+      },
+      {
         "text": "text",
         "items": [
           {
@@ -40,6 +53,39 @@
   {
     "text": "validation",
     "items": [
+      {
+        "text": "conversion",
+        "items": [
+          {
+            "text": "parseBigint",
+            "link": "/reference/validation/conversion/parseBigint"
+          },
+          {
+            "text": "parseBoolean",
+            "link": "/reference/validation/conversion/parseBoolean"
+          },
+          {
+            "text": "parseNumber",
+            "link": "/reference/validation/conversion/parseNumber"
+          },
+          {
+            "text": "toBigint",
+            "link": "/reference/validation/conversion/toBigint"
+          },
+          {
+            "text": "toNumber",
+            "link": "/reference/validation/conversion/toNumber"
+          },
+          {
+            "text": "toSafeNumber",
+            "link": "/reference/validation/conversion/toSafeNumber"
+          },
+          {
+            "text": "toString",
+            "link": "/reference/validation/conversion/toString"
+          }
+        ]
+      },
       {
         "text": "date",
         "items": [

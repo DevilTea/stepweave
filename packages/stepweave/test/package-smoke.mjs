@@ -82,7 +82,7 @@ try {
 	}
 	compile(...snippets)
 	// Contextual inference uses stricter consumer options to discriminate sparse array types.
-	for (const name of ['collection-evidence', 'custom-evidence', 'native-collections', 'fluent-only', 'argument-contract', 'text-transform', 'date-validation', 'instance-validation', 'json-validation']) {
+	for (const name of ['collection-evidence', 'custom-evidence', 'native-collections', 'fluent-only', 'argument-contract', 'text-transform', 'date-validation', 'instance-validation', 'json-validation', 'primitive-conversion']) {
 		const file = `${name}.mts`
 		copyFileSync(join(directory, 'test/consumers', file), join(work, file))
 		if (!runtimeOnly)
