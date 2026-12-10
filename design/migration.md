@@ -18,6 +18,7 @@ Valchecker is the legacy behavioral reference, not a dependency. Research baseli
 - TC1–TC5 add tuple with ordered fixed/rest spread composition, projected failures and exact variadic inference where representable. See [tuple decisions](decisions.md#tuple-composition-tc1tc5-accepted-2026-12-09).
 - CE1–CE5 integrate contextual Step evidence, inferred Tuple input boundaries, dense array length refinement and native Record validation with finite witnesses. See [collection evidence decisions](decisions.md#collection-evidence-and-record-ce1ce5-accepted-2026-12-10).
 - FA1–FA5 converge on Fluent-only Pipeline authoring, direct Pipeline use and child composition, Pipeline type helpers, and renamed contract-first Plugin phases.
+- PA1–PA4 infer Factory and Fluent signatures from argument contracts where possible, sharing a type-only post-inference argsValid constraint; migrate five numeric and five collection factories, retaining explicit overload and conditional-Set escapes.
 - Standalone Workspace, generated reference and catalog, verified example/packed consumer workflow.
 - Dependency configuration preserves minimum release age, trust no-downgrade and inherited resolutions; initial fresh resolution was blocked by a docsearch trust downgrade. Do not relax the policy.
 

@@ -58,3 +58,31 @@ const nonempty = defineStepFactory('nonempty', { mode: 'sync' })
 Dependent contracts can examine this fact using currentEvidence. A successor can declare preservesOutput for a compatible fact, establish a new fact (which takes precedence), or omit the declaration to clear it. Raw and recovery operations clear facts. A nested Pipeline carries only independently established facts; it does not reapply its last local preservation rule to the outer context. Direct run and forInput use the conservative default rather than assuming the caller's preceding operations. Evidence does not change the Result or add a runtime proof check.
 
 Use stable namespaced identifiers. Definition evidence is inspectable and its outer object is frozen; authors must snapshot nested metadata before supplying it. It is not necessarily JSON serializable (for example unique symbols). Arbitrary transforms and trusted Fluent overrides cannot be verified merely by inspecting their declared types.
+
+## Authoring argument-dependent factories
+
+Use ArgumentsDependent when the configured Step type depends on the actual factory arguments. Declare params separately to avoid widening the inferred argument, especially when arguments contain object keys or tuples. The optional (when declared, required) readonly argsValid property narrows valid calls after inference. It applies to both direct factory and inferred fluent calls, and must evaluate to true.
+
+```ts
+import type { ArgumentsDependent } from 'stepweave'
+import { createBuilder, defineStepFactory } from 'stepweave'
+
+interface LabelContract extends ArgumentsDependent {
+	params: [value: string]
+	input: unknown
+	output: this['args'][0]
+	readonly argsValid: [Extract<this['args'][0], ''>] extends [never] ? true : false
+}
+
+const label = defineStepFactory('example/label', { mode: 'sync' })
+	.description('Produce a configured label')
+	.contract<LabelContract>()
+	.implement(({ step }) => <const A extends LabelContract['params']>(...args: A) => step<A>(({ success }) => success(args[0])))
+	.build()
+
+const pipeline = createBuilder({ label })
+	.label('ready')
+// Success value: 'ready'
+```
+
+This is a static contract, not a runtime validator. Authors must still check configuration when necessary, particularly for arguments whose static type cannot identify invalid values. Dependent can be combined with ArgumentsDependent when output or failure types also depend on the preceding Pipeline value. Use Generic and fluentOverride only where the inferred signature is insufficient, such as explicit type parameter overloads.

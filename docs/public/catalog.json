@@ -163,7 +163,7 @@
       }
     },
     "signatures": [
-      "<const N extends Numeric>(minimum: N & SingleNumericKind<N>): DependentStep<Bound<AtLeastContract, { N: N; }>, \"sync\">"
+      "<const A extends [minimum: number] | [minimum: bigint]>(...params: A & (0 extends 1 & NumericArgsValid<readonly unknown[] & A> ? never : [NumericArgsValid<readonly unknown[] & A>] extends [never] ? never : [NumericArgsValid<readonly unknown[] & A>] extends [true] ? unknown : never)): DependentStep<AtArgs<AtLeastContract, A>, \"sync\">"
     ],
     "representativeChildRoles": []
   },
@@ -179,7 +179,7 @@
       }
     },
     "signatures": [
-      "<const N extends Numeric>(maximum: N & SingleNumericKind<N>): DependentStep<Bound<AtMostContract, { N: N; }>, \"sync\">"
+      "<const A extends [maximum: number] | [maximum: bigint]>(...params: A & (0 extends 1 & NumericArgsValid<readonly unknown[] & A> ? never : [NumericArgsValid<readonly unknown[] & A>] extends [never] ? never : [NumericArgsValid<readonly unknown[] & A>] extends [true] ? unknown : never)): DependentStep<AtArgs<AtMostContract, A>, \"sync\">"
     ],
     "representativeChildRoles": []
   },
@@ -211,7 +211,7 @@
       }
     },
     "signatures": [
-      "<const N extends Numeric>(minimum: N & SingleNumericKind<N>): DependentStep<Bound<GreaterThanContract, { N: N; }>, \"sync\">"
+      "<const A extends [minimum: number] | [minimum: bigint]>(...params: A & (0 extends 1 & NumericArgsValid<readonly unknown[] & A> ? never : [NumericArgsValid<readonly unknown[] & A>] extends [never] ? never : [NumericArgsValid<readonly unknown[] & A>] extends [true] ? unknown : never)): DependentStep<AtArgs<GreaterThanContract, A>, \"sync\">"
     ],
     "representativeChildRoles": []
   },
@@ -259,7 +259,7 @@
       }
     },
     "signatures": [
-      "<const N extends Numeric>(maximum: N & SingleNumericKind<N>): DependentStep<Bound<LessThanContract, { N: N; }>, \"sync\">"
+      "<const A extends [maximum: number] | [maximum: bigint]>(...params: A & (0 extends 1 & NumericArgsValid<readonly unknown[] & A> ? never : [NumericArgsValid<readonly unknown[] & A>] extends [never] ? never : [NumericArgsValid<readonly unknown[] & A>] extends [true] ? unknown : never)): DependentStep<AtArgs<LessThanContract, A>, \"sync\">"
     ],
     "representativeChildRoles": []
   },
@@ -275,7 +275,7 @@
       }
     },
     "signatures": [
-      "<const N extends Numeric>(divisor: N & SingleNumericKind<N>): DependentStep<Bound<MultipleOfContract, { N: N; }>, \"sync\">"
+      "<const A extends [divisor: number] | [divisor: bigint]>(...params: A & (0 extends 1 & NumericArgsValid<readonly unknown[] & A> ? never : [NumericArgsValid<readonly unknown[] & A>] extends [never] ? never : [NumericArgsValid<readonly unknown[] & A>] extends [true] ? unknown : never)): DependentStep<AtArgs<MultipleOfContract, A>, \"sync\">"
     ],
     "representativeChildRoles": []
   },
@@ -565,7 +565,7 @@
       }
     },
     "signatures": [
-      "<const S extends PairShape>(shape: S, policy?: Policy | undefined): Step<unknown, Map<Output<ChildStep<S[\"key\"]>>, Output<ChildStep<S[\"value\"]>>>, Issues<Causes<Bound<MapContract, { K: Output<ChildStep<S[\"key\"]>>; V: Output<ChildStep<S[\"value\"]>>; C: IssueCause<ErrorOf<ChildStep<S[\"key\"]>>> | IssueCause<ErrorOf<ChildStep<S[\"value\"]>>>; }>>>, \"sync\", unknown, unknown>"
+      "<const A extends [shape: PairShape<ValidationChild<unknown, unknown>, ValidationChild<unknown, unknown>>, policy?: Policy | undefined]>(...params: A): Step<unknown, MapOutput<Extract<(readonly unknown[] & A)[0], PairShape<ValidationChild<unknown, unknown>, ValidationChild<unknown, unknown>>>>, Issues<Causes<AtArgs<MapContract, A>>>, \"sync\", unknown, unknown>"
     ],
     "representativeChildRoles": [
       "key",
@@ -587,7 +587,7 @@
       }
     },
     "signatures": [
-      "<const S extends Shape>(shape: S, policy?: Policy | undefined): Step<unknown, ShapeOutput<S>, Issues<Causes<Bound<ObjectContract, { O: ShapeOutput<S>; C: IssueCause<ErrorOf<ChildStep<S[keyof S]>>>; }>>>, \"sync\", unknown, unknown>"
+      "<const A extends [shape: Readonly<Record<PropertyKey, ValidationChild<unknown, unknown>>>, policy?: Policy | undefined]>(...params: A): Step<unknown, ShapeOutput$1<Extract<(readonly unknown[] & A)[0], Readonly<Record<PropertyKey, ValidationChild<unknown, unknown>>>>>, Issues<Causes<AtArgs<ObjectContract, A>>>, \"sync\", unknown, unknown>"
     ],
     "representativeChildRoles": [
       "name"
@@ -611,7 +611,7 @@
       }
     },
     "signatures": [
-      "<const S extends RecordShape>(shape: S & Witness<S>, policy?: Policy | undefined): Step<unknown, RecordOutput<Extract<Output<ChildStep<S[\"key\"]>>, PropertyKey>, Output<ChildStep<S[\"value\"]>>>, Issues<Causes<Bound<RecordContract, { K: Extract<Output<ChildStep<S[\"key\"]>>, PropertyKey>; V: Output<ChildStep<S[\"value\"]>>; C: IssueCause<ErrorOf<ChildStep<S[\"key\"]>>> | IssueCause<ErrorOf<ChildStep<S[\"value\"]>>>; }>>>, \"sync\", { readonly kind: \"local\"; readonly terminal: RecordEvidence; }, unknown>"
+      "<const A extends [shape: RecordShape, policy?: Policy | undefined]>(...params: A & (0 extends 1 & ([Witness<Extract<(readonly unknown[] & A)[0], RecordShape>>] extends [never] ? false : true) ? never : [[Witness<Extract<(readonly unknown[] & A)[0], RecordShape>>] extends [never] ? false : true] extends [never] ? never : [[Witness<Extract<(readonly unknown[] & A)[0], RecordShape>>] extends [never] ? false : true] extends [true] ? unknown : never)): Step<unknown, ShapeOutput<Extract<(readonly unknown[] & A)[0], RecordShape>>, Issues<Causes<AtArgs<RecordContract, A>>>, \"sync\", { readonly kind: \"local\"; readonly terminal: RecordEvidence; }, unknown>"
     ],
     "representativeChildRoles": [
       "key",
@@ -657,7 +657,7 @@
       }
     },
     "signatures": [
-      "<const S extends Elements>(config: S, ...policy: Policies<S>): Step<unknown, TupleOutput<S>, Issues<Causes<Bound<TupleContract, { O: TupleOutput<S>; C: IssueCause<ErrorOf<ChildStep<Kids<S[number]>>>>; W: Width<S>; }>>>, \"sync\", { readonly kind: \"local\"; readonly terminal: TupleEvidence<(number | \"rest\") & Width<S>>; }, { initial: { readonly kind: \"stepweave.validation/segment-width\"; readonly take: (number | \"rest\") & Width<S>; }; refined: unknown; relation: unknown; clean: true; }>"
+      "<const A extends [config: Elements, policy?: Policy | undefined]>(...params: A & (0 extends 1 & ValidSegments<Extract<(readonly unknown[] & A)[0], Elements>> ? never : [ValidSegments<Extract<(readonly unknown[] & A)[0], Elements>>] extends [never] ? never : [ValidSegments<Extract<(readonly unknown[] & A)[0], Elements>>] extends [true] ? unknown : never)): Step<unknown, TupleOutput<Extract<(readonly unknown[] & A)[0], Elements>>, Issues<Causes<AtArgs<TupleContract, A>>>, \"sync\", { readonly kind: \"local\"; readonly terminal: TupleEvidence<Width<Extract<(readonly unknown[] & A)[0], Elements>>>; }, { initial: { readonly kind: \"stepweave.validation/segment-width\"; readonly take: Width<Extract<(readonly unknown[] & A)[0], Elements>>; }; refined: unknown; relation: unknown; clean: true; }>"
     ],
     "representativeChildRoles": [
       "spread:0",
@@ -674,7 +674,7 @@
     "description": "First successful branch",
     "ownFailures": {},
     "signatures": [
-      "<const B extends Branches>(branches: B): Step<unknown, Output<ChildStep<B[number]>>, [IssueCause<ErrorOf<ChildStep<B[number]>>>] extends [never] ? never : Issues<IssueCause<ErrorOf<ChildStep<B[number]>>>>, \"sync\", unknown, unknown>"
+      "<const A extends [branches: Branches]>(...params: A): Step<unknown, Output<ChildStep<Extract<(readonly unknown[] & A)[0], Branches>[number]>>, [IssueCause<ErrorOf<ChildStep<Extract<(readonly unknown[] & A)[0], Branches>[number]>>>] extends [never] ? never : Issues<IssueCause<ErrorOf<ChildStep<Extract<(readonly unknown[] & A)[0], Branches>[number]>>>>, \"sync\", unknown, unknown>"
     ],
     "representativeChildRoles": [
       "0",

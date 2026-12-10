@@ -22,7 +22,7 @@ const result = pipeline.execute({ name: 'a', extra: 1 })
 ## Factory signature
 
 ```ts
-<const S extends Shape>(shape: S, policy?: Policy | undefined): Step<unknown, ShapeOutput<S>, Issues<Causes<Bound<ObjectContract, { O: ShapeOutput<S>; C: IssueCause<ErrorOf<ChildStep<S[keyof S]>>>; }>>>, "sync", unknown, unknown>
+<const A extends [shape: Readonly<Record<PropertyKey, ValidationChild<unknown, unknown>>>, policy?: Policy | undefined]>(...params: A): Step<unknown, ShapeOutput$1<Extract<(readonly unknown[] & A)[0], Readonly<Record<PropertyKey, ValidationChild<unknown, unknown>>>>>, Issues<Causes<AtArgs<ObjectContract, A>>>, "sync", unknown, unknown>
 ```
 
 ## Own failures

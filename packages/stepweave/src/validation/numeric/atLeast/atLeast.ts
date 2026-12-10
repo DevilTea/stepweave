@@ -1,23 +1,20 @@
-import type { Bound, Configured, Dependent, FluentOverride, Generic, Next, Own } from '../../../index'
-import type { Issues, ValidationContract } from '../../../validation-authoring'
-import type { CompatibleNumericKind, Numeric, NumericKind, SingleNumericKind } from '../shared'
+import type { ArgumentsDependent, Dependent } from '../../../index'
+import type { ValidationContract } from '../../../validation-authoring'
+import type { NumericArgsValid, NumericInput } from '../shared'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 
 interface AtLeastFailure<V, N> { notAtLeast: { value: V, minimum: N } }
-interface AtLeastContract extends ValidationContract, Generic<{ N: Numeric }>, Dependent {
-	input: NumericKind<this['generics']['N']>
+interface AtLeastContract extends ValidationContract, ArgumentsDependent, Dependent {
+	params: [minimum: number] | [minimum: bigint]
+	readonly argsValid: NumericArgsValid<this['args']>
+	input: NumericInput<this['args']>
 	output: this['currentInput']
-	failures: AtLeastFailure<this['currentInput'], this['generics']['N']>
-	factory: <const N extends Numeric>(minimum: N & SingleNumericKind<N>) => Configured<Bound<AtLeastContract, { N: N }>, 'sync'>
-}
-interface AtLeastFluent extends FluentOverride {
-	method: <const N extends Numeric>(minimum: N & SingleNumericKind<N> & CompatibleNumericKind<this['value'], N>) => Next<this, this['value'], Issues<Own<AtLeastFailure<this['value'], N>>>>
+	failures: AtLeastFailure<this['currentInput'], this['args'][0]>
 }
 export const atLeast = /* @__PURE__ */ defineValidationStepFactory('atLeast', { mode: 'sync' })
 	.description('Value at least the minimum')
 	.contract<AtLeastContract>()
 	.failureDocs({ notAtLeast: { description: 'Expected value at least the minimum' } })
 	.dependent()
-	.implement(({ step }) => <const N extends Numeric>(minimum: N & SingleNumericKind<N>) => step<{ N: N }>(({ value, success, fail }) => value >= minimum ? success(value) : fail('notAtLeast', { value, minimum })))
-	.fluentOverride<AtLeastFluent>()
+	.implement(({ step }) => <const A extends AtLeastContract['params']>(...args: A) => step<A>(({ value, success, fail }) => value >= args[0] ? success(value) : fail('notAtLeast', { value, minimum: args[0] })))
 	.build()

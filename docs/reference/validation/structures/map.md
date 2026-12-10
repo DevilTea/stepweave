@@ -25,7 +25,7 @@ const result = pipeline.execute(new Map([['a', 1], ['b', 2]]))
 ## Factory signature
 
 ```ts
-<const S extends PairShape>(shape: S, policy?: Policy | undefined): Step<unknown, Map<Output<ChildStep<S["key"]>>, Output<ChildStep<S["value"]>>>, Issues<Causes<Bound<MapContract, { K: Output<ChildStep<S["key"]>>; V: Output<ChildStep<S["value"]>>; C: IssueCause<ErrorOf<ChildStep<S["key"]>>> | IssueCause<ErrorOf<ChildStep<S["value"]>>>; }>>>, "sync", unknown, unknown>
+<const A extends [shape: PairShape<ValidationChild<unknown, unknown>, ValidationChild<unknown, unknown>>, policy?: Policy | undefined]>(...params: A): Step<unknown, MapOutput<Extract<(readonly unknown[] & A)[0], PairShape<ValidationChild<unknown, unknown>, ValidationChild<unknown, unknown>>>>, Issues<Causes<AtArgs<MapContract, A>>>, "sync", unknown, unknown>
 ```
 
 ## Own failures

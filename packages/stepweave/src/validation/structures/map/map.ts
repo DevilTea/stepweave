@@ -1,5 +1,4 @@
-import type { Bound, Configured, ErrorOf, Generic, Output, Result, Step } from '../../../index'
-import type { FluentOverride, Next } from '../../../internal/pipeline'
+import type { ArgumentsDependent, Output, Result, Step } from '../../../index'
 import type { Policy } from '../../../internal/visit'
 import type { Issues, ValidationContract } from '../../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
@@ -26,24 +25,26 @@ interface PairShape<K extends ValidationChild = ValidationChild, V extends Valid
 type PairKids<K, V, C> = Readonly<{ key: Step<unknown, K, Issues<C>>, value: Step<unknown, V, Issues<C>> }>
 interface DuplicateMapKey<K> { value: Map<unknown, unknown>, firstKey: unknown, key: unknown, transformedKey: K, firstIndex: number, index: number }
 interface MapFailures<K> { notMap: { value: unknown }, duplicateTransformedKey: DuplicateMapKey<K> }
-interface MapContract extends ValidationContract, Generic<{ K: unknown, V: unknown, C: unknown }> {
+type MapOutput<S extends PairShape> = Map<ChildOutput<S['key']>, ChildOutput<S['value']>>
+type MapChildren<S extends PairShape> = PairKids<ChildOutput<S['key']>, ChildOutput<S['value']>, Cause<S['key' | 'value']>>
+interface MapContract extends ValidationContract, ArgumentsDependent {
+	params: [shape: PairShape, policy?: Policy]
 	input: unknown
-	output: Map<this['generics']['K'], this['generics']['V']>
-	failures: MapFailures<this['generics']['K']>
-	children: PairKids<this['generics']['K'], this['generics']['V'], this['generics']['C']>
-	factory: <const S extends PairShape>(shape: S, policy?: Policy) => MapStep<S>
+	output: MapOutput<Extract<this['args'][0], PairShape>>
+	failures: MapFailures<ChildOutput<Extract<this['args'][0], PairShape>['key']>>
+	children: MapChildren<Extract<this['args'][0], PairShape>>
 }
-type MapStep<S extends PairShape> = Configured<Bound<MapContract, { K: ChildOutput<S['key']>, V: ChildOutput<S['value']>, C: Cause<S['key'] | S['value']> }>, 'sync'>
-interface MapFluent extends FluentOverride { method: <const S extends PairShape>(shape: S, policy?: Policy) => Next<this, Output<MapStep<S>>, ErrorOf<MapStep<S>>> }
 export const map = /* @__PURE__ */ defineValidationStepFactory('map', { mode: 'sync' })
 	.description('Validate Map keys and values')
 	.contract<MapContract>()
 	.failureDocs({ notMap: { description: 'Expected Map' }, duplicateTransformedKey: { description: 'Duplicate transformed Map key' } })
-	.implement(({ step }) => <const S extends PairShape>(shape: S, policy: Policy = 'fail-fast') => {
+	.implement(({ step }) => <const A extends MapContract['params']>(...args: A) => {
+		const [shape, policy = 'fail-fast'] = args
+		type S = A[0]
 		type K = ChildOutput<S['key']>
 		type V = ChildOutput<S['value']>
 		type C = Cause<S['key'] | S['value']>
-		return step<{ K: K, V: V, C: C }>({ children: { key: normalizeValidationChild(shape.key), value: normalizeValidationChild(shape.value) } as PairKids<K, V, C>, execute: ({ value, success, fail, failWith, children }) => {
+		return step<A>({ children: { key: normalizeValidationChild(shape.key), value: normalizeValidationChild(shape.value) } as PairKids<K, V, C>, execute: ({ value, success, fail, failWith, children }) => {
 			const items = snapshotMap(value)
 			if (!items)
 				return fail('notMap', { value })
@@ -64,5 +65,4 @@ export const map = /* @__PURE__ */ defineValidationStepFactory('map', { mode: 's
 			return visited.ok ? success(out) : failWith(flattenIssues(visited.error))
 		} })
 	})
-	.fluentOverride<MapFluent>()
 	.build()

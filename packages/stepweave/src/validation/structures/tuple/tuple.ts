@@ -1,6 +1,5 @@
-import type { Bound, Configured, ErrorOf, Generic, Output, Step } from '../../../index'
+import type { ArgumentsDependent, Output, Step } from '../../../index'
 import type { BoundaryCarrier } from '../../../internal/core'
-import type { FluentOverride, Next } from '../../../internal/pipeline'
 import type { Policy } from '../../../internal/visit'
 import type { Issue, Issues, ValidationContract } from '../../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
@@ -34,22 +33,23 @@ type Measured<A> = A extends unknown[] ? A['length'] : A
 type FoldWidth<S extends Elements, A extends unknown[] | 'rest' = []> = number extends S['length'] ? Measured<AddWidth<A, number | Extract<Take<S[number]>, 'rest'>>> : S extends readonly [infer H extends Element, ...infer T extends Elements] ? FoldWidth<T, AddWidth<A, Take<H>>> : Measured<A>
 type Width<S extends Elements> = S extends readonly ValidationChild[] ? S['length'] : FoldWidth<S>
 type MultipleRest<S extends Elements, Seen extends boolean = false> = S extends readonly [infer H extends Element, ...infer T extends Elements] ? [Take<H>] extends ['rest'] ? Seen extends true ? true : MultipleRest<T, true> : MultipleRest<T, Seen> : false
-type Policies<S extends Elements> = [S] extends [readonly ValidationChild[]] ? [policy?: Policy] : [Extract<Take<S[number]>, 'rest'>] extends [never] ? [policy?: Policy] : true extends MultipleRest<S> ? [invalid: never] : [policy?: Policy]
+type ValidSegments<S extends Elements> = [S] extends [readonly ValidationChild[]] ? true : [Extract<Take<S[number]>, 'rest'>] extends [never] ? true : true extends MultipleRest<S> ? false : true
+type ElementsOf<A extends readonly unknown[]> = Extract<A[0], Elements>
+type TupleChildren<S extends Elements> = Readonly<Record<string, Step<unknown, unknown, Issues<Cause<Kids<S[number]>>>>>>
 interface TupleEvidence<W> { readonly kind: 'stepweave.validation/segment-width', readonly take: W, readonly input: { readonly kind: 'stepweave.validation/segment-width', readonly take: W }, readonly outputFact: 'stepweave.validation/dense-array' }
-interface TupleContract extends ValidationContract, Generic<{ O: unknown, C: unknown, W: number | 'rest' }> {
+interface TupleContract extends ValidationContract, ArgumentsDependent {
+	params: [config: Elements, policy?: Policy]
+	readonly argsValid: ValidSegments<ElementsOf<this['args']>>
 	input: unknown
-	readonly evidence: TupleEvidence<this['generics']['W']>
-	output: this['generics']['O']
+	readonly evidence: TupleEvidence<Width<ElementsOf<this['args']>>>
+	output: TupleOutput<ElementsOf<this['args']>>
 	failures: {
 		notArray: { value: unknown }
 		notLength: { value: unknown[], expected: number, length: number }
 		notMinLength: { value: unknown[], minimum: number, length: number }
 	}
-	children: Readonly<Record<string, Step<unknown, unknown, Issues<this['generics']['C']>>>>
-	factory: <const S extends Elements>(config: S, ...policy: Policies<S>) => TupleStep<S>
+	children: TupleChildren<ElementsOf<this['args']>>
 }
-type TupleStep<S extends Elements> = Configured<Bound<TupleContract, { O: TupleOutput<S>, C: Cause<Kids<S[number]>>, W: Width<S> }>, 'sync'>
-interface TupleFluent extends FluentOverride { method: <const S extends Elements>(config: S, ...policy: Policies<S>) => Next<this, Output<TupleStep<S>>, ErrorOf<TupleStep<S>>, TupleEvidence<Width<S>>> }
 function projectSpread<C>(startIndex: number, endIndexExclusive: number, [first, ...rest]: Issues<C>): Issues<C> {
 	const project = (issue: Issue<C>): Issue<C> => ({
 		...issue,
@@ -63,7 +63,9 @@ export const tuple = /* @__PURE__ */ defineValidationStepFactory('tuple', { mode
 	.description('Validate ordered tuple segments')
 	.contract<TupleContract>()
 	.failureDocs({ notArray: { description: 'Expected array' }, notLength: { description: 'Expected exact tuple input length' }, notMinLength: { description: 'Expected minimum tuple input length' } })
-	.implement(({ step }) => <const S extends Elements>(config: S, policy: Policy = 'fail-fast') => {
+	.implement(({ step }) => <const A extends TupleContract['params']>(...args: A) => {
+		const [config, policy = 'fail-fast'] = args
+		type S = ElementsOf<readonly unknown[] & A>
 		type C = Cause<Kids<S[number]>>
 		if (!Array.isArray(config))
 			throw new TypeError('Expected dense tuple configuration array')
@@ -102,7 +104,7 @@ export const tuple = /* @__PURE__ */ defineValidationStepFactory('tuple', { mode
 			plan.push({ role, spread, take })
 		}
 		const take = (hasRest ? 'rest' : fixed) as (number | 'rest') & Width<S>
-		return step<{ O: TupleOutput<S>, C: C, W: Width<S> }>({ evidence: Object.freeze({ kind: 'stepweave.validation/segment-width', take, input: Object.freeze({ kind: 'stepweave.validation/segment-width', take }), outputFact: 'stepweave.validation/dense-array' }), children: entries, execute: ({ value, success, fail, failWith, children }) => {
+		return step<A>({ evidence: Object.freeze({ kind: 'stepweave.validation/segment-width', take, input: Object.freeze({ kind: 'stepweave.validation/segment-width', take }), outputFact: 'stepweave.validation/dense-array' }), children: entries, execute: ({ value, success, fail, failWith, children }) => {
 			if (!Array.isArray(value))
 				return fail('notArray', { value })
 			const length = value.length
@@ -140,5 +142,4 @@ export const tuple = /* @__PURE__ */ defineValidationStepFactory('tuple', { mode
 			return visited.ok ? success(out as TupleOutput<S>) : failWith(flattenIssues(visited.error))
 		} })
 	})
-	.fluentOverride<TupleFluent>()
 	.build()

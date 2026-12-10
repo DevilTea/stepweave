@@ -25,7 +25,7 @@ const result = pipeline.execute(0.3)
 ## Factory signature
 
 ```ts
-<const N extends Numeric>(divisor: N & SingleNumericKind<N>): DependentStep<Bound<MultipleOfContract, { N: N; }>, "sync">
+<const A extends [divisor: number] | [divisor: bigint]>(...params: A & (0 extends 1 & NumericArgsValid<readonly unknown[] & A> ? never : [NumericArgsValid<readonly unknown[] & A>] extends [never] ? never : [NumericArgsValid<readonly unknown[] & A>] extends [true] ? unknown : never)): DependentStep<AtArgs<MultipleOfContract, A>, "sync">
 ```
 
 ## Own failures

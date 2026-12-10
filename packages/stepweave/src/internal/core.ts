@@ -138,6 +138,13 @@ export type DependentView<I, O, E, M extends Mode> = Pick<DependentStep<any, M>,
 export type Configured<F extends Spec, M extends Mode, C extends Channel = 'success', K extends boolean = false> = C extends 'success' ? F extends Dependent ? DependentStep<F, M> : Step<InputOf<F>, F['output'], FinalError<F>, M, LocalEvidence<F extends { readonly evidence: infer T } ? T : unknown>> : C extends 'failure' ? RecoveryStep<ErrorInput<F>, F['output'], FinalError<F>, M, K> : RawStep<InputOf<F>, ErrorInput<F>, F['output'], FinalError<F>, M, K>
 export interface ArgumentsDependent<P extends unknown[] = unknown[]> { params: P, readonly args: Readonly<P> }
 export type AtArgs<F, A> = F & { readonly args: A }
+// An optional author-declared required property is evaluated only after argument binding.
+// Reject ambiguous, impossible, or unchecked results; an absent guard imposes no constraint.
+export type AcceptedArgs<F, A> = 'argsValid' extends keyof F
+	? AtArgs<F, A> extends { readonly argsValid: infer V }
+		? 0 extends (1 & V) ? never : [V] extends [never] ? never : [V] extends [true] ? unknown : never
+		: never
+	: unknown
 declare const argFamily: unique symbol
 export interface ArgMeta<F extends Spec & ArgumentsDependent, M extends Mode, C extends Channel, K extends boolean> { readonly [argFamily]: { family: F, mode: M, channel: C, retain: K } }
 
@@ -152,12 +159,15 @@ declare const manual: unique symbol
 export interface Manual { readonly [manual]: true }
 export interface AutoMeta { readonly [manual]?: never }
 export type RegisteredFactory<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = Factory<F, M, C, K> & FactoryMeta<M> & (F extends ArgumentsDependent ? ArgMeta<F, M, C, K> & Manual : F extends Generic<object> ? Manual : AutoMeta)
-export type Factory<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = F extends ArgumentsDependent ? <const A extends F['params']>(...params: A) => Configured<AtArgs<F, A>, M, C, K> : F extends Generic<object> ? F['factory'] : (...params: F extends { params: infer P extends unknown[] } ? P : []) => Configured<F, M, C, K>
+// Configuration implementations support the declared parameter domain; the public call
+// signature adds the post-inference constraint. This does not change runtime validation.
+export type ImplementationFactory<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = F extends ArgumentsDependent ? <const A extends F['params']>(...params: A) => Configured<AtArgs<F, A>, M, C, K> : Factory<F, M, C, K>
+export type Factory<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = F extends ArgumentsDependent ? <const A extends F['params']>(...params: A & AcceptedArgs<F, A>) => Configured<AtArgs<F, A>, M, C, K> : F extends Generic<object> ? F['factory'] : (...params: F extends { params: infer P extends unknown[] } ? P : []) => Configured<F, M, C, K>
 export type Docs<F> = { [K in keyof Failures<F>]-?: K extends string ? { description: string } : never }
 type DependentPhase<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = F extends Dependent ? { dependent: () => Impl<F, M, C, K> } : Impl<F, M, C, K>
 /** The optional Fluent override affects types only; execution remains the declared factory. */
 export interface CompleteAuthor<F extends (...args: any[]) => unknown, M extends Mode, S = ReturnType<F>> { build: () => F, fluentOverride: <O extends FluentOverride>() => { build: () => F & FluentMeta<O, S, M> } }
-interface Impl<F extends Spec, M extends Mode, C extends Channel, K extends boolean> { implement: (fn: (ctx: { step: Build<F, M, C, K> }) => Factory<F, M, C, K>) => CompleteAuthor<RegisteredFactory<F, M, C, K>, M, Configured<F, M, C, K>> }
+interface Impl<F extends Spec, M extends Mode, C extends Channel, K extends boolean> { implement: (fn: (ctx: { step: Build<F, M, C, K> }) => ImplementationFactory<F, M, C, K>) => CompleteAuthor<RegisteredFactory<F, M, C, K>, M, Configured<F, M, C, K>> }
 type OutputPhase<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = PolicyOf<F> extends 'own' ? DependentPhase<F, M, C, K> : { failureOutput: (kind: PolicyOf<F>) => DependentPhase<F, M, C, K> }
 type Phase<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = keyof Failures<F> extends never ? OutputPhase<F, M, C, K> : { failureDocs: <D extends Docs<F>>(docs: D & Record<Exclude<keyof D, keyof Failures<F>>, never>) => OutputPhase<F, M, C, K> }
 interface CaseSpec { input: unknown, output: unknown, failures?: object, failureOutput?: never, children?: never, currentInput?: never }

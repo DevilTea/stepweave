@@ -21,7 +21,7 @@ const result = pipeline.execute(4)
 ## Factory signature
 
 ```ts
-<const N extends Numeric>(minimum: N & SingleNumericKind<N>): DependentStep<Bound<GreaterThanContract, { N: N; }>, "sync">
+<const A extends [minimum: number] | [minimum: bigint]>(...params: A & (0 extends 1 & NumericArgsValid<readonly unknown[] & A> ? never : [NumericArgsValid<readonly unknown[] & A>] extends [never] ? never : [NumericArgsValid<readonly unknown[] & A>] extends [true] ? unknown : never)): DependentStep<AtArgs<GreaterThanContract, A>, "sync">
 ```
 
 ## Own failures
