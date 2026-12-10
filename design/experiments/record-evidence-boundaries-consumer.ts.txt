@@ -1,0 +1,250 @@
+import type { Bound, Configured, ErrorOf, Generic, Output, Result, Step } from './index'
+import type { EvidenceOf } from './internal/core'
+import type { FluentOverride, Next } from './internal/pipeline'
+import type { Policy } from './internal/visit'
+import type { Issues, ValidationContract } from './validation-authoring'
+import type { Cause, ChildStep, ValidationChild } from './validation/shared'
+import { expect, it } from 'vitest'
+import { createBuilder, failure, success } from './index'
+import { visitIndexed } from './internal/visit'
+import { literal, number, oneOf, string } from './validation'
+import { createValidationStepFactory, flattenIssues, prependPath } from './validation-authoring'
+import { normalizeValidationChild } from './validation/shared'
+
+type ChildOutput<S> = Output<ChildStep<S>>
+interface Marker<S> { source: S, index: number }
+
+// The first successful insertion owns the key. Native Map implements SameValueZero.
+function claim<K, S>(seen: Map<K, Marker<S>>, key: K, source: S, index: number): Marker<S> | undefined {
+	const first = seen.get(key)
+	if (!first)
+		seen.set(key, { source, index })
+	return first
+}
+function pair<K, V, C>(
+	key: () => Result<K, Issues<C>>,
+	value: () => Result<V, Issues<C>>,
+	policy: Policy,
+): Result<[K, V], Issues<C>> {
+	const k = key()
+	if (!k.ok && policy === 'fail-fast')
+		return k
+	const v = value()
+	if (!k.ok)
+		return v.ok ? k : failure(flattenIssues([k.error, v.error]))
+	return v.ok ? success([k.value, v.value]) : v
+}
+function project<C>(path: readonly PropertyKey[], result: Result<never, Issues<C>>): Result<never, Issues<C>>
+function project<O, C>(path: readonly PropertyKey[], result: Result<O, Issues<C>>): Result<O, Issues<C>>
+function project<O, C>(path: readonly PropertyKey[], result: Result<O, Issues<C>>): Result<O, Issues<C>> {
+	return result.ok ? result : failure(path.reduceRight((issues, key) => prependPath(key, issues), result.error))
+}
+interface RecordShape { readonly key: ValidationChild<PropertyKey>, readonly value: ValidationChild, readonly requiredKeys?: readonly PropertyKey[] }
+type PairKids<K, V, C> = Readonly<{ key: Step<unknown, K, Issues<C>>, value: Step<unknown, V, Issues<C>> }>
+type RequiredPart<K extends PropertyKey> = K extends unknown ? Record<never, never> extends Record<K, never> ? never : K : never
+type Canonical<K extends PropertyKey> = K extends number ? `${K}` : K
+type IsUnion<T, U = T> = T extends unknown ? [U] extends [T] ? false : true : never
+type Concrete<K extends PropertyKey> = [K] extends [never] ? false : [K] extends [RequiredPart<K>] ? true extends IsUnion<K> ? false : true : false
+type ConcreteTuple<A extends readonly PropertyKey[], I extends unknown[] = []> = number extends A['length'] ? false : true extends IsUnion<A> ? false : true extends IsUnion<A['length']> ? false : I['length'] extends A['length'] ? true : Concrete<A[I['length']]> extends true ? ConcreteTuple<A, [...I, unknown]> : false
+type KeyOf<S extends RecordShape> = Extract<ChildOutput<S['key']>, PropertyKey>
+type CheckMembers<S extends RecordShape, A extends readonly PropertyKey[]> = ConcreteTuple<A> extends true ? [Canonical<RequiredPart<KeyOf<S>>>] extends [Canonical<A[number]>] ? [Canonical<A[number]>] extends [Canonical<RequiredPart<KeyOf<S>>>] ? unknown : never : never : never
+type Witness<S extends RecordShape> = S extends { readonly requiredKeys: infer A extends readonly PropertyKey[] } ? CheckMembers<S, A> : EvidenceOf<S['key']> extends { readonly kind: 'stepweave.validation/finite-members', readonly members: infer A extends readonly PropertyKey[] } ? CheckMembers<S, A> : [RequiredPart<KeyOf<S>>] extends [never] ? unknown : never
+
+type RecordOutput<K, V> = Record<Extract<K, PropertyKey>, V>
+interface DuplicateRecordKey<K> { value: object, firstKey: PropertyKey, key: PropertyKey, transformedKey: K, canonicalKey: string | symbol, firstIndex: number, index: number }
+interface RecordFailures<K> { notObject: { value: unknown }, missingKey: { key: PropertyKey }, duplicateTransformedKey: DuplicateRecordKey<K> }
+interface RecordContract extends ValidationContract, Generic<{ K: unknown, V: unknown, C: unknown }> {
+	input: unknown
+	output: RecordOutput<this['generics']['K'], this['generics']['V']>
+	failures: RecordFailures<this['generics']['K']>
+	children: PairKids<this['generics']['K'], this['generics']['V'], this['generics']['C']>
+	factory: <const S extends RecordShape>(shape: S & Witness<S>, policy?: Policy) => RecordStep<S>
+}
+type RecordStep<S extends RecordShape> = Configured<Bound<RecordContract, { K: Extract<ChildOutput<S['key']>, PropertyKey>, V: ChildOutput<S['value']>, C: Cause<S['key'] | S['value']> }>, 'sync'>
+interface RecordFluent extends FluentOverride { method: <const S extends RecordShape>(shape: S & Witness<S>, policy?: Policy) => Next<this, Output<RecordStep<S>>, ErrorOf<RecordStep<S>>> }
+function canonicalKey(key: PropertyKey): string | symbol {
+	if (typeof key !== 'string' && typeof key !== 'symbol' && typeof key !== 'number')
+		throw new TypeError('Invalid record key')
+	return typeof key === 'number' ? String(key) : key
+}
+function keyIssue<C>(source: PropertyKey, issues: Issues<C>): Issues<C> {
+	const [first, ...rest] = prependPath(source, issues)
+	const annotate = (i: typeof first) => ({ ...i, provenance: [{ kind: 'record-key' as const }, ...(i.provenance ?? [])] })
+	return [annotate(first), ...rest.map(annotate)]
+}
+const record = createValidationStepFactory('record-probe', { mode: 'sync' })
+	.description('Record probe')
+	.interfaces<RecordContract>()
+	.failures({ notObject: { description: 'Object expected' }, missingKey: { description: 'Missing record key' }, duplicateTransformedKey: { description: 'Duplicate' } })
+	.implement(({ step }) => <const S extends RecordShape>(shape: S, policy: Policy = 'fail-fast') => {
+		type K = Extract<ChildOutput<S['key']>, PropertyKey>
+		type V = ChildOutput<S['value']>
+		type C = Cause<S['key'] | S['value']>
+		const keyChild = normalizeValidationChild(shape.key)
+		const evidence = keyChild.definition.evidence as { kind: string, members?: readonly PropertyKey[] } | undefined
+		const requiredKeys = [...new Set((shape.requiredKeys ?? (evidence?.kind === 'stepweave.validation/finite-members' ? evidence.members : []) ?? []).map(canonicalKey))]
+		return step<{ K: K, V: V, C: C }>({ children: { key: keyChild, value: normalizeValidationChild(shape.value) } as PairKids<K, V, C>, execute: ({ value, success, fail, failWith, children }) => {
+			if (typeof value !== 'object' || value === null || Array.isArray(value))
+				return fail('notObject', { value })
+			const keys = Reflect.ownKeys(value)
+				.filter(k => Object.prototype.propertyIsEnumerable.call(value, k))
+			const out = {} as RecordOutput<K, V>
+			const seen = new Map<string | symbol, Marker<PropertyKey>>()
+			const encountered = new Set<string | symbol>()
+			const visited = visitIndexed(keys.length, (index) => {
+				const key = keys[index]!
+				const p = pair(() => {
+					const r = children.key(key)
+					if (!r.ok)
+						return failure(keyIssue(key, r.error))
+					encountered.add(canonicalKey(r.value))
+					return r
+				}, () => {
+					if (!Object.hasOwn(value, key))
+						return failure(prependPath(key, fail('missingKey', { key }).error))
+					return project([key], children.value((value as Record<PropertyKey, unknown>)[key]))
+				}, policy)
+				if (!p.ok)
+					return p
+				const [k, next] = p.value
+				const canonical = canonicalKey(k)
+				const first = claim(seen, canonical, key, index)
+				if (first)
+					return failure(keyIssue(key, fail('duplicateTransformedKey', { value, firstKey: first.source, key, transformedKey: k, canonicalKey: canonical, firstIndex: first.index, index }).error))
+				Object.defineProperty(out, canonical, { value: next, enumerable: true, writable: true, configurable: true })
+				return { ok: true, value: undefined } as const
+			}, policy)
+			if (!visited.ok && policy === 'fail-fast')
+				return failWith(flattenIssues(visited.error))
+			const missing = visitIndexed(requiredKeys.length, (index) => {
+				const key = requiredKeys[index]!
+				return encountered.has(key) ? { ok: true, value: undefined } as const : failure(prependPath(key, fail('missingKey', { key }).error))
+			}, policy)
+			if (!visited.ok)
+				return failWith(flattenIssues(missing.ok ? visited.error : [visited.error[0], ...visited.error.slice(1), ...missing.error]))
+			return missing.ok ? success(out) : failWith(flattenIssues(missing.error))
+		} })
+	})
+	.fluent<RecordFluent>()
+	.done()
+
+type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+type Check<T extends true> = T
+const v = createBuilder({ record, number, oneOf, literal, string })
+it('exhaustive record output with witness, including transformed keys', () => {
+	const key = v.string()
+		.transform(s => s.toLowerCase())
+		.oneOf('a', 'b')
+	const p = v.record({ key, value: v.number() })
+	type _O = Check<Eq<Extract<ReturnType<typeof p.execute>, { ok: true }>['value'], Record<'a' | 'b', number>>>
+	expect(p.execute({ A: 1, B: 2 }))
+		.toEqual(success({ a: 1, b: 2 }))
+	expect(p.execute({ A: 1 }))
+		.toEqual(failure([{ path: ['b'], cause: { code: 'missingKey', payload: { key: 'b' } } }]))
+	expect(p.execute({}))
+		.toEqual(failure([{ path: ['a'], cause: { code: 'missingKey', payload: { key: 'a' } } }]))
+	expect(p.execute({ A: 1, B: 2, C: 3 }).ok)
+		.toBe(false)
+	const direct = record({ key: literal('a'), value: number() })
+	type _D = Check<Eq<Output<typeof direct>, Record<'a', number>>>
+	expect(direct.run(success({})).ok)
+		.toBe(false)
+})
+it('open record and mixed domain', () => {
+	const p = v.record({ key: v.string(), value: v.number() })
+	type _O = Check<Eq<Extract<ReturnType<typeof p.execute>, { ok: true }>['value'], Record<string, number>>>
+	expect(p.execute({}))
+		.toEqual(success({}))
+	const r = p.execute({ ['__proto__']: 1 })
+	expect(r.ok && Object.getPrototypeOf(r.value))
+		.toBe(Object.prototype)
+	expect(r.ok && Object.hasOwn(r.value, '__proto__'))
+		.toBe(true)
+	const key = v.string()
+		.transform(s => s === 'id' ? 'id' as const : `data-${s}` as const)
+	const m = v.record({ key, value: v.number(), requiredKeys: ['id'] })
+	type _M = Check<Eq<Extract<ReturnType<typeof m.execute>, { ok: true }>['value'], Record<'id' | `data-${string}`, number>>>
+	expect(m.execute({ x: 1 }).ok)
+		.toBe(false)
+	expect(m.execute({ id: 1, x: 2 }))
+		.toEqual(success({ 'id': 1, 'data-x': 2 }))
+})
+it('numeric aliases and immutable witness', () => {
+	const key = v.string()
+		.transform(s => s === 'x' ? 1 as const : '1' as const)
+	const p = v.record({ key, value: v.number(), requiredKeys: [1] })
+	type _O = Check<Eq<Extract<ReturnType<typeof p.execute>, { ok: true }>['value'], Record<1 | '1', number>>>
+	expect(p.execute({ x: 1 }))
+		.toEqual(success({ 1: 1 }))
+	expect(p.execute({ x: 1, y: 2 }).ok)
+		.toBe(false)
+	const keys: ['a', 'b'] = ['a', 'b']
+	const q = v.record({ key: v.oneOf('a', 'b'), value: v.number(), requiredKeys: keys })
+	keys.pop()
+	expect(q.execute({ a: 1 }).ok)
+		.toBe(false)
+})
+it('rejects incomplete and non-concrete witnesses at compile time', () => {
+	if (false) {
+		const key = v.oneOf('a', 'b')
+		// @ts-expect-error arbitrary transform clears tail evidence
+		v.record({ key: key.transform(x => x), value: v.number() })
+		// @ts-expect-error missing b
+		record({ key, value: v.number(), requiredKeys: ['a'] })
+		// @ts-expect-error extra c
+		v.record({ key, value: v.number(), requiredKeys: ['a', 'b', 'c'] })
+		const either = 'a' as 'a' | 'b'
+		// @ts-expect-error one value cannot represent both required members
+		v.record({ key, value: v.number(), requiredKeys: [either] })
+		const list: ('a' | 'b')[] = ['a', 'b']
+		// @ts-expect-error unknown tuple width
+		v.record({ key, value: v.number(), requiredKeys: list })
+		const eitherList = ['a'] as ['a'] | ['b']
+		// @ts-expect-error union of tuples is not an exhaustive witness
+		v.record({ key, value: v.number(), requiredKeys: eitherList })
+		// @ts-expect-error finite output from arbitrary transform needs witness
+		v.record({ key: v.string()
+			.transform(() => 'x' as const), value: v.number() })
+	}
+})
+
+it('collects missing destinations without duplicating failed values or inheriting keys', () => {
+	const p = v.record({ key: v.oneOf('a', 'b'), value: v.number(), requiredKeys: ['a', 'b'] }, 'collect-all')
+	expect(p.execute({ a: 'invalid' }))
+		.toEqual(failure([
+			{ path: ['a'], cause: { code: 'notNumber', payload: { value: 'invalid' } } },
+			{ path: ['b'], cause: { code: 'missingKey', payload: { key: 'b' } } },
+		]))
+	const q = v.record({ key: v.oneOf('toString'), value: v.number(), requiredKeys: ['toString'] })
+	expect(q.execute({}).ok)
+		.toBe(false)
+	expect(q.execute({ toString: 1 }))
+		.toEqual(success({ toString: 1 }))
+})
+
+it('validates actual terminal domains, invalidates later steps, rejects ambiguous members', () => {
+	const key = v.string()
+		.oneOf('a', 'b')
+	const p = v.record({ key, value: v.number() })
+	expect(p.execute({ a: 1 }).ok)
+		.toBe(false)
+	expect(p.execute({ a: 1, b: 2 }))
+		.toEqual(success({ a: 1, b: 2 }))
+	// The earlier shared pipeline is unaffected by creating a branch.
+	const changed = key.transform(x => x === 'a' ? 'c' as const : 'd' as const)
+	expect(changed.definition.steps.at(-1)?.evidence)
+		.toBeUndefined()
+	expect(key.definition.steps.at(-1)?.evidence)
+		.toEqual({ kind: 'stepweave.validation/finite-members', members: ['a', 'b'] })
+	if (false) {
+		// @ts-expect-error tail cannot prove earlier narrower output equals full member set
+		v.record({ key: v.literal('a')
+			.oneOf('a', 'b'), value: v.number() })
+		// @ts-expect-error one argument with a union type is not a complete member tuple
+		v.record({ key: v.oneOf('a' as 'a' | 'b'), value: v.number() })
+		// @ts-expect-error widened terminal arg is not a concrete domain
+		v.record({ key: v.oneOf('a' as string), value: v.number() })
+		// @ts-expect-error transform clears prior evidence
+		v.record({ key: changed, value: v.number() })
+	}
+})
