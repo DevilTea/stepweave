@@ -85,6 +85,57 @@
   },
   {
     "domain": "validation",
+    "group": "date",
+    "name": "after",
+    "mode": "sync",
+    "description": "Strictly after the configured Date.",
+    "ownFailures": {
+      "notAfter": {
+        "description": "Expected date after bound"
+      }
+    },
+    "signatures": [
+      "(bound: Date): DependentStep<AfterContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "date",
+    "name": "before",
+    "mode": "sync",
+    "description": "Strictly before the configured Date.",
+    "ownFailures": {
+      "notBefore": {
+        "description": "Expected date before bound"
+      }
+    },
+    "signatures": [
+      "(bound: Date): DependentStep<BeforeContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "date",
+    "name": "date",
+    "mode": "sync",
+    "description": "Validate a genuine and valid Date.",
+    "ownFailures": {
+      "notDate": {
+        "description": "Expected Date"
+      },
+      "invalidDate": {
+        "description": "Expected valid Date"
+      }
+    },
+    "signatures": [
+      "(): Step<unknown, Date, Issues<Own<{ notDate: { value: unknown; }; invalidDate: { value: Date; }; }>>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
     "group": "length",
     "name": "length",
     "mode": "sync",

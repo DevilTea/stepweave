@@ -41,6 +41,23 @@
     "text": "validation",
     "items": [
       {
+        "text": "date",
+        "items": [
+          {
+            "text": "after",
+            "link": "/reference/validation/date/after"
+          },
+          {
+            "text": "before",
+            "link": "/reference/validation/date/before"
+          },
+          {
+            "text": "date",
+            "link": "/reference/validation/date/date"
+          }
+        ]
+      },
+      {
         "text": "length",
         "items": [
           {

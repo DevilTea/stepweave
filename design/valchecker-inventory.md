@@ -87,3 +87,5 @@ LR1–LR3 migrate seven additional measurement units and revise the existing min
 For each group, record source revision, behavior and edge cases from source and tests, candidate name, success output, own failure codes/payload, child roles, dependent/generic/overload requirements, intentional differences and verification plan. Only accepted contracts become canonical decisions.
 
 - TT1–TT3 migrate the five remaining legacy string transforms: toLowercase, toNormalized → normalize, toSplit → split, toTrimmedEnd → trimEnd and toTrimmedStart → trimStart. RegExp split snapshots configuration and corrects the legacy string[] declaration for unmatched capture groups.
+
+- DT1–DT3 migrate date, isAfter → after and isBefore → before. The genuine Date brand check is independent of realm; invalid bounds are configuration errors rather than permanently failing schemas, and captured bounds are represented by immutable epoch numbers.
