@@ -186,12 +186,20 @@
             "link": "/reference/validation/structures/array"
           },
           {
+            "text": "map",
+            "link": "/reference/validation/structures/map"
+          },
+          {
             "text": "object",
             "link": "/reference/validation/structures/object"
           },
           {
             "text": "record",
             "link": "/reference/validation/structures/record"
+          },
+          {
+            "text": "set",
+            "link": "/reference/validation/structures/set"
           },
           {
             "text": "tuple",

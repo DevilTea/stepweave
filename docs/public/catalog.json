@@ -553,6 +553,28 @@
   {
     "domain": "validation",
     "group": "structures",
+    "name": "map",
+    "mode": "sync",
+    "description": "Validate Map keys and values",
+    "ownFailures": {
+      "notMap": {
+        "description": "Expected Map"
+      },
+      "duplicateTransformedKey": {
+        "description": "Duplicate transformed Map key"
+      }
+    },
+    "signatures": [
+      "<const S extends PairShape>(shape: S, policy?: Policy | undefined): Step<unknown, Map<Output<ChildStep<S[\"key\"]>>, Output<ChildStep<S[\"value\"]>>>, Issues<Causes<Bound<MapContract, { K: Output<ChildStep<S[\"key\"]>>; V: Output<ChildStep<S[\"value\"]>>; C: IssueCause<ErrorOf<ChildStep<S[\"key\"]>>> | IssueCause<ErrorOf<ChildStep<S[\"value\"]>>>; }>>>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": [
+      "key",
+      "value"
+    ]
+  },
+  {
+    "domain": "validation",
+    "group": "structures",
     "name": "object",
     "mode": "sync",
     "description": "Validate declared own properties",
@@ -594,6 +616,27 @@
     "representativeChildRoles": [
       "key",
       "value"
+    ]
+  },
+  {
+    "domain": "validation",
+    "group": "structures",
+    "name": "set",
+    "mode": "sync",
+    "description": "Validate Set items",
+    "ownFailures": {
+      "notSet": {
+        "description": "Expected Set"
+      },
+      "duplicateTransformedItem": {
+        "description": "Duplicate transformed Set item"
+      }
+    },
+    "signatures": [
+      "<const S extends ValidationChild>(item: S, policy?: Policy | undefined): Step<unknown, Set<Output<ChildStep<S>>>, Issues<Causes<Bound<SetContract, { O: Output<ChildStep<S>>; C: IssueCause<ErrorOf<ChildStep<S>>>; }>>>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": [
+      "item"
     ]
   },
   {

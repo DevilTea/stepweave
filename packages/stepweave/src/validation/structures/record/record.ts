@@ -1,37 +1,17 @@
-import type { Bound, Configured, ErrorOf, Generic, Output, Result, Step } from '../../../index'
+import type { Bound, Configured, ErrorOf, Generic, Output, Step } from '../../../index'
 import type { EvidenceOf } from '../../../internal/core'
 import type { FluentOverride, Next } from '../../../internal/pipeline'
 import type { Policy } from '../../../internal/visit'
 import type { Issues, ValidationContract } from '../../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
-import { failure, success } from '../../../index'
+import type { Marker } from '../shared'
+import { failure } from '../../../index'
 import { visitIndexed } from '../../../internal/visit'
 import { createValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
+import { claim, pair } from '../shared'
 
 type ChildOutput<S> = Output<ChildStep<S>>
-interface Marker<S> { source: S, index: number }
-
-// The first successful insertion owns the key. Native Map implements SameValueZero.
-function claim<K, S>(seen: Map<K, Marker<S>>, key: K, source: S, index: number): Marker<S> | undefined {
-	const first = seen.get(key)
-	if (!first)
-		seen.set(key, { source, index })
-	return first
-}
-function pair<K, V, C>(
-	key: () => Result<K, Issues<C>>,
-	value: () => Result<V, Issues<C>>,
-	policy: Policy,
-): Result<[K, V], Issues<C>> {
-	const k = key()
-	if (!k.ok && policy === 'fail-fast')
-		return k
-	const v = value()
-	if (!k.ok)
-		return v.ok ? k : failure(flattenIssues([k.error, v.error]))
-	return v.ok ? success([k.value, v.value]) : v
-}
 interface RecordShape { readonly key: ValidationChild<PropertyKey>, readonly value: ValidationChild, readonly requiredKeys?: readonly PropertyKey[] }
 type PairKids<K, V, C> = Readonly<{ key: Step<unknown, K, Issues<C>>, value: Step<unknown, V, Issues<C>> }>
 type RequiredPart<K extends PropertyKey> = K extends unknown ? Record<never, never> extends Record<K, never> ? never : K : never
