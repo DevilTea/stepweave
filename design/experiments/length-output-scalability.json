@@ -1,0 +1,377 @@
+{
+	"boundary": {
+		"compiler": "6.0.3",
+		"node": "v24.20.0",
+		"cases": [
+			{
+				"name": "tuple-50",
+				"types": 5267,
+				"instantiations": 10921,
+				"memoryKiB": 79446,
+				"checkSeconds": 0.13
+			},
+			{
+				"name": "fluent-50",
+				"types": 2961,
+				"instantiations": 6629,
+				"memoryKiB": 73949,
+				"checkSeconds": 0.13
+			},
+			{
+				"name": "distinct-tuple-50",
+				"types": 18205,
+				"instantiations": 38976,
+				"memoryKiB": 103939,
+				"checkSeconds": 0.3
+			},
+			{
+				"name": "distinct-fluent-50",
+				"types": 18380,
+				"instantiations": 49727,
+				"memoryKiB": 105272,
+				"checkSeconds": 0.32
+			},
+			{
+				"name": "tuple-200",
+				"types": 45017,
+				"instantiations": 60421,
+				"memoryKiB": 123160,
+				"checkSeconds": 0.27
+			},
+			{
+				"name": "fluent-200",
+				"types": 2961,
+				"instantiations": 6629,
+				"memoryKiB": 78220,
+				"checkSeconds": 0.15
+			},
+			{
+				"name": "distinct-tuple-200",
+				"types": 98005,
+				"instantiations": 176526,
+				"memoryKiB": 196882,
+				"checkSeconds": 0.81
+			},
+			{
+				"name": "distinct-fluent-200",
+				"types": 66830,
+				"instantiations": 188027,
+				"memoryKiB": 171875,
+				"checkSeconds": 0.81
+			},
+			{
+				"name": "object-200",
+				"types": 60112,
+				"instantiations": 154211,
+				"memoryKiB": 191484,
+				"checkSeconds": 0.75
+			},
+			{
+				"name": "union-200",
+				"types": 60310,
+				"instantiations": 151258,
+				"memoryKiB": 182037,
+				"checkSeconds": 0.74
+			},
+			{
+				"name": "validation-tuple-200",
+				"types": 60560,
+				"instantiations": 156159,
+				"memoryKiB": 157058,
+				"checkSeconds": 0.78
+			},
+			{
+				"name": "tuple-spread-80",
+				"types": 77362,
+				"instantiations": 262971,
+				"memoryKiB": 208721,
+				"checkSeconds": 0.99
+			},
+			{
+				"name": "nested-50",
+				"types": 3603,
+				"instantiations": 12872,
+				"memoryKiB": 89907,
+				"checkSeconds": 0.17
+			},
+			{
+				"name": "factory-author-16",
+				"types": 1589,
+				"instantiations": 5200,
+				"memoryKiB": 71677,
+				"checkSeconds": 0.11
+			},
+			{
+				"name": "factory-registry-16",
+				"types": 3514,
+				"instantiations": 19400,
+				"memoryKiB": 88817,
+				"checkSeconds": 0.2
+			},
+			{
+				"name": "factory-author-128",
+				"types": 9205,
+				"instantiations": 38912,
+				"memoryKiB": 107853,
+				"checkSeconds": 0.32
+			},
+			{
+				"name": "factory-registry-128",
+				"types": 17850,
+				"instantiations": 384296,
+				"memoryKiB": 140719,
+				"checkSeconds": 0.84
+			}
+		]
+	},
+	"optimistic": {
+		"compiler": "6.0.3",
+		"node": "v24.20.0",
+		"cases": [
+			{
+				"name": "tuple-50",
+				"types": 5267,
+				"instantiations": 10921,
+				"memoryKiB": 79302,
+				"checkSeconds": 0.13
+			},
+			{
+				"name": "fluent-50",
+				"types": 2961,
+				"instantiations": 6629,
+				"memoryKiB": 74061,
+				"checkSeconds": 0.13
+			},
+			{
+				"name": "distinct-tuple-50",
+				"types": 18205,
+				"instantiations": 38976,
+				"memoryKiB": 103860,
+				"checkSeconds": 0.3
+			},
+			{
+				"name": "distinct-fluent-50",
+				"types": 18380,
+				"instantiations": 49727,
+				"memoryKiB": 105317,
+				"checkSeconds": 0.32
+			},
+			{
+				"name": "tuple-200",
+				"types": 45017,
+				"instantiations": 60421,
+				"memoryKiB": 123391,
+				"checkSeconds": 0.26
+			},
+			{
+				"name": "fluent-200",
+				"types": 2961,
+				"instantiations": 6629,
+				"memoryKiB": 78028,
+				"checkSeconds": 0.15
+			},
+			{
+				"name": "distinct-tuple-200",
+				"types": 98005,
+				"instantiations": 176526,
+				"memoryKiB": 196268,
+				"checkSeconds": 0.81
+			},
+			{
+				"name": "distinct-fluent-200",
+				"types": 66830,
+				"instantiations": 188027,
+				"memoryKiB": 171936,
+				"checkSeconds": 0.8
+			},
+			{
+				"name": "object-200",
+				"types": 60112,
+				"instantiations": 154211,
+				"memoryKiB": 190886,
+				"checkSeconds": 0.75
+			},
+			{
+				"name": "union-200",
+				"types": 60310,
+				"instantiations": 151258,
+				"memoryKiB": 181966,
+				"checkSeconds": 0.73
+			},
+			{
+				"name": "validation-tuple-200",
+				"types": 60560,
+				"instantiations": 156159,
+				"memoryKiB": 155535,
+				"checkSeconds": 0.76
+			},
+			{
+				"name": "tuple-spread-80",
+				"types": 77362,
+				"instantiations": 262971,
+				"memoryKiB": 209901,
+				"checkSeconds": 0.99
+			},
+			{
+				"name": "nested-50",
+				"types": 3603,
+				"instantiations": 12872,
+				"memoryKiB": 90100,
+				"checkSeconds": 0.17
+			},
+			{
+				"name": "factory-author-16",
+				"types": 1589,
+				"instantiations": 5200,
+				"memoryKiB": 70399,
+				"checkSeconds": 0.11
+			},
+			{
+				"name": "factory-registry-16",
+				"types": 3514,
+				"instantiations": 19400,
+				"memoryKiB": 88868,
+				"checkSeconds": 0.19
+			},
+			{
+				"name": "factory-author-128",
+				"types": 9205,
+				"instantiations": 38912,
+				"memoryKiB": 89767,
+				"checkSeconds": 0.33
+			},
+			{
+				"name": "factory-registry-128",
+				"types": 17850,
+				"instantiations": 384296,
+				"memoryKiB": 176352,
+				"checkSeconds": 0.87
+			}
+		]
+	},
+	"denseSpread": {
+		"compiler": "6.0.3",
+		"node": "v24.20.0",
+		"cases": [
+			{
+				"name": "tuple-50",
+				"types": 5267,
+				"instantiations": 10921,
+				"memoryKiB": 79381,
+				"checkSeconds": 0.13
+			},
+			{
+				"name": "fluent-50",
+				"types": 2961,
+				"instantiations": 6629,
+				"memoryKiB": 73929,
+				"checkSeconds": 0.13
+			},
+			{
+				"name": "distinct-tuple-50",
+				"types": 18205,
+				"instantiations": 38976,
+				"memoryKiB": 104141,
+				"checkSeconds": 0.31
+			},
+			{
+				"name": "distinct-fluent-50",
+				"types": 18380,
+				"instantiations": 49727,
+				"memoryKiB": 105319,
+				"checkSeconds": 0.31
+			},
+			{
+				"name": "tuple-200",
+				"types": 45017,
+				"instantiations": 60421,
+				"memoryKiB": 123137,
+				"checkSeconds": 0.27
+			},
+			{
+				"name": "fluent-200",
+				"types": 2961,
+				"instantiations": 6629,
+				"memoryKiB": 78221,
+				"checkSeconds": 0.15
+			},
+			{
+				"name": "distinct-tuple-200",
+				"types": 98005,
+				"instantiations": 176526,
+				"memoryKiB": 195854,
+				"checkSeconds": 0.81
+			},
+			{
+				"name": "distinct-fluent-200",
+				"types": 66830,
+				"instantiations": 188027,
+				"memoryKiB": 171964,
+				"checkSeconds": 0.81
+			},
+			{
+				"name": "object-200",
+				"types": 60112,
+				"instantiations": 154211,
+				"memoryKiB": 190965,
+				"checkSeconds": 0.76
+			},
+			{
+				"name": "union-200",
+				"types": 60310,
+				"instantiations": 151258,
+				"memoryKiB": 182020,
+				"checkSeconds": 0.73
+			},
+			{
+				"name": "validation-tuple-200",
+				"types": 60560,
+				"instantiations": 156159,
+				"memoryKiB": 155664,
+				"checkSeconds": 0.77
+			},
+			{
+				"name": "tuple-spread-80",
+				"types": 77371,
+				"instantiations": 263627,
+				"memoryKiB": 210958,
+				"checkSeconds": 1
+			},
+			{
+				"name": "nested-50",
+				"types": 3603,
+				"instantiations": 12872,
+				"memoryKiB": 90121,
+				"checkSeconds": 0.17
+			},
+			{
+				"name": "factory-author-16",
+				"types": 1589,
+				"instantiations": 5200,
+				"memoryKiB": 75669,
+				"checkSeconds": 0.11
+			},
+			{
+				"name": "factory-registry-16",
+				"types": 3514,
+				"instantiations": 19400,
+				"memoryKiB": 88903,
+				"checkSeconds": 0.2
+			},
+			{
+				"name": "factory-author-128",
+				"types": 9205,
+				"instantiations": 38912,
+				"memoryKiB": 89806,
+				"checkSeconds": 0.33
+			},
+			{
+				"name": "factory-registry-128",
+				"types": 17850,
+				"instantiations": 384296,
+				"memoryKiB": 176610,
+				"checkSeconds": 0.87
+			}
+		]
+	}
+}

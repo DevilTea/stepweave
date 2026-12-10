@@ -10,6 +10,8 @@ The default policy is fail-fast; collect-all visits all segments in configuratio
 
 Accepts owned synchronous unknown-input validation Steps and configured Pipelines; no implicit async or callback form. Invalid configuration or a spread returning a non-array despite its type throws TypeError. Configuration widths and child references are captured once; raw Definition params retain the usual nested-reference semantics. Multiple unbounded output spans widen where TypeScript cannot express separate variadic boundaries.
 
+The `take` property may be omitted when the child exposes a usable input-boundary contract. Fixed tuples and array pipelines refined by `length(n)` supply numeric widths; a clean array pipeline supplies rest. Subsequent ordinary success transforms retain an already-established fixed input width, but interrupt length-preserving refinement. Recovery and raw-result operations erase the original boundary. An explicit width always wins. Two statically definite rest segments are rejected by the factory and fluent signatures; dynamic widths are still checked at configuration. Exact numeric width inference is budgeted; runtime widths remain exact even when their type widens to number.
+
 **Execution mode:** sync
 
 ## Usage
@@ -22,9 +24,9 @@ const v = createBuilder({ array, boolean, literal, string, tuple })
 const a = v.tuple([v.literal(1), v.literal(2)])
 const b = v.tuple([v.literal(3), v.literal(4)])
 const pipeline = v.tuple([
-	{ spread: a, take: 2 },
-	{ spread: v.array(v.boolean()), take: 'rest' },
-	{ spread: b, take: 2 },
+	{ spread: a },
+	{ spread: v.array(v.boolean()) },
+	{ spread: b },
 	v.string(),
 ])
 const result = pipeline.execute([1, 2, true, 3, 4, 'x'])
@@ -33,7 +35,7 @@ const result = pipeline.execute([1, 2, true, 3, 4, 'x'])
 ## Factory signature
 
 ```ts
-<const S extends Elements>(config: S, policy?: Policy | undefined): Step<unknown, TupleOutput<S>, Issues<Causes<Bound<TupleContract, { O: TupleOutput<S>; C: IssueCause<ErrorOf<ChildStep<Kids<S[number]>>>>; }>>>, "sync">
+<const S extends Elements>(config: S, ...policy: Policies<S>): Step<unknown, TupleOutput<S>, Issues<Causes<Bound<TupleContract, { O: TupleOutput<S>; C: IssueCause<ErrorOf<ChildStep<Kids<S[number]>>>>; W: Width<S>; }>>>, "sync", { readonly kind: "local"; readonly terminal: TupleEvidence<(number | "rest") & Width<S>>; }, { initial: { readonly kind: "stepweave.validation/segment-width"; readonly take: (number | "rest") & Width<S>; }; refined: unknown; relation: unknown; clean: true; }>
 ```
 
 ## Own failures

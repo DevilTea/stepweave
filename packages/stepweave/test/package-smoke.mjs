@@ -81,6 +81,15 @@ try {
 		snippets.push(snippet)
 	}
 	compile(...snippets)
+	// Contextual inference uses stricter consumer options to discriminate sparse array types.
+	for (const name of ['collection-evidence', 'custom-evidence']) {
+		const file = `${name}.mts`
+		copyFileSync(join(directory, 'test/consumers', file), join(work, file))
+		if (!runtimeOnly)
+			run(process.execPath, [tsc, '--ignoreConfig', '--strict', '--noUncheckedIndexedAccess', '--exactOptionalPropertyTypes', '--noEmit', '--target', 'es2022', '--module', 'nodenext', file])
+		run(process.execPath, [file])
+	}
+
 	process.stdout.write(`Verified ${examples.length} documentation examples against exact tarball.\n`)
 
 	writeFileSync(join(work, 'core.mts'), `

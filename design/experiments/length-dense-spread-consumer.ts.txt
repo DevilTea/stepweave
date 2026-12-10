@@ -1,0 +1,29 @@
+import {createBuilder,createPipeline,success} from 'stepweave'
+import {array,length,number,string,tuple} from 'stepweave/validation'
+type Eq<A,B> = (<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2) ? true : false
+type Check<T extends true> = T
+type Out<P extends {execute: (...a:any[])=>any}> = Extract<ReturnType<P['execute']>,{ok:true}>['value']
+const v=createBuilder({array,length,number,string,tuple})
+const pair=v.array(v.number()).length(2)
+type Pair=Out<typeof pair>
+type _Pair=Check<Eq<Pair,number[] & {length:2}>>
+const p=v.tuple([{spread:pair},v.string()])
+type P=Out<typeof p>
+type _P=Check<Eq<P,[number,number,string]>>
+const q=v.tuple([{spread:createPipeline({mode:'sync',steps:[array(number()),length(2)]})},v.string()])
+type _Q=Check<Eq<Out<typeof q>,[number,number,string]>>
+const nested=v.tuple([{spread:v.use(pair.asStep())},v.string()])
+type _Nested=Check<Eq<Out<typeof nested>,[number,number,string]>>
+const transformed=pair.transform(xs=>new Array<number>(xs.length)).length(2)
+const ambiguous=v.tuple([{spread:transformed},v.string()])
+type _Ambiguous=Check<Eq<Out<typeof ambiguous>,[...number[],string]>>
+const raw=length(2).run(success(new Array<number>(2)))
+if(raw.ok) {
+  const known:2=raw.value.length
+  // @ts-expect-error length alone does not establish presence
+  const invalid:number=raw.value[0]
+}
+const result=p.execute([1,2,'x'])
+if(!result.ok || JSON.stringify(result.value)!=='[1,2,"x"]') throw new Error('dense fixed spread mismatch')
+const sparseResult=ambiguous.execute([1,2,'x'])
+if(!sparseResult.ok || sparseResult.value[0]!==undefined || sparseResult.value[1]!==undefined) throw new Error('density barrier was not exercised')

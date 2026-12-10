@@ -5,8 +5,10 @@ import { createValidationStepFactory } from '../../../validation-authoring'
 import { requirePrimitive } from '../shared'
 
 interface OneOfFailure<V, E> { notOneOf: { value: V, expectedValues: readonly E[] } }
+interface FiniteMembers<A> { readonly kind: 'stepweave.validation/finite-members', readonly members: A }
 interface OneOfContract extends ValidationContract, Dependent, ArgumentsDependent {
 	params: [first: Primitive, ...rest: Primitive[]]
+	readonly evidence: FiniteMembers<this['args']>
 	input: unknown
 	output: Narrow<this['currentInput'], this['args'][number]>
 	failures: OneOfFailure<this['currentInput'], this['args'][number]>
@@ -21,6 +23,6 @@ export const oneOf = /* @__PURE__ */ createValidationStepFactory('oneOf', { mode
 			throw new TypeError('At least one value required')
 		for (const expected of args) requirePrimitive(expected)
 		const expectedValues = Object.freeze(args)
-		return step<A>(({ value, success, fail }) => expectedValues.some(expected => Object.is(value, expected)) ? success(value as Parameters<typeof success>[0]) : fail('notOneOf', { value, expectedValues }))
+		return step<A>({ evidence: Object.freeze({ kind: 'stepweave.validation/finite-members', members: expectedValues }), execute: ({ value, success, fail }) => expectedValues.some(expected => Object.is(value, expected)) ? success(value as Parameters<typeof success>[0]) : fail('notOneOf', { value, expectedValues }) })
 	})
 	.done()

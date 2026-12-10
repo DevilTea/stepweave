@@ -12,7 +12,7 @@ const compiler = require.resolve('typescript/bin/tsc')
 const compilerVersion = JSON.parse(readFileSync(require.resolve('typescript/package.json'), 'utf8')).version
 const prelude = `
 import {createPipeline,createBuilder,createStepFactory,type Output} from 'stepweave'
-import {string,minLength,literal,object,array,union,tuple} from 'stepweave/validation'
+import {string,minLength,length,literal,object,array,union,tuple,number,record,oneOf} from 'stepweave/validation'
 import {trim} from 'stepweave/steps'
 type Eq<A,B>=(<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2)?true:false
 type Check<T extends true>=T
@@ -68,6 +68,19 @@ type FailureAssert=Check<Eq<Errors,${repeat(size, i => `'e${i}'`)
 `)
 }
 
+const lengthCases = {
+	'length-fluent-200': `const p=v.array(v.number())${'.length(dynamic)'.repeat(199)}.length(2)\ntype A=Check<Out<typeof p>['length'] extends 2?true:false>`,
+	'length-direct-200': `const p=createPipeline({mode:'sync',steps:[array(number()),${'length(dynamic),'.repeat(199)}length(2)]})\ntype A=Check<Out<typeof p>['length'] extends 2?true:false>`,
+	'length-union-64': `declare const u:${repeat(64, i => i + 1)
+		.join('|')}\nconst p=v.array(v.number()).length(u)\ntype A=Check<Out<typeof p>['length'] extends typeof u?true:false>`,
+	'length-spread-80': `const p=v.tuple([${repeat(80, () => '{spread:v.array(v.number()).length(2)}')
+		.join(',')}])\ntype A=Check<Out<typeof p>['length'] extends 160?true:false>`,
+}
+for (const [name, source] of Object.entries(lengthCases)) {
+	cases.set(name, `const v=createBuilder({array,number,length,tuple})\ndeclare const dynamic:number\ntype Out<P extends {execute:(...a:any[])=>any}>=Extract<ReturnType<P['execute']>,{ok:true}>['value']\n${source}`)
+}
+const keys = repeat(80, i => JSON.stringify(`k${i}`))
+cases.set('record-finite-80', `const p=record({key:oneOf(${keys.join(',')}),value:number()})\ntype Assert=Check<Eq<Output<typeof p>,Record<${keys.join('|')},number>>>`)
 const metrics = []
 function metric(output, name, suffix = '') {
 	const match = output.match(new RegExp(`^${name}:\\s+([\\d.]+)${suffix}\\s*$`, 'm'))

@@ -1,0 +1,53 @@
+type Eq<A,B> = (<T>()=>T extends A ? 1:2) extends (<T>()=>T extends B ? 1:2) ? true:false
+type Assert<T extends true> = T
+type RequiredPart<K extends PropertyKey> = K extends unknown ? {} extends Record<K, never> ? never : K : never
+declare const unique: unique symbol
+type Brand = string & { readonly __brand: unique symbol }
+type Cases = [Assert<Eq<RequiredPart<string>,never>>,Assert<Eq<RequiredPart<number>,never>>,Assert<Eq<RequiredPart<symbol>,never>>,Assert<Eq<RequiredPart<'a'|'b'>,'a'|'b'>>,Assert<Eq<RequiredPart<`data-${string}`>,never>>,Assert<Eq<RequiredPart<'a'|`data-${string}`>,'a'>>,Assert<Eq<RequiredPart<typeof unique>,typeof unique>>,Assert<Eq<RequiredPart<1|'1'>,1|'1'>>,Assert<Eq<RequiredPart<Brand>,never>>,Assert<Eq<RequiredPart<never>,never>>]
+const a: Record<'a'|'b', number> = {a:1,b:2}
+// @ts-expect-error missing finite key
+const b: Record<'a'|'b', number> = {a:1}
+const c: Record<string, number> = {}
+const d: Record<number, number> = {'1':1,'-2':2,'1.5':3,'NaN':4,'Infinity':5}
+// @ts-expect-error noncanonical numeric key
+const e: Record<number, number> = {'01':1}
+// @ts-expect-error a mixed key still required
+const f: Record<'a'|`data-${string}`, number> = {'data-x':1}
+const extras = {a:1,b:2,c:'other'}
+const g: Record<'a'|'b',number> = extras
+
+type IsUnion<T, U=T> = T extends unknown ? [U] extends [T] ? false : true : never
+type Concrete<K extends PropertyKey> = [K] extends [never] ? false : [K] extends [RequiredPart<K>] ? true extends IsUnion<K> ? false : true : false
+type ConcreteTuple<A extends readonly PropertyKey[]> = A extends readonly [] ? true : A extends readonly [infer H extends PropertyKey, ...infer T extends readonly PropertyKey[]] ? Concrete<H> extends true ? ConcreteTuple<T> : false : false
+type CheckWitness<K extends PropertyKey,A extends readonly PropertyKey[]> = ConcreteTuple<A> extends true ? [RequiredPart<K>] extends [A[number]] ? [A[number]] extends [RequiredPart<K>] ? unknown : never : never : never
+// Model the public gate separately from the configured factory implementation.
+declare function finite<const A extends readonly PropertyKey[]>(keys: A & (ConcreteTuple<A> extends true ? unknown : never)): Record<A[number], number>
+declare function open<K extends PropertyKey>(key: () => K, ...gate: [RequiredPart<K>] extends [never] ? [] : [never]): Record<K,number>
+declare function witnessed<K extends PropertyKey,const A extends readonly PropertyKey[]>(key: () => K, requiredKeys: A & CheckWitness<NoInfer<K>, A>): Record<K,number>
+const finiteResult = finite(['a','b'])
+type ExactFinite = Assert<Eq<typeof finiteResult,Record<'a'|'b',number>>>
+const openResult = open((): string => '')
+type ExactOpen = Assert<Eq<typeof openResult,Record<string,number>>>
+const mixedResult = witnessed((): 'a'|`data-${string}` => 'a',['a'])
+type ExactMixed = Assert<Eq<typeof mixedResult,Record<'a'|`data-${string}`,number>>>
+// @ts-expect-error missing both keys
+witnessed((): 'a'|'b' => 'a',[])
+// @ts-expect-error missing b
+witnessed((): 'a'|'b' => 'a',['a'])
+// @ts-expect-error extra key
+witnessed((): 'a'|'b' => 'a',['a','b','c'])
+declare const either: 'a'|'b'
+// @ts-expect-error a runtime value is not a proof of both members
+finite([either])
+// @ts-expect-error a runtime value is not a proof of both members
+witnessed((): 'a'|'b' => 'a',[either])
+declare const widened: string
+// @ts-expect-error a broad string isn't a finite witness
+finite([widened])
+declare const list: ('a'|'b')[]
+// @ts-expect-error length not known
+finite(list)
+// @ts-expect-error cannot omit witness merely by returning a finite type
+open((): 'a'|'b' => 'a')
+// @ts-expect-error cannot omit mixed finite part
+open((): 'a'|`data-${string}` => 'a')

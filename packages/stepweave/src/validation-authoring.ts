@@ -1,8 +1,8 @@
-import type { ArgumentsDependent, AtArgs, Bound, BuildArgs, Children, CompleteAuthor, Configured, Dependent, Docs, ErrorOf, Factory, Failures, Generic, Mode, Own, RegisteredFactory, Run, Spec, Step } from './internal/core'
+import type { ArgumentsDependent, AtArgs, Bound, BuildArgs, Children, CompleteAuthor, Configured, Dependent, Docs, ErrorOf, EvidenceOption, Factory, Failures, Generic, Mode, Own, RegisteredFactory, Run, Spec, Step } from './internal/core'
 import { createStepFactory } from './internal/core'
 
 export type NonEmpty<T> = readonly [T, ...T[]]
-export interface Issue<C> { readonly path: readonly PropertyKey[], readonly cause: C, readonly provenance?: readonly ({ readonly kind: 'union', readonly branchIndex: number } | { readonly kind: 'tuple-spread', readonly startIndex: number, readonly endIndexExclusive: number })[] }
+export interface Issue<C> { readonly path: readonly PropertyKey[], readonly cause: C, readonly provenance?: readonly ({ readonly kind: 'union', readonly branchIndex: number } | { readonly kind: 'record-key' } | { readonly kind: 'tuple-spread', readonly startIndex: number, readonly endIndexExclusive: number })[] }
 export type Issues<C> = NonEmpty<Issue<C>>
 export const issue = <C>(cause: C): Issues<C> => [{ path: [], cause }]
 export function prependPath<C>(key: PropertyKey, [first, ...rest]: Issues<C>): Issues<C> {
@@ -23,7 +23,7 @@ export interface ValidationContract {
 	failureOutput: IssueOutput<this>
 }
 type VSpec = Spec & { input: unknown, failureOutput: { kind: 'project', error: Issues<unknown> }, children?: Readonly<Record<PropertyKey, Step<never, unknown, Issues<unknown>, Mode>>> }
-type VArgs<F extends VSpec, M extends Mode> = keyof Children<F> extends never ? [execute: Run<F, M, 'success', false>] : [options: Omit<BuildArgs<F, M, 'success', false>[0], 'projectOwn'>]
+type VArgs<F extends VSpec, M extends Mode> = keyof Children<F> extends never ? F extends { readonly evidence: unknown } ? [options: { execute: Run<F, M, 'success', false> } & EvidenceOption<F>] : [execute: Run<F, M, 'success', false>] : [options: Omit<BuildArgs<F, M, 'success', false>[0], 'projectOwn'>]
 type VBuild<F extends VSpec, M extends Mode> = F extends ArgumentsDependent ? <const A extends F['params']>(...args: VArgs<AtArgs<F, A>, M>) => Configured<AtArgs<F, A>, M> : F extends Generic<infer G> ? <B extends G>(...args: VArgs<Bound<F, B>, M>) => Configured<Bound<F, B>, M> : (...args: VArgs<F, M>) => Configured<F, M>
 interface VImpl<F extends VSpec, M extends Mode> { implement: (fn: (ctx: { step: VBuild<F, M> }) => Factory<F, M, 'success', false>) => CompleteAuthor<RegisteredFactory<F, M, 'success', false>, M, Configured<F, M>> }
 type VDependent<F extends VSpec, M extends Mode> = F extends Dependent ? { dependent: () => VImpl<F, M> } : VImpl<F, M>

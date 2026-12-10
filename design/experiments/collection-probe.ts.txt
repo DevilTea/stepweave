@@ -1,0 +1,369 @@
+import type { Bound, Configured, ErrorOf, Generic, Output, Result, Step } from './index'
+import type { FluentOverride, Next } from './internal/pipeline'
+import type { Policy } from './internal/visit'
+import type { Issues, ValidationContract } from './validation-authoring'
+import type { Cause, ChildStep, ValidationChild } from './validation/shared'
+import { runInNewContext } from 'node:vm'
+import { expect, it } from 'vitest'
+import { createBuilder, failure, success } from './index'
+import { visitIndexed } from './internal/visit'
+import { array, literal, number, oneOf, string, unknown } from './validation'
+import { createValidationStepFactory, flattenIssues, prependPath } from './validation-authoring'
+import { normalizeValidationChild } from './validation/shared'
+
+type ChildOutput<S> = Output<ChildStep<S>>
+interface Marker<S> { source: S, index: number }
+
+// The first successful insertion owns the key. Native Map implements SameValueZero.
+function claim<K, S>(seen: Map<K, Marker<S>>, key: K, source: S, index: number): Marker<S> | undefined {
+	const first = seen.get(key)
+	if (!first)
+		seen.set(key, { source, index })
+	return first
+}
+function snapshotSet(value: unknown): unknown[] | undefined {
+	let iterator: IterableIterator<unknown>
+	try {
+		iterator = Set.prototype.values.call(value)
+	}
+	catch { return undefined }
+	return Array.from(iterator)
+}
+function snapshotMap(value: unknown): [unknown, unknown][] | undefined {
+	let iterator: IterableIterator<[unknown, unknown]>
+	try {
+		iterator = Map.prototype.entries.call(value)
+	}
+	catch { return undefined }
+	return Array.from(iterator)
+}
+function pair<K, V, C>(
+	key: () => Result<K, Issues<C>>,
+	value: () => Result<V, Issues<C>>,
+	policy: Policy,
+): Result<[K, V], Issues<C>> {
+	const k = key()
+	if (!k.ok && policy === 'fail-fast')
+		return k
+	const v = value()
+	if (!k.ok)
+		return v.ok ? k : failure(flattenIssues([k.error, v.error]))
+	return v.ok ? success([k.value, v.value]) : v
+}
+function project<C>(path: readonly PropertyKey[], result: Result<never, Issues<C>>): Result<never, Issues<C>>
+function project<O, C>(path: readonly PropertyKey[], result: Result<O, Issues<C>>): Result<O, Issues<C>>
+function project<O, C>(path: readonly PropertyKey[], result: Result<O, Issues<C>>): Result<O, Issues<C>> {
+	return result.ok ? result : failure(path.reduceRight((issues, key) => prependPath(key, issues), result.error))
+}
+interface DuplicateItem<O> { value: Set<unknown>, firstItem: unknown, item: unknown, transformedItem: O, firstIndex: number, index: number }
+interface SetFailures<O> { notSet: { value: unknown }, duplicateTransformedItem: DuplicateItem<O> }
+interface SetContract extends ValidationContract, Generic<{ O: unknown, C: unknown }> {
+	input: unknown
+	output: Set<this['generics']['O']>
+	failures: SetFailures<this['generics']['O']>
+	children: Readonly<Record<'item', Step<unknown, this['generics']['O'], Issues<this['generics']['C']>>>>
+	factory: <const S extends ValidationChild>(item: S, policy?: Policy) => SetStep<S>
+}
+type SetStep<S extends ValidationChild> = Configured<Bound<SetContract, { O: ChildOutput<S>, C: Cause<S> }>, 'sync'>
+interface SetFluent extends FluentOverride { method: <const S extends ValidationChild>(item: S, policy?: Policy) => Next<this, Output<SetStep<S>>, ErrorOf<SetStep<S>>> }
+const set = createValidationStepFactory('set-probe', { mode: 'sync' })
+	.description('Set probe')
+	.interfaces<SetContract>()
+	.failures({ notSet: { description: 'Set expected' }, duplicateTransformedItem: { description: 'Duplicate' } })
+	.implement(({ step }) => <const S extends ValidationChild>(item: S, policy: Policy = 'fail-fast') => {
+		type O = ChildOutput<S>
+		type C = Cause<S>
+		return step<{ O: O, C: C }>({ children: { item: normalizeValidationChild(item) as Step<unknown, O, Issues<C>> }, execute: ({ value, success, fail, failWith, children }) => {
+			const items = snapshotSet(value)
+			if (!items)
+				return fail('notSet', { value })
+			const out = new Set<O>()
+			const seen = new Map<O, Marker<unknown>>()
+			const visited = visitIndexed(items.length, (index) => {
+				const item = items[index]
+				const r = children.item(item)
+				if (!r.ok)
+					return failure(prependPath(index, r.error))
+				const first = claim(seen, r.value, item, index)
+				if (first)
+					return failure(prependPath(index, fail('duplicateTransformedItem', { value: value as Set<unknown>, firstItem: first.source, item, transformedItem: r.value, firstIndex: first.index, index }).error))
+				out.add(r.value)
+				return { ok: true, value: undefined } as const
+			}, policy)
+			return visited.ok ? success(out) : failWith(flattenIssues(visited.error))
+		} })
+	})
+	.fluent<SetFluent>()
+	.done()
+
+interface PairShape<K extends ValidationChild = ValidationChild, V extends ValidationChild = ValidationChild> { readonly key: K, readonly value: V }
+type PairKids<K, V, C> = Readonly<{ key: Step<unknown, K, Issues<C>>, value: Step<unknown, V, Issues<C>> }>
+interface DuplicateMapKey<K> { value: Map<unknown, unknown>, firstKey: unknown, key: unknown, transformedKey: K, firstIndex: number, index: number }
+interface MapFailures<K> { notMap: { value: unknown }, duplicateTransformedKey: DuplicateMapKey<K> }
+interface MapContract extends ValidationContract, Generic<{ K: unknown, V: unknown, C: unknown }> {
+	input: unknown
+	output: Map<this['generics']['K'], this['generics']['V']>
+	failures: MapFailures<this['generics']['K']>
+	children: PairKids<this['generics']['K'], this['generics']['V'], this['generics']['C']>
+	factory: <const S extends PairShape>(shape: S, policy?: Policy) => MapStep<S>
+}
+type MapStep<S extends PairShape> = Configured<Bound<MapContract, { K: ChildOutput<S['key']>, V: ChildOutput<S['value']>, C: Cause<S['key'] | S['value']> }>, 'sync'>
+interface MapFluent extends FluentOverride { method: <const S extends PairShape>(shape: S, policy?: Policy) => Next<this, Output<MapStep<S>>, ErrorOf<MapStep<S>>> }
+const map = createValidationStepFactory('map-probe', { mode: 'sync' })
+	.description('Map probe')
+	.interfaces<MapContract>()
+	.failures({ notMap: { description: 'Map expected' }, duplicateTransformedKey: { description: 'Duplicate' } })
+	.implement(({ step }) => <const S extends PairShape>(shape: S, policy: Policy = 'fail-fast') => {
+		type K = ChildOutput<S['key']>
+		type V = ChildOutput<S['value']>
+		type C = Cause<S['key'] | S['value']>
+		return step<{ K: K, V: V, C: C }>({ children: { key: normalizeValidationChild(shape.key), value: normalizeValidationChild(shape.value) } as PairKids<K, V, C>, execute: ({ value, success, fail, failWith, children }) => {
+			const items = snapshotMap(value)
+			if (!items)
+				return fail('notMap', { value })
+			const out = new Map<K, V>()
+			const seen = new Map<K, Marker<unknown>>()
+			const visited = visitIndexed(items.length, (index) => {
+				const [key, v] = items[index]!
+				const p = pair(() => project([index, 'key'], children.key(key)), () => project([index, 'value'], children.value(v)), policy)
+				if (!p.ok)
+					return p
+				const [k, next] = p.value
+				const first = claim(seen, k, key, index)
+				if (first)
+					return failure(prependPath(index, prependPath('key', fail('duplicateTransformedKey', { value: value as Map<unknown, unknown>, firstKey: first.source, key, transformedKey: k, firstIndex: first.index, index }).error)))
+				out.set(k, next)
+				return { ok: true, value: undefined } as const
+			}, policy)
+			return visited.ok ? success(out) : failWith(flattenIssues(visited.error))
+		} })
+	})
+	.fluent<MapFluent>()
+	.done()
+
+type RecordShape = PairShape<ValidationChild<PropertyKey>, ValidationChild>
+type RecordOutput<K, V> = Partial<Record<Extract<K, PropertyKey>, V>>
+interface DuplicateRecordKey<K> { value: object, firstKey: PropertyKey, key: PropertyKey, transformedKey: K, canonicalKey: string | symbol, firstIndex: number, index: number }
+interface RecordFailures<K> { notObject: { value: unknown }, missingKey: { key: PropertyKey }, duplicateTransformedKey: DuplicateRecordKey<K> }
+interface RecordContract extends ValidationContract, Generic<{ K: unknown, V: unknown, C: unknown }> {
+	input: unknown
+	output: RecordOutput<this['generics']['K'], this['generics']['V']>
+	failures: RecordFailures<this['generics']['K']>
+	children: PairKids<this['generics']['K'], this['generics']['V'], this['generics']['C']>
+	factory: <const S extends RecordShape>(shape: S, policy?: Policy) => RecordStep<S>
+}
+type RecordStep<S extends RecordShape> = Configured<Bound<RecordContract, { K: Extract<ChildOutput<S['key']>, PropertyKey>, V: ChildOutput<S['value']>, C: Cause<S['key'] | S['value']> }>, 'sync'>
+interface RecordFluent extends FluentOverride { method: <const S extends RecordShape>(shape: S, policy?: Policy) => Next<this, Output<RecordStep<S>>, ErrorOf<RecordStep<S>>> }
+function keyIssue<C>(source: PropertyKey, issues: Issues<C>): Issues<C> {
+	const [first, ...rest] = prependPath(source, issues)
+	const annotate = (i: typeof first) => ({ ...i, provenance: [{ kind: 'record-key' as const }, ...(i.provenance ?? [])] })
+	return [annotate(first), ...rest.map(annotate)]
+}
+const record = createValidationStepFactory('record-probe', { mode: 'sync' })
+	.description('Record probe')
+	.interfaces<RecordContract>()
+	.failures({ notObject: { description: 'Object expected' }, missingKey: { description: 'Original key disappeared' }, duplicateTransformedKey: { description: 'Duplicate' } })
+	.implement(({ step }) => <const S extends RecordShape>(shape: S, policy: Policy = 'fail-fast') => {
+		type K = Extract<ChildOutput<S['key']>, PropertyKey>
+		type V = ChildOutput<S['value']>
+		type C = Cause<S['key'] | S['value']>
+		return step<{ K: K, V: V, C: C }>({ children: { key: normalizeValidationChild(shape.key), value: normalizeValidationChild(shape.value) } as PairKids<K, V, C>, execute: ({ value, success, fail, failWith, children }) => {
+			if (typeof value !== 'object' || value === null || Array.isArray(value))
+				return fail('notObject', { value })
+			const keys = Reflect.ownKeys(value)
+				.filter(k => Object.prototype.propertyIsEnumerable.call(value, k))
+			const out = Object.create(null) as RecordOutput<K, V>
+			const seen = new Map<string | symbol, Marker<PropertyKey>>()
+			const visited = visitIndexed(keys.length, (index) => {
+				const key = keys[index]!
+				const p = pair(() => {
+					const r = children.key(key)
+					return r.ok ? r : failure(keyIssue(key, r.error))
+				}, () => {
+					if (!Object.hasOwn(value, key))
+						return failure(prependPath(key, fail('missingKey', { key }).error))
+					return project([key], children.value((value as Record<PropertyKey, unknown>)[key]))
+				}, policy)
+				if (!p.ok)
+					return p
+				const [k, next] = p.value
+				if (typeof k !== 'string' && typeof k !== 'symbol' && typeof k !== 'number')
+					throw new TypeError('Invalid transformed record key')
+				const canonical = typeof k === 'number' ? String(k) : k
+				const first = claim(seen, canonical, key, index)
+				if (first)
+					return failure(keyIssue(key, fail('duplicateTransformedKey', { value, firstKey: first.source, key, transformedKey: k, canonicalKey: canonical, firstIndex: first.index, index }).error))
+				Object.defineProperty(out, canonical, { value: next, enumerable: true, writable: true, configurable: true })
+				return { ok: true, value: undefined } as const
+			}, policy)
+			return visited.ok ? success(out) : failWith(flattenIssues(visited.error))
+		} })
+	})
+	.fluent<RecordFluent>()
+	.done()
+
+type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+type Check<T extends true> = T
+const v = createBuilder({ set, map, record, array, literal, number, oneOf, string, unknown })
+it('set collision retains first source and native equality', () => {
+	const input = new Set(['a', 'A', 'a '])
+	const p = v.set(v.string()
+		.transform(s => s.trim()
+			.toLowerCase()), 'collect-all')
+	type _O = Check<Eq<Extract<ReturnType<typeof p.execute>, { ok: true }>['value'], Set<string>>>
+	expect(p.execute(input))
+		.toEqual(failure([
+			{ path: [1], cause: { code: 'duplicateTransformedItem', payload: { value: input, firstItem: 'a', item: 'A', transformedItem: 'a', firstIndex: 0, index: 1 } } },
+			{ path: [2], cause: { code: 'duplicateTransformedItem', payload: { value: input, firstItem: 'a', item: 'a ', transformedItem: 'a', firstIndex: 0, index: 2 } } },
+		]))
+	expect(v.set(v.string()
+		.transform(() => NaN))
+		.execute(new Set(['a', 'b'])).ok)
+		.toBe(false)
+	expect(v.set(v.string()
+		.transform(s => s === 'a' ? -0 : 0))
+		.execute(new Set(['a', 'b'])).ok)
+		.toBe(false)
+	expect(v.set(v.string()
+		.transform(() => ({ x: 1 })))
+		.execute(new Set(['a', 'b'])))
+		.toEqual(success(new Set([{ x: 1 }, { x: 1 }])))
+	expect(v.set(v.string())
+		.execute(runInNewContext('new Set([\'a\'])')))
+		.toEqual(success(new Set(['a'])))
+	expect(v.set(v.string())
+		.execute(Object.create(Set.prototype)).ok)
+		.toBe(false)
+})
+it('map preserves policy and coordinates, uses snapshots', () => {
+	const source = new Map<unknown, unknown>([['a', 1], ['A', 2], ['b', 'invalid']])
+	const key = v.string()
+		.transform(s => s.toLowerCase())
+	const p = v.map({ key, value: v.number() }, 'collect-all')
+	type _O = Check<Eq<Extract<ReturnType<typeof p.execute>, { ok: true }>['value'], Map<string, number>>>
+	expect(p.execute(source))
+		.toEqual(failure([
+			{ path: [1, 'key'], cause: { code: 'duplicateTransformedKey', payload: { value: source, firstKey: 'a', key: 'A', transformedKey: 'a', firstIndex: 0, index: 1 } } },
+			{ path: [2, 'value'], cause: { code: 'notNumber', payload: { value: 'invalid' } } },
+		]))
+	const malformed = new Map([[1, 'x']])
+	expect(p.execute(malformed))
+		.toEqual(failure([{ path: [0, 'key'], cause: { code: 'notText', payload: { value: 1 } } }, { path: [0, 'value'], cause: { code: 'notNumber', payload: { value: 'x' } } }]))
+	expect(v.map({ key, value: v.number() })
+		.execute(malformed))
+		.toEqual(failure([{ path: [0, 'key'], cause: { code: 'notText', payload: { value: 1 } } }]))
+	const mutable = new Map([['a', 1], ['b', 2]])
+	const mutate = v.string()
+		.transform((s) => {
+			mutable.clear()
+			return s
+		})
+	expect(v.map({ key: mutate, value: v.number() })
+		.execute(mutable))
+		.toEqual(success(new Map([['a', 1], ['b', 2]])))
+	expect(v.map({ key, value: v.number() })
+		.execute(runInNewContext('new Map([[\'a\',1]])')))
+		.toEqual(success(new Map([['a', 1]])))
+	expect(v.map({ key, value: v.number() })
+		.execute(Object.create(Map.prototype)).ok)
+		.toBe(false)
+})
+it('record finite keys are partial, canonical collision and distinct key provenance', () => {
+	const p = v.record({ key: v.oneOf('a', 'b'), value: v.number() })
+	type _O = Check<Eq<Extract<ReturnType<typeof p.execute>, { ok: true }>['value'], Partial<Record<'a' | 'b', number>>>>
+	expect(p.execute({ a: 1 }))
+		.toEqual(success({ a: 1 }))
+	expect(p.execute({}))
+		.toEqual(success({}))
+	const unknownKey = p.execute({ c: 1 })
+	expect(unknownKey)
+		.toEqual(failure([{ path: ['c'], cause: { code: 'notOneOf', payload: { value: 'c', expectedValues: ['a', 'b'] } }, provenance: [{ kind: 'record-key' }] }]))
+	const input = { a: 1, b: 2 }
+	const numeric = v.record({ key: v.string()
+		.transform(k => k === 'a' ? 1 : '1' as const), value: v.number() })
+	expect(numeric.execute(input))
+		.toEqual(failure([{ path: ['b'], cause: { code: 'duplicateTransformedKey', payload: { value: input, firstKey: 'a', key: 'b', transformedKey: '1', canonicalKey: '1', firstIndex: 0, index: 1 } }, provenance: [{ kind: 'record-key' }] }]))
+	const proto = v.record({ key: v.string(), value: v.number() })
+		.execute({ ['__proto__']: 1 })
+	expect(proto.ok && Object.getPrototypeOf(proto.value))
+		.toBe(null)
+	expect(proto.ok && Object.hasOwn(proto.value, '__proto__'))
+		.toBe(true)
+	const sym = Symbol('x')
+	const data = Object.create({ inherited: 1 }, { hidden: { value: 2 }, a: { value: 3, enumerable: true }, [sym]: { value: 4, enumerable: true } })
+	const result = v.record({ key: v.unknown()
+		.transform(k => k as string | symbol), value: v.number() })
+		.execute(data)
+	expect(result)
+		.toEqual(success({ a: 3, [sym]: 4 }))
+	if (false) {
+		// @ts-expect-error key output cannot be boolean
+		v.record({ key: v.string()
+			.transform(() => true), value: v.number() })
+		// @ts-expect-error input typed too narrowly
+		v.map({ key: v.input<string>()
+			.transform(s => s), value: v.number() })
+		// @ts-expect-error async child is not supported
+		v.set(v.async()
+			.string())
+	}
+})
+
+it('key collision belongs to the first fully successful entry', () => {
+	const input = new Map<unknown, unknown>([['a', 'invalid'], ['A', 1], ['a ', 2]])
+	const key = v.string()
+		.transform(s => s.trim()
+			.toLowerCase())
+	expect(v.map({ key, value: v.number() }, 'collect-all')
+		.execute(input))
+		.toEqual(failure([
+			{ path: [0, 'value'], cause: { code: 'notNumber', payload: { value: 'invalid' } } },
+			{ path: [2, 'key'], cause: { code: 'duplicateTransformedKey', payload: { value: input, firstKey: 'A', key: 'a ', transformedKey: 'a', firstIndex: 1, index: 2 } } },
+		]))
+	const direct = set(literal('x'))
+	type _O = Check<Eq<Output<typeof direct>, Set<'x'>>>
+	type _E = Check<Eq<Extract<ErrorOf<typeof direct>[number]['cause'], { code: 'duplicateTransformedItem' }>['payload']['transformedItem'], 'x'>>
+	const config = { key: literal('a'), value: number() }
+	const directMap = map(config)
+	type _M = Check<Eq<Output<typeof directMap>, Map<'a', number>>>
+	type _K = Check<Eq<Extract<ErrorOf<typeof directMap>[number]['cause'], { code: 'duplicateTransformedKey' }>['payload']['transformedKey'], 'a'>>
+	const directRecord = record(config)
+	type _R = Check<Eq<Output<typeof directRecord>, Partial<Record<'a', number>>>>
+	expect(direct.run(success(new Set(['x']))))
+		.toEqual(success(new Set(['x'])))
+	expect(directMap.run(success(new Map([['a', 1]]))))
+		.toEqual(success(new Map([['a', 1]])))
+	expect(directRecord.run(success({ a: 1 })))
+		.toEqual(success({ a: 1 }))
+})
+
+it('record reads values lazily and detects deletion without inherited fallback', () => {
+	const input = Object.create({ b: 99 }, { a: { value: 1, enumerable: true, configurable: true }, b: { value: 2, enumerable: true, configurable: true } })
+	const key = v.string()
+		.transform((k) => {
+			if (k === 'a')
+				delete input.b
+			return k
+		})
+	expect(v.record({ key, value: v.number() })
+		.execute(input))
+		.toEqual(failure([{ path: ['b'], cause: { code: 'missingKey', payload: { key: 'b' } } }]))
+	const invalidKey = v.string()
+		.transform(() => ({ toString() { throw new Error('must not coerce') } }))
+	expect(() => v.record({ key: invalidKey, value: v.number() } as never)
+		.execute({ a: 1 }))
+		.toThrow(/Invalid transformed record key/)
+	const mutable = new Set(['a', 'b'])
+	const item = v.string()
+		.transform((s) => {
+			mutable.add('c')
+			return s
+		})
+	expect(v.set(item)
+		.execute(mutable))
+		.toEqual(success(new Set(['a', 'b'])))
+	const missing = v.record({ key: v.literal('toString'), value: v.number() })
+		.execute({})
+	expect(missing.ok && missing.value.toString)
+		.toBeUndefined()
+})

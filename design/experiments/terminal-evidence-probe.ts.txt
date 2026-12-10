@@ -1,0 +1,109 @@
+import type { Pipeline } from './index'
+import type { EvidenceOf } from './internal/core'
+import { expect, it } from 'vitest'
+import { createBuilder, createPipeline, createStepFactory, success } from './index'
+import { array, length, literal, number, oneOf, string, tuple } from './validation'
+
+type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+type Check<T extends true> = T
+const v = createBuilder({ array, length, literal, number, oneOf, string, tuple })
+it('infers fixed and rest spreads from configured terminal evidence', () => {
+	const a = v.tuple([v.literal(1), v.literal(2)])
+	const b = v.tuple([v.literal(3), v.literal(4)])
+	const p = v.tuple([{ spread: a }, { spread: b }])
+	type _P = Check<Eq<Extract<ReturnType<typeof p.execute>, { ok: true }>['value'], [1, 2, 3, 4]>>
+	expect(p.execute([1, 2, 3, 4]))
+		.toEqual(success([1, 2, 3, 4]))
+	const q = v.tuple([{ spread: a }, { spread: v.array(v.number()) }, { spread: b }])
+	expect(q.execute([1, 2, 9, 3, 4]))
+		.toEqual(success([1, 2, 9, 3, 4]))
+	expect(q.execute([1, 2, 3, 4]))
+		.toEqual(success([1, 2, 3, 4]))
+	const fixedArray = v.array(v.number())
+		.length(2)
+	const r = v.tuple([{ spread: fixedArray }, { spread: b }])
+	expect(r.execute([7, 8, 3, 4]))
+		.toEqual(success([7, 8, 3, 4]))
+	expect(() => v.tuple([{ spread: v.array(v.number()) }, { spread: v.array(v.number()) }]))
+		.toThrow(/multiple rest/)
+})
+it('preserves evidence through direct createPipeline, use, asStep and aliased registration', () => {
+	const base = tuple([literal(1), literal(2)])
+	const asDirect = createPipeline({ mode: 'sync', steps: [base] })
+	const viaUse = v.use(base)
+	const viaAsStep = v.use(asDirect.asStep())
+	const viaAlias = createBuilder({ t: tuple, literal })
+		.t([literal(1), literal(2)])
+	const p = v.tuple([{ spread: base }, { spread: asDirect }, { spread: viaUse }, { spread: viaAsStep }, { spread: viaAlias }])
+	expect(p.execute([1, 2, 1, 2, 1, 2, 1, 2, 1, 2]))
+		.toEqual(success([1, 2, 1, 2, 1, 2, 1, 2, 1, 2]))
+	const k = createPipeline({ mode: 'sync', steps: [string(), oneOf('a', 'b')] })
+	type E = EvidenceOf<typeof k>
+	type _E = Check<E extends { kind: 'finite-members', members: readonly ['a', 'b'] } ? true : false>
+	expect(k.asStep().definition.evidence)
+		.toEqual({ kind: 'finite-members', members: ['a', 'b'] })
+	const keyUse = v.string()
+		.use(oneOf('a', 'b'))
+	type _U = Check<EvidenceOf<typeof keyUse> extends { kind: 'finite-members', members: readonly ['a', 'b'] } ? true : false>
+	expect(keyUse.asStep().definition.evidence)
+		.toEqual({ kind: 'finite-members', members: ['a', 'b'] })
+})
+it('explicit allocation remains necessary when terminal evidence is absent', () => {
+	const p = v.tuple([v.number(), v.number()])
+	const erased: Pipeline<unknown, [number, number], any, 'sync'> = p
+	const transformed = p.transform(x => x)
+	const recovered = p.recover(() => [1, 2] as [number, number])
+	type _T = Check<Eq<EvidenceOf<typeof transformed>, unknown>>
+	type _R = Check<Eq<EvidenceOf<typeof recovered>, unknown>>
+	if (false) {
+		// @ts-expect-error transform clears evidence
+		v.tuple([{ spread: transformed }])
+		// @ts-expect-error recover clears evidence
+		v.tuple([{ spread: recovered }])
+		// @ts-expect-error explicit widening erases static evidence
+		v.tuple([{ spread: erased }])
+	}
+	expect(v.tuple([{ spread: transformed, take: 2 }])
+		.execute([1, 2]))
+		.toEqual(success([1, 2]))
+	expect(() => v.tuple([{ spread: transformed }] as never))
+		.toThrow(TypeError)
+	expect(p.asStep().definition.evidence)
+		.toEqual({ kind: 'segment-width', take: 2 })
+})
+it('terminal length is a default allocation, not a proof of original slice width', () => {
+	const shrink = v.array(v.number())
+		.transform(xs => xs.slice(0, 2))
+		.length(2)
+	expect(shrink.execute([1, 2, 3]))
+		.toEqual(success([1, 2]))
+	const inferred = v.tuple([{ spread: shrink }, v.string()])
+	expect(inferred.execute([1, 2, 3, 'x']).ok)
+		.toBe(false)
+	const explicit = v.tuple([{ spread: shrink, take: 3 }, v.string()])
+	expect(explicit.execute([1, 2, 3, 'x']))
+		.toEqual(success([1, 2, 'x']))
+})
+it('metadata captures computed width, not mutable raw params', () => {
+	const config = [v.number(), v.number()]
+	const inner = v.tuple(config)
+	config.pop()
+	expect(v.tuple([{ spread: inner }])
+		.execute([1, 2]))
+		.toEqual(success([1, 2]))
+})
+
+it('permits general-purpose author-declared evidence without special validation factory logic', () => {
+	const channel = createStepFactory('example-channel', { mode: 'sync' })
+		.description('Example evidence')
+		.interfaces<{ input: unknown, output: string, readonly evidence: { readonly kind: 'example-channel', readonly name: 'example' } }>()
+		.implement(({ step }) => () => step({ evidence: { kind: 'example-channel', name: 'example' }, execute: ({ success }) => success('example') }))
+		.done()
+	const p = createBuilder({ channel })
+		.channel()
+	type _E = Check<Eq<EvidenceOf<typeof p>, { readonly kind: 'example-channel', readonly name: 'example' }>>
+	expect(p.execute(0))
+		.toEqual(success('example'))
+	expect(p.asStep().definition.evidence)
+		.toEqual({ kind: 'example-channel', name: 'example' })
+})

@@ -1,0 +1,49 @@
+import {createBuilder,createPipeline,type Pipeline} from 'stepweave'
+import {array,length,literal,number,oneOf,string,tuple} from 'stepweave/validation'
+
+type Eq<A,B> = (<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2) ? true : false
+type Check<T extends true> = T
+type Out<P extends {execute: (...a:any[])=>any}> = Extract<ReturnType<P['execute']>,{ok:true}>['value']
+type Boundary<P> = P extends Pipeline<any,any,any,any,any,infer B> ? B : never
+const v=createBuilder({array,length,literal,number,oneOf,string,tuple})
+const a=v.tuple([v.literal(1),v.literal(2)])
+const b=v.tuple([v.literal(3),v.literal(4)])
+const p=v.tuple([{spread:a},{spread:b}])
+type Fixed = Out<typeof p>
+type _Fixed=Check<Eq<Fixed,[1,2,3,4]>>
+const q=v.tuple([{spread:a},{spread:v.array(v.number())},{spread:b}])
+type Rest = Out<typeof q>
+type _Rest=Check<Eq<Rest,[1,2,...number[],3,4]>>
+const pair=v.array(v.number()).length(2)
+type Pair=Out<typeof pair>
+type _Pair=Check<Eq<Pair,number[]>>
+type PairBoundary=Boundary<typeof pair>
+type _Width=Check<PairBoundary extends {refined:{take:2}} ? true : false>
+const fixedArray=v.tuple([{spread:pair},v.string()])
+type FixedArray=Out<typeof fixedArray>
+type _FixedArray=Check<Eq<FixedArray,[...number[],string]>>
+const sliced=a.transform(xs=>xs.slice(0,1))
+const slicedParent=v.tuple([{spread:sliced},v.string()])
+type Sliced=Out<typeof slicedParent>
+type _Sliced=Check<Eq<Sliced,[...(1|2)[],string]>>
+const explicitOutput=a.transform(xs=>[xs[0]] as const)
+const explicitParent=v.tuple([{spread:explicitOutput},v.string()])
+type Explicit=Out<typeof explicitParent>
+type _Explicit=Check<Eq<Explicit,[1,string]>>
+const head=v.transform(()=>[1,2]).length(2)
+const shrink=v.array(v.number()).transform(xs=>xs.slice(0,2)).length(2)
+const recovered=pair.recover(()=>[1,2]).length(2)
+const widened: Pipeline<unknown,number[],any,'sync'>=pair
+// @ts-expect-error no original input length proof
+v.tuple([{spread:head}])
+// @ts-expect-error not an original input length constraint
+v.tuple([{spread:shrink},v.string()])
+// @ts-expect-error earlier failures can be recovered
+v.tuple([{spread:recovered}])
+// @ts-expect-error no typed proof after widening
+v.tuple([{spread:widened}])
+const allowed=v.tuple([{spread:shrink,take:3},v.string()])
+type Allowed=Out<typeof allowed>
+// currently allowed: multiple rest rejected at runtime, not by type checker
+const multipleRest=v.tuple([{spread:v.array(v.number())},{spread:v.array(v.number())}])
+type MultipleRest=Out<typeof multipleRest>

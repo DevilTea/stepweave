@@ -1,0 +1,19 @@
+import {createBuilder,success} from 'stepweave'
+import {array,length,number,string,tuple} from 'stepweave/validation'
+type Eq<A,B> = (<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2) ? true : false
+type Check<T extends true> = T
+type Out<P extends {execute: (...a:any[])=>any}> = Extract<ReturnType<P['execute']>,{ok:true}>['value']
+const v=createBuilder({array,length,number,string,tuple})
+const pair=v.array(v.number()).length(2)
+type Pair=Out<typeof pair>
+type _Pair=Check<Eq<Pair,number[] & {length:2}>>
+const p=v.tuple([{spread:pair},v.string()])
+type P=Out<typeof p>
+type _P=Check<Eq<P,[...number[],string]>>
+const sparse=length(2).run(success(new Array<number>(2)))
+if(sparse.ok) {
+  const safe: 2 = sparse.value.length
+  // @ts-expect-error slots can be absent despite known length
+  const unsound: number = sparse.value[0]
+  console.log('Sparse slot:',sparse.value[0])
+}

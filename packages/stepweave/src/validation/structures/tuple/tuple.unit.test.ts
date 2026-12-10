@@ -32,13 +32,14 @@ it('multiple fixed spreads, mixed item and rest, exact tuple outputs', () => {
 	if (false) {
 		// @ts-expect-error non-array output
 		v.tuple([{ spread: v.string(), take: 1 }])
-		// @ts-expect-error missing boundary
-		v.tuple([{ spread: a }])
+		// @ts-expect-error missing boundary after arbitrary array transform
+		v.tuple([{ spread: v.array(v.number())
+			.transform(x => x) }])
 		// @ts-expect-error async child
 		v.tuple([{ spread: v.async()
 			.array(v.string()), take: 1 }])
 	}
-	expect(() => v.tuple([{ spread: a, take: 'rest' }, { spread: b, take: 'rest' }]))
+	expect(() => v.tuple([{ spread: a, take: 'rest' }, { spread: b, take: 'rest' }] as never))
 		.toThrow(/multiple rest/)
 })
 it('one child per segment and failure projection in original input coordinates', () => {
@@ -124,7 +125,8 @@ it('preserves nested provenance, root failures and independent policies', () => 
 
 it('rejects malformed descriptors, unsafe widths and unowned children', () => {
 	const child = v.tuple([])
-	for (const config of [null, {}, [null], [undefined], Array.from({ length: 1 }), [{ spread: child }], [{ spread: child, take: 0, extra: true }], [Object.create({ spread: child, take: 0 })], [{ spread: { ...child }, take: 0 }], [{ ...child }]]) {
+	for (const config of [null, {}, [null], [undefined], Array.from({ length: 1 }), [{ spread: v.array(v.number())
+		.transform(x => x) }], [{ spread: child, take: 0, extra: true }], [Object.create({ spread: child, take: 0 })], [{ spread: { ...child }, take: 0 }], [{ ...child }]]) {
 		expect(() => tuple(config as never))
 			.toThrow(TypeError)
 	}

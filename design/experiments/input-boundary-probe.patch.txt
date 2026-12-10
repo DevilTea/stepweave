@@ -1,0 +1,439 @@
+diff --git a/packages/stepweave/src/internal/core.ts b/packages/stepweave/src/internal/core.ts
+index 1a3940a..db9ee7a 100644
+--- a/packages/stepweave/src/internal/core.ts
++++ b/packages/stepweave/src/internal/core.ts
+@@ -10,7 +10,7 @@ type Complete<M extends Mode, T> = M extends 'sync' ? T : Promise<T>
+ type Callback<M extends Mode, T> = M extends 'sync' ? T : T | PromiseLike<T>
+ export type Channel = 'success' | 'failure' | 'result'
+ type Policy = 'own' | 'forward' | 'project'
+-export type Definition = { readonly operation: string, readonly mode: Mode, readonly description?: string, readonly failureDocs?: Readonly<Record<string, { readonly description: string }>>, readonly caseFailureDocs?: Readonly<Record<string, Readonly<Record<string, { readonly description: string }>>>>, readonly channel: Channel, readonly retainFailure: boolean, readonly dependent?: true, readonly failurePolicy?: Policy, readonly inline?: 'value' | 'result', readonly cases?: Readonly<Record<string, readonly string[]>>, readonly selectedCase?: string, readonly params: readonly unknown[], readonly children: readonly { readonly role: PropertyKey, readonly definition: Definition | PipelineDefinition }[] }&({ readonly failureInventory: 'opaque', readonly failures?: never } | { readonly failureInventory: 'declared', readonly failures: readonly string[] })
++export type Definition = { readonly operation: string, readonly evidence?: unknown, readonly boundary?: unknown, readonly mode: Mode, readonly description?: string, readonly failureDocs?: Readonly<Record<string, { readonly description: string }>>, readonly caseFailureDocs?: Readonly<Record<string, Readonly<Record<string, { readonly description: string }>>>>, readonly channel: Channel, readonly retainFailure: boolean, readonly dependent?: true, readonly failurePolicy?: Policy, readonly inline?: 'value' | 'result', readonly cases?: Readonly<Record<string, readonly string[]>>, readonly selectedCase?: string, readonly params: readonly unknown[], readonly children: readonly { readonly role: PropertyKey, readonly definition: Definition | PipelineDefinition }[] }&({ readonly failureInventory: 'opaque', readonly failures?: never } | { readonly failureInventory: 'declared', readonly failures: readonly string[] })
+ type Execution = (result: Result<any, any>) => Result<any, any> | Promise<Result<any, any>>
+ interface RuntimeStep { readonly definition: Definition, readonly run: Execution }
+ interface RuntimeReference { readonly run: Execution, readonly operation: symbol }
+@@ -73,7 +73,20 @@ export function runChannel(mode: Mode, channel: Channel, r: Result<unknown, unkn
+ }
+ // Required phantom contract rejects hand-written Steps; runtime ownership still guards spreads and JS.
+ declare const contract: unique symbol
+-export interface Step<I, O, E, M extends Mode = 'sync'> { readonly [contract]: { input: (value: I) => void, output: O, error: E }, readonly case?: never, readonly forInput?: never, readonly channel: 'success', readonly mode: M, readonly definition: Definition, readonly run: <P = never>(r: Result<I, P>) => Complete<M, Result<O, P | E>> }
++export declare const terminalEvidence: unique symbol
++export interface EvidenceCarrier<T> { readonly [terminalEvidence]: T }
++export type EvidencePart<F> = F extends { readonly evidence: infer T } ? EvidenceCarrier<T> : Record<never, never>
++export type EvidenceOf<S> = S extends { readonly [terminalEvidence]: infer T } ? T : S extends DependentStep<infer F, any> ? F extends { readonly evidence: infer T } ? T : unknown : unknown
++export declare const inputBoundary: unique symbol
++export interface BoundaryCarrier<B> { readonly [inputBoundary]: B }
++export interface EmptyBoundary { readonly empty: true }
++export type Relation<T> = T extends { readonly preserves: infer R extends string } ? R : unknown
++export type StartBoundary<T> = T extends { readonly input: infer I } ? { initial: I, refined: T extends { readonly refinement: infer F } ? F : unknown, relation: Relation<T>, clean: true } : unknown
++export type BoundaryOf<S> = S extends BoundaryCarrier<infer B> ? B : StartBoundary<EvidenceOf<S>>
++export type AppendBoundary<B, N> = [B] extends [EmptyBoundary] ? N : B extends { initial: infer I, refined: infer F, relation: infer R, clean: infer C } ? N extends { initial: unknown, refined: infer G, relation: infer Q, clean: true } ? [R] extends [string] ? [R] extends [Q] ? { initial: I, refined: unknown extends G ? F : G, relation: R, clean: C } : { initial: I, refined: F, relation: unknown, clean: false } : { initial: I, refined: F, relation: unknown, clean: false } : { initial: I, refined: F, relation: unknown, clean: false } : unknown
++export type AdvanceBoundary<B, S> = S extends { channel: 'success' } ? AppendBoundary<B, BoundaryOf<S>> : unknown
++export type EvidenceOption<F> = F extends { readonly evidence: infer T } ? { readonly evidence: T } : Record<never, never>
++export interface Step<I, O, E, M extends Mode = 'sync', T = unknown, B = StartBoundary<T>> { readonly [terminalEvidence]: T, readonly [inputBoundary]: B, readonly [contract]: { input: (value: I) => void, output: O, error: E }, readonly case?: never, readonly forInput?: never, readonly channel: 'success', readonly mode: M, readonly definition: Definition, readonly run: <P = never>(r: Result<I, P>) => Complete<M, Result<O, P | E>> }
+ export interface RecoveryStep<E, O, F, M extends Mode, K extends boolean = false> { readonly [contract]: { errorInput: (value: E) => void, output: O, error: F }, readonly channel: 'failure', readonly retainFailure: K, readonly mode: M, readonly definition: Definition, readonly run: <V = never, P extends E = never>(r: Result<V, P>) => Complete<M, Result<V | O, F|(K extends true ? P : never)>> }
+ export interface RawStep<I, E, O, F, M extends Mode, K extends boolean = false> { readonly [contract]: { input: (value: I) => void, errorInput: (value: E) => void, output: O, error: F }, readonly channel: 'result', readonly retainFailure: K, readonly mode: M, readonly definition: Definition, readonly run: <P extends E = never>(r: Result<I, P>) => Complete<M, Result<O, F|(K extends true ? P : never)>> }
+ export type Input<S> = S extends Step<infer I, any, any, any> ? I : S extends DependentStep<infer F, Mode> ? InputOf<F> : never
+@@ -98,10 +111,10 @@ type Context<F extends Spec, M extends Mode, C extends Channel, K extends boolea
+ }&(C extends 'success' ? { value: InputOf<F> } : C extends 'failure' ? { error: P, result: Failure<P> } : { result: Result<InputOf<F>, P> })&(K extends true ? { retainFailure: (result: Failure<P>) => Failure<P> } : Record<never, never>)&(PolicyOf<F> extends 'project' ? { failWith: (error: FinalError<F>) => Failure<FinalError<F>> } : Record<never, never>)
+ type ProjectOwn<F extends Spec> = PolicyOf<F> extends 'project' ? keyof Failures<F> extends never ? Record<never, never> : { projectOwn: (own: Own<Failures<F>>) => FinalError<F> } : Record<never, never>
+ export type Run<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = C extends 'success' ? F extends Dependent ? <T extends InputOf<F>>(ctx: Context<At<F, T>, M, C, K, never> & { value: T }) => Callback<M, Result<At<F, T>['output'], FinalError<At<F, T>>>> : (ctx: Context<F, M, C, K, never>) => Callback<M, Result<F['output'], FinalError<F>>> : <P extends ErrorInput<F>>(ctx: Context<F, M, C, K, P>) => Callback<M, Result<F['output'], FinalError<F>|(K extends true ? P : never)>>
+-export type BuildArgs<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = keyof Children<F> extends never ? PolicyOf<F> extends 'project' ? [options: { execute: Run<F, M, C, K> } & ProjectOwn<F>] : [execute: Run<F, M, C, K>] : [options: { children: Children<F> & Kids<M>, execute: Run<F, M, C, K> } & ProjectOwn<F>]
+-export interface DependentStep<F extends Spec & Dependent, M extends Mode> { readonly [contract]: { family: F }, readonly channel: 'success', readonly mode: M, readonly definition: Definition, readonly run: <T extends InputOf<F>, P = never>(r: Result<T, P>) => Complete<M, Result<At<F, T>['output'], P | FinalError<At<F, T>>>>, readonly forInput: <T extends InputOf<F>>() => Step<T, At<F, T>['output'], FinalError<At<F, T>>, M> }
++export type BuildArgs<F extends Spec, M extends Mode, C extends Channel, K extends boolean> = keyof Children<F> extends never ? F extends { readonly evidence: unknown } ? [options: { execute: Run<F, M, C, K> } & ProjectOwn<F> & EvidenceOption<F>] : PolicyOf<F> extends 'project' ? [options: { execute: Run<F, M, C, K> } & ProjectOwn<F>] : [execute: Run<F, M, C, K>] : [options: { children: Children<F> & Kids<M>, execute: Run<F, M, C, K> } & ProjectOwn<F> & EvidenceOption<F>]
++export interface DependentStep<F extends Spec & Dependent, M extends Mode> { readonly [contract]: { family: F }, readonly channel: 'success', readonly mode: M, readonly definition: Definition, readonly run: <T extends InputOf<F>, P = never>(r: Result<T, P>) => Complete<M, Result<At<F, T>['output'], P | FinalError<At<F, T>>>>, readonly forInput: <T extends InputOf<F>>() => Step<T, At<F, T>['output'], FinalError<At<F, T>>, M, EvidenceOf<DependentStep<F, M>>> }
+ export type DependentView<I, O, E, M extends Mode> = Pick<DependentStep<any, M>, typeof contract | 'definition' | 'mode' | 'channel'> & { readonly run: Step<I, O, E, M>['run'], readonly forInput: () => Step<I, O, E, M> }
+-export type Configured<F extends Spec, M extends Mode, C extends Channel = 'success', K extends boolean = false> = C extends 'success' ? F extends Dependent ? DependentStep<F, M> : Step<InputOf<F>, F['output'], FinalError<F>, M> : C extends 'failure' ? RecoveryStep<ErrorInput<F>, F['output'], FinalError<F>, M, K> : RawStep<InputOf<F>, ErrorInput<F>, F['output'], FinalError<F>, M, K>
++export type Configured<F extends Spec, M extends Mode, C extends Channel = 'success', K extends boolean = false> = C extends 'success' ? F extends Dependent ? DependentStep<F, M> : Step<InputOf<F>, F['output'], FinalError<F>, M, F extends { readonly evidence: infer T } ? T : unknown> : C extends 'failure' ? RecoveryStep<ErrorInput<F>, F['output'], FinalError<F>, M, K> : RawStep<InputOf<F>, ErrorInput<F>, F['output'], FinalError<F>, M, K>
+ export interface ArgumentsDependent<P extends unknown[] = unknown[]> { params: P, readonly args: Readonly<P> }
+ export type AtArgs<F, A> = F & { readonly args: A }
+ declare const argFamily: unique symbol
+@@ -192,7 +205,7 @@ export function createStepFactory<M extends Mode, C extends Channel = 'success',
+ 									if (mode === 'sync' && kids[k]!.mode !== 'sync')
+ 										throw new TypeError('async child in sync parent')
+ 								}
+-								const definition = Object.freeze({ operation, description, mode, channel, retainFailure: keep, failureInventory: 'declared' as const, failures: codes, failureDocs: declaredDocs, failurePolicy: policy, ...(dependent ? { dependent: true as const } : {}), params, ...(caseMeta ? { cases: caseCodes, caseFailureDocs: caseDocs } : {}), children: Object.freeze(roles.map(role => Object.freeze({ role, definition: kids[role]!.definition }))) })
++								const definition = Object.freeze({ ...(channel !== 'success' || arg.evidence === undefined ? {} : { evidence: Object.freeze(arg.evidence) }), operation, description, mode, channel, retainFailure: keep, failureInventory: 'declared' as const, failures: codes, failureDocs: declaredDocs, failurePolicy: policy, ...(dependent ? { dependent: true as const } : {}), params, ...(caseMeta ? { cases: caseCodes, caseFailureDocs: caseDocs } : {}), children: Object.freeze(roles.map(role => Object.freeze({ role, definition: kids[role]!.definition }))) })
+ 								const verify = verifyResult
+ 								const run = (r: Result<unknown, unknown>, selected?: string) => {
+ 									return runChannel(mode, channel, r, () => {
+diff --git a/packages/stepweave/src/internal/pipeline.ts b/packages/stepweave/src/internal/pipeline.ts
+index 1f68fa0..60d31c5 100644
+--- a/packages/stepweave/src/internal/pipeline.ts
++++ b/packages/stepweave/src/internal/pipeline.ts
+@@ -1,4 +1,4 @@
+-import type { ArgMeta, ArgumentsDependent, At, AtArgs, AutoMeta, CaseStep, Channel, Configured, Definition, Dependent, DependentStep, FactoryMeta, FinalError, FluentMeta, InputOf, Mode, PipelineDefinition, RawStep, RecoveryStep, Result, Spec, Step } from './core'
++import type { AdvanceBoundary, AppendBoundary, ArgMeta, ArgumentsDependent, At, AtArgs, AutoMeta, BoundaryOf, CaseStep, Channel, Configured, Definition, Dependent, DependentStep, EmptyBoundary, EvidenceOf, FactoryMeta, FinalError, FluentMeta, inputBoundary, InputOf, Mode, PipelineDefinition, RawStep, RecoveryStep, Result, Spec, StartBoundary, Step, terminalEvidence } from './core'
+ import { factoryMode, getOperationIdentity, getRuntime, rememberRuntime, requireOwnedStep, success, verifyResult } from './core'
+ import * as helpers from './inline'
+ 
+@@ -12,7 +12,7 @@ type Invalid<V, E, S> = S extends unknown ? [ApplyOne<V, E, S>] extends [never]
+ type Apply<V, E, S> = true extends Invalid<V, E, S> ? never : ApplyOne<V, E, S>
+ type Allowed<M extends Mode> = [M] extends ['async'] ? Mode : 'sync'
+ type Fold<V, E, M extends Mode, S extends readonly AnyStep[]> = S extends readonly [infer H extends AnyStep, ...infer T extends AnyStep[]] ? H['mode'] extends Allowed<M> ? Apply<V, E, H> extends infer N ? [N] extends [never] ? never : [N] extends [State<infer O, infer F>] ? Fold<O, F, M, T> : never : never : never : State<V, E>
+-export interface Pipeline<I, O, E, M extends Mode> { readonly mode: M, readonly definition: PipelineDefinition, execute: (input: I) => Completion<M, Result<O, E>>, asStep: () => Step<I, O, E, M> }
++export interface Pipeline<I, O, E, M extends Mode, T = unknown, B = unknown> { readonly [terminalEvidence]: T, readonly [inputBoundary]: B, readonly mode: M, readonly definition: PipelineDefinition, execute: (input: I) => Completion<M, Result<O, E>>, asStep: () => Step<I, O, E, M, T, B> }
+ const nestedPipelineOperation = Symbol('pipeline.asStep')
+ const ownedPipelines = new WeakSet<object>()
+ function rememberPipeline<P extends object>(pipeline: P): P {
+@@ -22,6 +22,24 @@ function rememberPipeline<P extends object>(pipeline: P): P {
+ export function isOwnedPipeline(value: object): boolean {
+ 	return ownedPipelines.has(value)
+ }
++interface RuntimeBoundary { initial: unknown, refined: unknown, relation: unknown, clean: boolean }
++function summarizeBoundary(steps: readonly Definition[]): RuntimeBoundary | undefined {
++	let summary: RuntimeBoundary | undefined
++	for (const [index, step] of steps.entries()) {
++		if (step.channel !== 'success')
++			return undefined
++		const ev = step.evidence as { input?: unknown, refinement?: unknown, preserves?: string } | undefined
++		const next = Object.hasOwn(step, 'boundary') ? step.boundary as RuntimeBoundary | undefined : ev?.input === undefined ? undefined : { initial: ev.input, refined: ev.refinement, relation: ev.preserves, clean: true }
++		if (index === 0) {
++			summary = next
++		}
++		else if (summary) {
++			const related = next?.clean && typeof summary.relation === 'string' && summary.relation === next.relation
++			summary = { initial: summary.initial, refined: related ? next.refined ?? summary.refined : summary.refined, relation: related ? summary.relation : undefined, clean: !!related && summary.clean }
++		}
++	}
++	return summary && Object.freeze(summary)
++}
+ function makePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]): Pipeline<any, any, any, M> {
+ 	if (mode !== 'sync' && mode !== 'async')
+ 		throw new TypeError('invalid pipeline mode')
+@@ -47,23 +65,26 @@ function makePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]): Pipel
+ 		}
+ 		return r
+ 	}
+-	const asStep = () => rememberRuntime(Object.freeze({ mode, channel: 'success', definition: Object.freeze({ operation: 'use', mode, channel: 'success', retainFailure: false, failureInventory: 'declared' as const, failures: Object.freeze([]), failurePolicy: 'forward', params: Object.freeze([]), children: Object.freeze([Object.freeze({ role: 'pipeline', definition })]) }), run: (r: Result<unknown, unknown>) => mode === 'async' ? (async () => r.ok ? await execute(r.value) : r)() : r.ok ? execute(r.value) : r }), nestedPipelineOperation) as unknown as Step<any, any, any, M>
++	const boundary = summarizeBoundary(definition.steps)
++	const asStep = () => rememberRuntime(Object.freeze({ mode, channel: 'success', definition: Object.freeze({ ...(definition.steps.at(-1)?.evidence === undefined ? {} : { evidence: definition.steps.at(-1)!.evidence }), boundary, operation: 'use', mode, channel: 'success' as const, retainFailure: false, failureInventory: 'declared' as const, failures: Object.freeze([]), failurePolicy: 'forward' as const, params: Object.freeze([]), children: Object.freeze([Object.freeze({ role: 'pipeline', definition })]) }), run: (r: Result<unknown, unknown>) => mode === 'async' ? (async () => r.ok ? await execute(r.value) : r)() : r.ok ? execute(r.value) : r }), nestedPipelineOperation) as unknown as Step<any, any, any, M>
+ 	return rememberPipeline(Object.freeze({ mode, definition, execute, asStep })) as Pipeline<any, any, any, M>
+ }
++type FoldBoundary<S extends readonly AnyStep[], B = EmptyBoundary> = S extends readonly [infer H extends AnyStep, ...infer T extends AnyStep[]] ? FoldBoundary<T, AdvanceBoundary<B, H>> : B
++type Last<S extends readonly unknown[]> = S extends readonly [...unknown[], infer T] ? T : never
+ type First<S> = S extends DependentStep<infer F, any> ? InputOf<F> : S extends Step<infer I, any, any, any> ? I : S extends RawStep<infer I, any, any, any, any, any> ? I : never
+-export function createPipeline<M extends Mode, const S extends readonly [AnyStep, ...AnyStep[]]>(config: { mode: M, steps: S }&([First<S[0]>] extends [never] ? never : [Fold<First<S[0]>, never, M, S>] extends [never] ? never : unknown)): Pipeline<First<S[0]>, Fold<First<S[0]>, never, M, S>['value'], Fold<First<S[0]>, never, M, S>['error'], M> {
+-	return makePipeline(config.mode, config.steps)
++export function createPipeline<M extends Mode, const S extends readonly [AnyStep, ...AnyStep[]]>(config: { mode: M, steps: S }&([First<S[0]>] extends [never] ? never : [Fold<First<S[0]>, never, M, S>] extends [never] ? never : unknown)): Pipeline<First<S[0]>, Fold<First<S[0]>, never, M, S>['value'], Fold<First<S[0]>, never, M, S>['error'], M, EvidenceOf<Last<S>>, FoldBoundary<S>> {
++	return makePipeline(config.mode, config.steps) as Pipeline<First<S[0]>, Fold<First<S[0]>, never, M, S>['value'], Fold<First<S[0]>, never, M, S>['error'], M, EvidenceOf<Last<S>>, FoldBoundary<S>>
+ }
+ type Fn = (...args: any[]) => any
+ interface Rule { value?: unknown, error?: unknown, hasFailure?: true }
+ interface Entry { mode: Mode, method: Fn, requires?: readonly Rule[] }
+-export interface FluentOverride { readonly input: unknown, readonly value: unknown, readonly error: unknown, readonly mode: Mode, readonly registry: Record<never, never>, method: Fn }
++export interface FluentOverride { readonly input: unknown, readonly value: unknown, readonly error: unknown, readonly mode: Mode, readonly registry: Record<never, never>, readonly boundary: unknown, method: Fn }
+ /** Append a success-channel step; does not model recovery or raw-result transitions. */
+-export type Next<S extends FluentOverride, O, E = never> = Builder<S['input'], O, S['error'] | E, S['mode'], S['registry']>
++export type Next<S extends FluentOverride, O, E = never, T = unknown> = Builder<S['input'], O, S['error'] | E, S['mode'], S['registry'], T, AppendBoundary<S['boundary'], StartBoundary<T>>>
+ interface FluentEntry<F extends FluentOverride> extends Entry { readonly fluentSpec: F }
+-type FluentMethod<I, V, E, M extends Mode, R extends Registry, T> = T extends FluentEntry<infer F> ? (F & { readonly input: I, readonly value: V, readonly error: E, readonly mode: M, readonly registry: R })['method'] : never
++type FluentMethod<I, V, E, M extends Mode, R extends Registry, T, B> = T extends FluentEntry<infer F> ? (F & { readonly input: I, readonly value: V, readonly error: E, readonly mode: M, readonly registry: R, readonly boundary: B })['method'] : never
+ interface ArgEntry<F extends Spec & ArgumentsDependent, M extends Mode, C extends Channel, K extends boolean> extends Entry { readonly argSpec: { family: F, mode: M, channel: C, retain: K } }
+-type ArgMethod<I, V, E, M extends Mode, R extends Registry, T> = T extends ArgEntry<infer F, infer SM, infer C, infer K> ? <const A extends F['params']>(...args: A & ([Apply<V, E, Configured<AtArgs<F, A>, SM, C, K>>] extends [never] ? never : unknown)) => Builder<I, Apply<V, E, Configured<AtArgs<F, A>, SM, C, K>>['value'], Apply<V, E, Configured<AtArgs<F, A>, SM, C, K>>['error'], M, R> : never
++type ArgMethod<I, V, E, M extends Mode, R extends Registry, T, B> = T extends ArgEntry<infer F, infer SM, infer C, infer K> ? <const A extends F['params']>(...args: A & ([Apply<V, E, Configured<AtArgs<F, A>, SM, C, K>>] extends [never] ? never : unknown)) => Builder<I, Apply<V, E, Configured<AtArgs<F, A>, SM, C, K>>['value'], Apply<V, E, Configured<AtArgs<F, A>, SM, C, K>>['error'], M, R, EvidenceOf<Configured<AtArgs<F, A>, SM, C, K>>, AdvanceBoundary<B, Configured<AtArgs<F, A>, SM, C, K>>> : never
+ export type Registry = Record<string, Entry>
+ export function requires<A extends readonly Rule[]>(): { readonly requires?: A } {
+ 	return {}
+@@ -71,24 +92,24 @@ export function requires<A extends readonly Rule[]>(): { readonly requires?: A }
+ type Match<V, E, A> = A extends Rule ? (A extends { value: infer I } ? [V] extends [I] ? true : false : true) extends true ? (A extends { error: infer F } ? [E] extends [F] ? true : false : true) extends true ? (A extends { hasFailure: true } ? [E] extends [never] ? false : true : true) : false : false : false
+ type Available<V, E, A> = A extends readonly Rule[] ? true extends Match<V, E, A[number]> ? true : false : true
+ declare const state: unique symbol
+-export type Context<I, V, E, M extends Mode, R extends Registry> = Pipeline<I, V, E, M> & {
++export type Context<I, V, E, M extends Mode, R extends Registry, T = unknown, B = unknown> = Pipeline<I, V, E, M, T, B> & {
+ 	readonly [state]: { input: I, value: V, error: E, mode: M, registry: R }
+-	use: (<F extends Spec & Dependent>(step: (DependentStep<F, 'sync'> | DependentStep<F, Allowed<M>>)&([V] extends [InputOf<F>] ? unknown : never)) => Builder<I, At<F, V>['output'], E | FinalError<At<F, V>>, M, R>) & (<O, F>(step: Step<V, O, F, 'sync'> | Step<V, O, F, Allowed<M>>) => Builder<I, O, E | F, M, R>) & (<O, F, K extends boolean>(step: RecoveryStep<E, O, F, 'sync', K> | RecoveryStep<E, O, F, Allowed<M>, K>) => Builder<I, V | O, F|(K extends true ? E : never), M, R>) & (<O, F, K extends boolean>(step: RawStep<V, E, O, F, 'sync', K> | RawStep<V, E, O, F, Allowed<M>, K>) => Builder<I, O, F|(K extends true ? E : never), M, R>)
++	use: (<F extends Spec & Dependent>(step: (DependentStep<F, 'sync'> | DependentStep<F, Allowed<M>>)&([V] extends [InputOf<F>] ? unknown : never)) => Builder<I, At<F, V>['output'], E | FinalError<At<F, V>>, M, R, EvidenceOf<Configured<F, 'sync'>>, AppendBoundary<B, BoundaryOf<Configured<F, 'sync'>>>>) & (<O, F, T, N>(step: Step<V, O, F, 'sync', T, N> | Step<V, O, F, Allowed<M>, T, N>) => Builder<I, O, E | F, M, R, T, AppendBoundary<B, N>>) & (<O, F, K extends boolean>(step: RecoveryStep<E, O, F, 'sync', K> | RecoveryStep<E, O, F, Allowed<M>, K>) => Builder<I, V | O, F|(K extends true ? E : never), M, R>) & (<O, F, K extends boolean>(step: RawStep<V, E, O, F, 'sync', K> | RawStep<V, E, O, F, Allowed<M>, K>) => Builder<I, O, F|(K extends true ? E : never), M, R>)
+ }
+-type InlineMethods<I, V, E, M extends Mode, R extends Registry> = {
+-	transform: <O>(fn: (v: V) => O) => Builder<I, O, E, M, R>
+-	transformToResult: <O = never, F = never>(fn: (v: V) => Result<O, F>) => Builder<I, O, E | F, M, R>
++type InlineMethods<I, V, E, M extends Mode, R extends Registry, B = unknown> = {
++	transform: <O>(fn: (v: V) => O) => Builder<I, O, E, M, R, unknown, AppendBoundary<B, unknown>>
++	transformToResult: <O = never, F = never>(fn: (v: V) => Result<O, F>) => Builder<I, O, E | F, M, R, unknown, AppendBoundary<B, unknown>>
+ 	recover: <O>(fn: (e: E) => O) => Builder<I, V | O, never, M, R>
+ 	recoverToResult: <O = never, F = never>(fn: (e: E) => Result<O, F>) => Builder<I, V | O, F, M, R>
+ 	handleResult: <O = never, F = never>(fn: (r: Result<V, E>) => Result<O, F>) => Builder<I, O, F, M, R>
+ }&(M extends 'async' ? {
+-	transformAsync: <O>(fn: (v: V) => O) => Builder<I, Awaited<O>, E, M, R>
+-	transformToResultAsync: <O = never, F = never>(fn: (v: V) => Result<O, F> | PromiseLike<Result<O, F>>) => Builder<I, O, E | F, M, R>
++	transformAsync: <O>(fn: (v: V) => O) => Builder<I, Awaited<O>, E, M, R, unknown, AppendBoundary<B, unknown>>
++	transformToResultAsync: <O = never, F = never>(fn: (v: V) => Result<O, F> | PromiseLike<Result<O, F>>) => Builder<I, O, E | F, M, R, unknown, AppendBoundary<B, unknown>>
+ 	recoverAsync: <O>(fn: (e: E) => O) => Builder<I, V | Awaited<O>, never, M, R>
+ 	recoverToResultAsync: <O = never, F = never>(fn: (e: E) => Result<O, F> | PromiseLike<Result<O, F>>) => Builder<I, V | O, F, M, R>
+ 	handleResultAsync: <O = never, F = never>(fn: (r: Result<V, E>) => Result<O, F> | PromiseLike<Result<O, F>>) => Builder<I, O, F, M, R>
+ } : Record<never, never>)
+-export type Builder<I, V, E, M extends Mode, R extends Registry> = Context<I, V, E, M, R> & InlineMethods<I, V, E, M, R>&(string extends keyof R ? Record<never, never> : { [K in keyof R as R[K]['mode'] extends Allowed<M> ? Available<V, E, R[K]['requires']> extends true ? K : never : never]: R[K] extends FluentEntry<any> ? FluentMethod<I, V, E, M, R, R[K]> : R[K] extends ArgEntry<any, any, any, any> ? ArgMethod<I, V, E, M, R, R[K]> : R[K]['method'] })
++export type Builder<I, V, E, M extends Mode, R extends Registry, T = unknown, B = unknown> = Context<I, V, E, M, R, T, B> & InlineMethods<I, V, E, M, R, B>&(string extends keyof R ? Record<never, never> : { [K in keyof R as R[K]['mode'] extends Allowed<M> ? Available<V, E, R[K]['requires']> extends true ? K : never : never]: R[K] extends FluentEntry<any> ? FluentMethod<I, V, E, M, R, R[K], B> : R[K] extends ArgEntry<any, any, any, any> ? ArgMethod<I, V, E, M, R, R[K], B> : R[K]['method'] })
+ function createBuilderCore<M extends Mode, R extends Registry>(mode: M, registry: R) {
+ 	const proto = Object.create(null)
+ 	for (const [key, helper] of Object.entries(helpers)) {
+@@ -107,7 +128,7 @@ function createBuilderCore<M extends Mode, R extends Registry>(mode: M, registry
+ 			return build([...steps, s])
+ 		} })))
+ 	}
+-	const input = <I = unknown>(): Builder<I, I, never, M, R> => build([])
++	const input = <I = unknown>(): Builder<I, I, never, M, R, unknown, EmptyBoundary> => build([])
+ 	// Bind root invocation to an actual empty Pipeline, not to the registry root.
+ 	const root = Object.create(null)
+ 	for (const key of [...Object.getOwnPropertyNames(proto), 'use']) {
+@@ -124,23 +145,23 @@ type ArgFactory = Fn & FactoryMeta<Mode> & ArgMeta<any, any, any, any>
+ type TypedFluentFactory = Fn & FactoryMeta<Mode> & FluentMeta<any, any, any>
+ type RegistryInput = Record<string, Entry | AutoFactory | ArgFactory | TypedFluentFactory>
+ type Gate<S> = S extends CaseStep<infer C, any> ? { value: C[keyof C]['input'] } : S extends DependentStep<infer F, any> ? { value: InputOf<F> } : S extends Step<infer I, any, any, any> ? { value: I } : S extends RecoveryStep<infer E, any, any, any, any> ? { error: E } : S extends RawStep<infer I, infer E, any, any, any, any> ? { value: I, error: E } : never
+-interface AutoEntry<F extends AutoFactory> { mode: F[typeof factoryMode], requires: readonly [Gate<ReturnType<F>>], method: <I, V, E, M extends Mode, R extends Registry>(this: Context<I, V, E, M, R>, ...args: Parameters<F>) => Builder<I, Apply<V, E, ReturnType<F>>['value'], Apply<V, E, ReturnType<F>>['error'], M, R> }
++interface AutoEntry<F extends AutoFactory> { mode: F[typeof factoryMode], requires: readonly [Gate<ReturnType<F>>], method: <I, V, E, M extends Mode, R extends Registry, B>(this: { readonly [state]: { input: I, value: V, error: E, mode: M, registry: R }, readonly [inputBoundary]: B }, ...args: Parameters<F>) => Builder<I, Apply<V, E, ReturnType<F>>['value'], Apply<V, E, ReturnType<F>>['error'], M, R, EvidenceOf<ReturnType<F>>, AdvanceBoundary<B, ReturnType<F>>> }
+ type Normalize<R extends RegistryInput> = { [K in keyof R]: R[K] extends FluentMeta<infer F, infer S, infer M> ? FluentEntry<F> & { mode: M, requires: readonly [Gate<S>] } : R[K] extends ArgMeta<infer F, infer M, infer C, infer K> ? ArgEntry<F, M, C, K> & { mode: M, requires: readonly [Gate<Configured<F, M, C, K>>] } : R[K] extends AutoFactory ? AutoEntry<R[K]> : R[K] extends Entry ? R[K] : never }
+ // Root methods reuse the same gates as a Pipeline initialized with unknown.
+-type InitialMethods<M extends Mode, R extends RegistryInput> = InlineMethods<unknown, unknown, never, M, Normalize<R>> & Pick<Context<unknown, unknown, never, M, Normalize<R>>, 'use'> & (string extends keyof R ? Record<never, never> : {
++type InitialMethods<M extends Mode, R extends RegistryInput> = InlineMethods<unknown, unknown, never, M, Normalize<R>, EmptyBoundary> & Pick<Context<unknown, unknown, never, M, Normalize<R>, unknown, EmptyBoundary>, 'use'> & (string extends keyof R ? Record<never, never> : {
+ 	[K in keyof R as Normalize<R>[K]['mode'] extends Allowed<M> ? Available<unknown, never, Normalize<R>[K]['requires']> extends true ? K : never : never]:
+-	R[K] extends FluentMeta<any, any, any> ? FluentMethod<unknown, unknown, never, M, Normalize<R>, Normalize<R>[K]>
+-		: R[K] extends ArgMeta<any, any, any, any> ? ArgMethod<unknown, unknown, never, M, Normalize<R>, Normalize<R>[K]>
+-			: R[K] extends AutoFactory ? (...args: Parameters<R[K]>) => Builder<unknown, Apply<unknown, never, ReturnType<R[K]>>['value'], Apply<unknown, never, ReturnType<R[K]>>['error'], M, Normalize<R>>
++	R[K] extends FluentMeta<any, any, any> ? FluentMethod<unknown, unknown, never, M, Normalize<R>, Normalize<R>[K], EmptyBoundary>
++		: R[K] extends ArgMeta<any, any, any, any> ? ArgMethod<unknown, unknown, never, M, Normalize<R>, Normalize<R>[K], EmptyBoundary>
++			: R[K] extends AutoFactory ? (...args: Parameters<R[K]>) => Builder<unknown, Apply<unknown, never, ReturnType<R[K]>>['value'], Apply<unknown, never, ReturnType<R[K]>>['error'], M, Normalize<R>, EvidenceOf<ReturnType<R[K]>>, AdvanceBoundary<EmptyBoundary, ReturnType<R[K]>>>
+ 				// Native methods with an explicit Context receiver remain available via input().
+ 				: R[K] extends Entry ? unknown extends ThisParameterType<R[K]['method']> ? R[K]['method'] : never : never
+ })
+ const reservedNames = ['then', 'use', 'execute', 'mode', 'definition', 'asStep', 'input', 'async', 'register', '__proto__', 'constructor'] as const
+ type ReservedName = keyof typeof helpers | typeof reservedNames[number]
+ type Registration<R, A> = A & Record<Extract<keyof A, keyof R | ReservedName>, never>
+-export type AsyncBuilderRoot<R extends RegistryInput> = InitialMethods<'async', R> & { input: <I = unknown>() => Builder<I, I, never, 'async', Normalize<R>> }
++export type AsyncBuilderRoot<R extends RegistryInput> = InitialMethods<'async', R> & { input: <I = unknown>() => Builder<I, I, never, 'async', Normalize<R>, unknown, EmptyBoundary> }
+ export type BuilderRoot<R extends RegistryInput> = InitialMethods<'sync', R> & {
+-	input: <I = unknown>() => Builder<I, I, never, 'sync', Normalize<R>>
++	input: <I = unknown>() => Builder<I, I, never, 'sync', Normalize<R>, unknown, EmptyBoundary>
+ 	async: () => AsyncBuilderRoot<R>
+ 	register: <const A extends RegistryInput>(entries: Registration<R, A>) => BuilderRoot<R & A>
+ }
+diff --git a/packages/stepweave/src/validation-authoring.ts b/packages/stepweave/src/validation-authoring.ts
+index caef31f..48d9fc4 100644
+--- a/packages/stepweave/src/validation-authoring.ts
++++ b/packages/stepweave/src/validation-authoring.ts
+@@ -1,8 +1,8 @@
+-import type { ArgumentsDependent, AtArgs, Bound, BuildArgs, Children, CompleteAuthor, Configured, Dependent, Docs, ErrorOf, Factory, Failures, Generic, Mode, Own, RegisteredFactory, Run, Spec, Step } from './internal/core'
++import type { ArgumentsDependent, AtArgs, Bound, BuildArgs, Children, CompleteAuthor, Configured, Dependent, Docs, ErrorOf, EvidenceOption, Factory, Failures, Generic, Mode, Own, RegisteredFactory, Run, Spec, Step } from './internal/core'
+ import { createStepFactory } from './internal/core'
+ 
+ export type NonEmpty<T> = readonly [T, ...T[]]
+-export interface Issue<C> { readonly path: readonly PropertyKey[], readonly cause: C, readonly provenance?: readonly ({ readonly kind: 'union', readonly branchIndex: number } | { readonly kind: 'tuple-spread', readonly startIndex: number, readonly endIndexExclusive: number })[] }
++export interface Issue<C> { readonly path: readonly PropertyKey[], readonly cause: C, readonly provenance?: readonly ({ readonly kind: 'union', readonly branchIndex: number } | { readonly kind: 'record-key' } | { readonly kind: 'tuple-spread', readonly startIndex: number, readonly endIndexExclusive: number })[] }
+ export type Issues<C> = NonEmpty<Issue<C>>
+ export const issue = <C>(cause: C): Issues<C> => [{ path: [], cause }]
+ export function prependPath<C>(key: PropertyKey, [first, ...rest]: Issues<C>): Issues<C> {
+@@ -23,7 +23,7 @@ export interface ValidationContract {
+ 	failureOutput: IssueOutput<this>
+ }
+ type VSpec = Spec & { input: unknown, failureOutput: { kind: 'project', error: Issues<unknown> }, children?: Readonly<Record<PropertyKey, Step<never, unknown, Issues<unknown>, Mode>>> }
+-type VArgs<F extends VSpec, M extends Mode> = keyof Children<F> extends never ? [execute: Run<F, M, 'success', false>] : [options: Omit<BuildArgs<F, M, 'success', false>[0], 'projectOwn'>]
++type VArgs<F extends VSpec, M extends Mode> = keyof Children<F> extends never ? F extends { readonly evidence: unknown } ? [options: { execute: Run<F, M, 'success', false> } & EvidenceOption<F>] : [execute: Run<F, M, 'success', false>] : [options: Omit<BuildArgs<F, M, 'success', false>[0], 'projectOwn'>]
+ type VBuild<F extends VSpec, M extends Mode> = F extends ArgumentsDependent ? <const A extends F['params']>(...args: VArgs<AtArgs<F, A>, M>) => Configured<AtArgs<F, A>, M> : F extends Generic<infer G> ? <B extends G>(...args: VArgs<Bound<F, B>, M>) => Configured<Bound<F, B>, M> : (...args: VArgs<F, M>) => Configured<F, M>
+ interface VImpl<F extends VSpec, M extends Mode> { implement: (fn: (ctx: { step: VBuild<F, M> }) => Factory<F, M, 'success', false>) => CompleteAuthor<RegisteredFactory<F, M, 'success', false>, M, Configured<F, M>> }
+ type VDependent<F extends VSpec, M extends Mode> = F extends Dependent ? { dependent: () => VImpl<F, M> } : VImpl<F, M>
+diff --git a/packages/stepweave/src/validation/length/length/length.ts b/packages/stepweave/src/validation/length/length/length.ts
+index 9b0c195..1041311 100644
+--- a/packages/stepweave/src/validation/length/length/length.ts
++++ b/packages/stepweave/src/validation/length/length/length.ts
+@@ -4,8 +4,11 @@ import type { LengthBearing } from '../../measurement/shared'
+ import { createValidationStepFactory } from '../../../validation-authoring'
+ 
+ interface LengthFailure<V, N> { notLength: { value: V, expected: N, length: number } }
++interface SegmentWidth<N> { readonly kind: 'segment-width', readonly take: N }
++type LengthEvidence<N> = SegmentWidth<N> & { readonly input: SegmentWidth<N>, readonly refinement: SegmentWidth<N>, readonly preserves: 'array-length' }
+ interface LengthContract extends ValidationContract, Dependent, ArgumentsDependent {
+ 	params: [expected: number]
++	readonly evidence: LengthEvidence<this['args'][0]>
+ 	input: LengthBearing
+ 	output: this['currentInput']
+ 	failures: LengthFailure<this['currentInput'], this['args'][0]>
+@@ -15,8 +18,8 @@ export const length = /* @__PURE__ */ createValidationStepFactory('length', { mo
+ 	.interfaces<LengthContract>()
+ 	.failures({ notLength: { description: 'Expected exact length' } })
+ 	.dependent()
+-	.implement(({ step }) => <const A extends LengthContract['params']>(...args: A) => step<A>(({ value, success, fail }) => {
++	.implement(({ step }) => <const A extends LengthContract['params']>(...args: A) => step<A>({ evidence: Object.freeze({ kind: 'segment-width', take: args[0], input: Object.freeze({ kind: 'segment-width', take: args[0] }), refinement: Object.freeze({ kind: 'segment-width', take: args[0] }), preserves: 'array-length' }), execute: ({ value, success, fail }) => {
+ 		const length = value.length
+ 		return length === args[0] ? success(value) : fail('notLength', { value, expected: args[0], length })
+-	}))
++	} }))
+ 	.done()
+diff --git a/packages/stepweave/src/validation/primitives/literal/literal.ts b/packages/stepweave/src/validation/primitives/literal/literal.ts
+index 05e2d86..c56951e 100644
+--- a/packages/stepweave/src/validation/primitives/literal/literal.ts
++++ b/packages/stepweave/src/validation/primitives/literal/literal.ts
+@@ -5,8 +5,10 @@ import { createValidationStepFactory } from '../../../validation-authoring'
+ import { requirePrimitive } from '../shared'
+ 
+ interface LiteralFailure<V, E> { notLiteral: { value: V, expected: E } }
++interface FiniteMembers<A> { readonly kind: 'finite-members', readonly members: A }
+ interface LiteralContract extends ValidationContract, Dependent, ArgumentsDependent {
+ 	params: [expected: Primitive]
++	readonly evidence: FiniteMembers<this['args']>
+ 	input: unknown
+ 	output: Narrow<this['currentInput'], this['args'][0]>
+ 	failures: LiteralFailure<this['currentInput'], this['args'][0]>
+@@ -20,6 +22,6 @@ export const literal = /* @__PURE__ */ createValidationStepFactory('literal', {
+ 		if (args.length !== 1)
+ 			throw new TypeError('Expected one literal')
+ 		requirePrimitive(args[0])
+-		return step<A>(({ value, success, fail }) => Object.is(value, args[0]) ? success(value as Parameters<typeof success>[0]) : fail('notLiteral', { value, expected: args[0] }))
++		return step<A>({ evidence: Object.freeze({ kind: 'finite-members', members: Object.freeze(args) }), execute: ({ value, success, fail }) => Object.is(value, args[0]) ? success(value as Parameters<typeof success>[0]) : fail('notLiteral', { value, expected: args[0] }) })
+ 	})
+ 	.done()
+diff --git a/packages/stepweave/src/validation/primitives/oneOf/oneOf.ts b/packages/stepweave/src/validation/primitives/oneOf/oneOf.ts
+index f9d29d0..1d0ad88 100644
+--- a/packages/stepweave/src/validation/primitives/oneOf/oneOf.ts
++++ b/packages/stepweave/src/validation/primitives/oneOf/oneOf.ts
+@@ -5,8 +5,10 @@ import { createValidationStepFactory } from '../../../validation-authoring'
+ import { requirePrimitive } from '../shared'
+ 
+ interface OneOfFailure<V, E> { notOneOf: { value: V, expectedValues: readonly E[] } }
++interface FiniteMembers<A> { readonly kind: 'finite-members', readonly members: A }
+ interface OneOfContract extends ValidationContract, Dependent, ArgumentsDependent {
+ 	params: [first: Primitive, ...rest: Primitive[]]
++	readonly evidence: FiniteMembers<this['args']>
+ 	input: unknown
+ 	output: Narrow<this['currentInput'], this['args'][number]>
+ 	failures: OneOfFailure<this['currentInput'], this['args'][number]>
+@@ -21,6 +23,6 @@ export const oneOf = /* @__PURE__ */ createValidationStepFactory('oneOf', { mode
+ 			throw new TypeError('At least one value required')
+ 		for (const expected of args) requirePrimitive(expected)
+ 		const expectedValues = Object.freeze(args)
+-		return step<A>(({ value, success, fail }) => expectedValues.some(expected => Object.is(value, expected)) ? success(value as Parameters<typeof success>[0]) : fail('notOneOf', { value, expectedValues }))
++		return step<A>({ evidence: Object.freeze({ kind: 'finite-members', members: expectedValues }), execute: ({ value, success, fail }) => expectedValues.some(expected => Object.is(value, expected)) ? success(value as Parameters<typeof success>[0]) : fail('notOneOf', { value, expectedValues }) })
+ 	})
+ 	.done()
+diff --git a/packages/stepweave/src/validation/structures/array/array.ts b/packages/stepweave/src/validation/structures/array/array.ts
+index 9169fa8..1fd9e19 100644
+--- a/packages/stepweave/src/validation/structures/array/array.ts
++++ b/packages/stepweave/src/validation/structures/array/array.ts
+@@ -13,13 +13,14 @@ interface NotArray { notArray: { value: unknown } }
+ type Kids<O, E> = { item: Step<unknown, O, Issues<E>> }
+ interface ArrayContract extends ValidationContract, Generic<{ O: unknown, E: unknown }> {
+ 	input: unknown
++	readonly evidence: { readonly kind: 'segment-width', readonly take: 'rest', readonly input: { readonly kind: 'segment-width', readonly take: 'rest' }, readonly preserves: 'array-length' }
+ 	output: this['generics']['O'][]
+ 	failures: NotArray
+ 	children: Kids<this['generics']['O'], this['generics']['E']>
+ 	factory: { <const S extends ValidationChild>(item: S, policy?: Policy): ArrayStep<S>, <O, E = never>(item: ValidationChild<O, E>, policy?: Policy): ArrayStep<ValidationChild<O, E>> }
+ }
+ type ArrayStep<S extends ValidationChild> = Configured<Bound<ArrayContract, { O: Output<ChildStep<S>>, E: Cause<S> }>, 'sync'>
+-interface ArrayFluent extends FluentOverride { method: (<const S extends ValidationChild>(item: S, policy?: Policy) => Next<this, Output<ArrayStep<S>>, ErrorOf<ArrayStep<S>>>) & (<O, E = never>(item: ValidationChild<O, E>, policy?: Policy) => Next<this, Output<ArrayStep<ValidationChild<O, E>>>, ErrorOf<ArrayStep<ValidationChild<O, E>>>>) }
++interface ArrayFluent extends FluentOverride { method: (<const S extends ValidationChild>(item: S, policy?: Policy) => Next<this, Output<ArrayStep<S>>, ErrorOf<ArrayStep<S>>, { readonly kind: 'segment-width', readonly take: 'rest', readonly input: { readonly kind: 'segment-width', readonly take: 'rest' }, readonly preserves: 'array-length' }>) & (<O, E = never>(item: ValidationChild<O, E>, policy?: Policy) => Next<this, Output<ArrayStep<ValidationChild<O, E>>>, ErrorOf<ArrayStep<ValidationChild<O, E>>>, { readonly kind: 'segment-width', readonly take: 'rest', readonly input: { readonly kind: 'segment-width', readonly take: 'rest' }, readonly preserves: 'array-length' }>) }
+ export const array = /* @__PURE__ */ createValidationStepFactory('array', { mode: 'sync' })
+ 	.description('Array')
+ 	.interfaces<ArrayContract>()
+@@ -28,6 +29,7 @@ export const array = /* @__PURE__ */ createValidationStepFactory('array', { mode
+ 		type O = Output<ChildStep<S>>
+ 		type E = Cause<S>
+ 		return step<{ O: O, E: E }>({
++			evidence: Object.freeze({ kind: 'segment-width', take: 'rest', input: Object.freeze({ kind: 'segment-width', take: 'rest' }), preserves: 'array-length' }),
+ 			children: { item: normalizeValidationChild(item) as Step<unknown, O, Issues<E>> },
+ 			execute: ({ value, success, fail, failWith, children }) => {
+ 				if (!Array.isArray(value))
+diff --git a/packages/stepweave/src/validation/structures/tuple/tuple.ts b/packages/stepweave/src/validation/structures/tuple/tuple.ts
+index bd41a6d..b7d04c7 100644
+--- a/packages/stepweave/src/validation/structures/tuple/tuple.ts
++++ b/packages/stepweave/src/validation/structures/tuple/tuple.ts
+@@ -1,4 +1,5 @@
+ import type { Bound, Configured, ErrorOf, Generic, Output, Step } from '../../../index'
++import type { BoundaryCarrier } from '../../../internal/core'
+ import type { FluentOverride, Next } from '../../../internal/pipeline'
+ import type { Policy } from '../../../internal/visit'
+ import type { Issue, Issues, ValidationContract } from '../../../validation-authoring'
+@@ -8,7 +9,8 @@ import { visitIndexed } from '../../../internal/visit'
+ import { createValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
+ import { normalizeValidationChild } from '../../shared'
+ 
+-interface SpreadSegment { readonly spread: ValidationChild<readonly unknown[]>, readonly take: number | 'rest' }
++interface SegmentWidth { readonly kind: 'segment-width', readonly take: number | 'rest' }
++type SpreadSegment = { readonly spread: ValidationChild<readonly unknown[]>, readonly take: number | 'rest' } | { readonly spread: ValidationChild<readonly unknown[]> & BoundaryCarrier<{ initial: SegmentWidth & { take: number } } | { refined: SegmentWidth & { take: number } } | { initial: SegmentWidth, clean: true }>, readonly take?: never }
+ type Element = ValidationChild | SpreadSegment
+ type Elements = readonly Element[]
+ // Optional elements disappear at runtime rather than becoming placeholders before a suffix.
+@@ -19,8 +21,11 @@ type Slot<E> = E extends SpreadSegment ? Spread<Output<ChildStep<E['spread']>>>
+ type Flatten<S extends Elements, A extends unknown[] = []> = number extends S['length'] ? [...A, ...Slot<S[number]>[number][]] : S extends readonly [infer H extends Element, ...infer T extends Elements] ? Flatten<T, [...A, ...Slot<H>]> : A
+ type TupleOutput<S extends Elements> = S extends readonly ValidationChild[] ? { -readonly [K in keyof S]: Output<ChildStep<S[K]>> } : Flatten<S>
+ type Kids<E> = E extends SpreadSegment ? E['spread'] : E
+-interface TupleContract extends ValidationContract, Generic<{ O: unknown, C: unknown }> {
++type Width<S extends Elements> = S extends readonly ValidationChild[] ? number : number | 'rest'
++interface TupleEvidence<W> { readonly kind: 'segment-width', readonly take: W, readonly input: { readonly kind: 'segment-width', readonly take: W } }
++interface TupleContract extends ValidationContract, Generic<{ O: unknown, C: unknown, W: number | 'rest' }> {
+ 	input: unknown
++	readonly evidence: TupleEvidence<this['generics']['W']>
+ 	output: this['generics']['O']
+ 	failures: {
+ 		notArray: { value: unknown }
+@@ -30,8 +35,8 @@ interface TupleContract extends ValidationContract, Generic<{ O: unknown, C: unk
+ 	children: Readonly<Record<string, Step<unknown, unknown, Issues<this['generics']['C']>>>>
+ 	factory: <const S extends Elements>(config: S, policy?: Policy) => TupleStep<S>
+ }
+-type TupleStep<S extends Elements> = Configured<Bound<TupleContract, { O: TupleOutput<S>, C: Cause<Kids<S[number]>> }>, 'sync'>
+-interface TupleFluent extends FluentOverride { method: <const S extends Elements>(config: S, policy?: Policy) => Next<this, Output<TupleStep<S>>, ErrorOf<TupleStep<S>>> }
++type TupleStep<S extends Elements> = Configured<Bound<TupleContract, { O: TupleOutput<S>, C: Cause<Kids<S[number]>>, W: Width<S> }>, 'sync'>
++interface TupleFluent extends FluentOverride { method: <const S extends Elements>(config: S, policy?: Policy) => Next<this, Output<TupleStep<S>>, ErrorOf<TupleStep<S>>, TupleEvidence<Width<S>>> }
+ function projectSpread<C>(startIndex: number, endIndexExclusive: number, [first, ...rest]: Issues<C>): Issues<C> {
+ 	const project = (issue: Issue<C>): Issue<C> => ({
+ 		...issue,
+@@ -60,24 +65,29 @@ export const tuple = /* @__PURE__ */ createValidationStepFactory('tuple', { mode
+ 			if (typeof element !== 'object' || element === null)
+ 				throw new TypeError('Invalid tuple element')
+ 			const spread = 'spread' in element
+-			if (spread && (!Object.hasOwn(element, 'spread') || !Object.hasOwn(element, 'take') || Reflect.ownKeys(element).length !== 2))
++			if (spread && (!Object.hasOwn(element, 'spread') || Reflect.ownKeys(element).length !== (Object.hasOwn(element, 'take') ? 2 : 1)))
+ 				throw new TypeError('Invalid tuple spread descriptor')
+ 			const role = (spread ? 'spread:' : 'item:') + i
+-			const take = spread ? element.take : 1
++			const child = normalizeValidationChild(spread ? element.spread : element) as Step<unknown, unknown, Issues<C>>
++			const e = child.definition.evidence as { input?: SegmentWidth } | undefined
++			const boundary = Object.hasOwn(child.definition, 'boundary') ? child.definition.boundary as { initial: SegmentWidth, refined?: SegmentWidth, clean: boolean } | undefined : e?.input ? { initial: e.input, refined: undefined, clean: true } : undefined
++			const evidence = typeof boundary?.initial.take === 'number' ? boundary.initial : typeof boundary?.refined?.take === 'number' ? boundary.refined : boundary?.clean ? boundary.initial : undefined
++			const take = spread ? Object.hasOwn(element, 'take') ? element.take : evidence?.kind === 'segment-width' ? evidence.take : undefined : 1
+ 			if (take === 'rest') {
+ 				if (hasRest)
+ 					throw new TypeError('Tuple cannot contain multiple rest segments')
+ 				hasRest = true
+ 			}
+ 			else {
+-				if (!Number.isSafeInteger(take) || take < 0 || !Number.isSafeInteger(fixed + take))
++				if (typeof take !== 'number' || !Number.isSafeInteger(take) || take < 0 || !Number.isSafeInteger(fixed + take))
+ 					throw new TypeError('Invalid tuple segment width')
+ 				fixed += take
+ 			}
+-			entries[role] = normalizeValidationChild(spread ? element.spread : element) as Step<unknown, unknown, Issues<C>>
++			entries[role] = child
+ 			plan.push({ role, spread, take })
+ 		}
+-		return step<{ O: TupleOutput<S>, C: C }>({ children: entries, execute: ({ value, success, fail, failWith, children }) => {
++		const take = (hasRest ? 'rest' : fixed) as (number | 'rest') & Width<S>
++		return step<{ O: TupleOutput<S>, C: C, W: Width<S> }>({ evidence: Object.freeze({ kind: 'segment-width', take, input: Object.freeze({ kind: 'segment-width', take }) }), children: entries, execute: ({ value, success, fail, failWith, children }) => {
+ 			if (!Array.isArray(value))
+ 				return fail('notArray', { value })
+ 			const length = value.length
+diff --git a/packages/stepweave/src/validation/structures/tuple/tuple.unit.test.ts b/packages/stepweave/src/validation/structures/tuple/tuple.unit.test.ts
+index 3a72b63..9738ff2 100644
+--- a/packages/stepweave/src/validation/structures/tuple/tuple.unit.test.ts
++++ b/packages/stepweave/src/validation/structures/tuple/tuple.unit.test.ts
+@@ -32,8 +32,9 @@ it('multiple fixed spreads, mixed item and rest, exact tuple outputs', () => {
+ 	if (false) {
+ 		// @ts-expect-error non-array output
+ 		v.tuple([{ spread: v.string(), take: 1 }])
+-		// @ts-expect-error missing boundary
+-		v.tuple([{ spread: a }])
++		// @ts-expect-error missing boundary after arbitrary array transform
++		v.tuple([{ spread: v.array(v.number())
++			.transform(x => x) }])
+ 		// @ts-expect-error async child
+ 		v.tuple([{ spread: v.async()
+ 			.array(v.string()), take: 1 }])
+@@ -124,7 +125,8 @@ it('preserves nested provenance, root failures and independent policies', () =>
+ 
+ it('rejects malformed descriptors, unsafe widths and unowned children', () => {
+ 	const child = v.tuple([])
+-	for (const config of [null, {}, [null], [undefined], Array.from({ length: 1 }), [{ spread: child }], [{ spread: child, take: 0, extra: true }], [Object.create({ spread: child, take: 0 })], [{ spread: { ...child }, take: 0 }], [{ ...child }]]) {
++	for (const config of [null, {}, [null], [undefined], Array.from({ length: 1 }), [{ spread: v.array(v.number())
++		.transform(x => x) }], [{ spread: child, take: 0, extra: true }], [Object.create({ spread: child, take: 0 })], [{ spread: { ...child }, take: 0 }], [{ ...child }]]) {
+ 		expect(() => tuple(config as never))
+ 			.toThrow(TypeError)
+ 	}

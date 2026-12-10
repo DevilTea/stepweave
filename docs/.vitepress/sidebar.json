@@ -190,6 +190,10 @@
             "link": "/reference/validation/structures/object"
           },
           {
+            "text": "record",
+            "link": "/reference/validation/structures/record"
+          },
+          {
             "text": "tuple",
             "link": "/reference/validation/structures/tuple"
           },
