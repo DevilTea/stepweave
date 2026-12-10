@@ -58,6 +58,23 @@
         ]
       },
       {
+        "text": "instances",
+        "items": [
+          {
+            "text": "blob",
+            "link": "/reference/validation/instances/blob"
+          },
+          {
+            "text": "file",
+            "link": "/reference/validation/instances/file"
+          },
+          {
+            "text": "instance",
+            "link": "/reference/validation/instances/instance"
+          }
+        ]
+      },
+      {
         "text": "length",
         "items": [
           {

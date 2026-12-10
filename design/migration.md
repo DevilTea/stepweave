@@ -21,6 +21,7 @@ Valchecker is the legacy behavioral reference, not a dependency. Research baseli
 - PA1–PA4 infer Factory and Fluent signatures from argument contracts where possible, sharing a type-only post-inference argsValid constraint; migrate five numeric and five collection factories, retaining explicit overload and conditional-Set escapes.
 - TT1–TT3 migrate five text transforms under steps, with native semantics, normalized RegExp split metadata and precise unmatched-capture output.
 - DT1–DT3 migrate native Date validation and strict date comparisons with epoch snapshots and exact dependent subtype inference.
+- IO1–IO3 migrate instance, blob and file validation, including custom instanceof type predicates and ambient-independent platform declarations.
 - Standalone Workspace, generated reference and catalog, verified example/packed consumer workflow.
 - Dependency configuration preserves minimum release age, trust no-downgrade and inherited resolutions; initial fresh resolution was blocked by a docsearch trust downgrade. Do not relax the policy.
 

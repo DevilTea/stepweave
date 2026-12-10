@@ -136,6 +136,54 @@
   },
   {
     "domain": "validation",
+    "group": "instances",
+    "name": "blob",
+    "mode": "sync",
+    "description": "Validate a platform Blob.",
+    "ownFailures": {
+      "notBlob": {
+        "description": "Expected Blob"
+      }
+    },
+    "signatures": [
+      "(): Step<unknown, Blob, Issues<{ readonly code: \"notBlob\"; readonly payload: { value: unknown; }; }>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "instances",
+    "name": "file",
+    "mode": "sync",
+    "description": "Validate a platform File.",
+    "ownFailures": {
+      "notFile": {
+        "description": "Expected File"
+      }
+    },
+    "signatures": [
+      "(): Step<unknown, File, Issues<{ readonly code: \"notFile\"; readonly payload: { value: unknown; }; }>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "instances",
+    "name": "instance",
+    "mode": "sync",
+    "description": "Validate native instanceof against a configured constructor.",
+    "ownFailures": {
+      "notInstance": {
+        "description": "Expected instanceof match"
+      }
+    },
+    "signatures": [
+      "<const A extends [expected: Constructor]>(...params: A): Step<unknown, InstanceOutput<(readonly unknown[] & A)[0]>, Issues<{ readonly code: \"notInstance\"; readonly payload: { value: unknown; expected: (readonly unknown[] & A)[0]; }; }>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
     "group": "length",
     "name": "length",
     "mode": "sync",

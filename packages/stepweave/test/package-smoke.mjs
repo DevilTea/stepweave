@@ -82,12 +82,28 @@ try {
 	}
 	compile(...snippets)
 	// Contextual inference uses stricter consumer options to discriminate sparse array types.
-	for (const name of ['collection-evidence', 'custom-evidence', 'native-collections', 'fluent-only', 'argument-contract', 'text-transform', 'date-validation']) {
+	for (const name of ['collection-evidence', 'custom-evidence', 'native-collections', 'fluent-only', 'argument-contract', 'text-transform', 'date-validation', 'instance-validation']) {
 		const file = `${name}.mts`
 		copyFileSync(join(directory, 'test/consumers', file), join(work, file))
 		if (!runtimeOnly)
 			run(process.execPath, [tsc, '--ignoreConfig', '--strict', '--noUncheckedIndexedAccess', '--exactOptionalPropertyTypes', '--noEmit', '--target', 'es2022', '--module', 'nodenext', file])
 		run(process.execPath, [file])
+	}
+
+	// Platform-specific declarations must not impose DOM or Node ambient dependencies.
+	if (!runtimeOnly) {
+		copyFileSync(join(directory, 'test/consumers/no-platform-types.mts'), join(work, 'no-platform-types.mts'))
+		const compilerOptions = { strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, target: 'es2022', module: 'nodenext' }
+		const typeRoots = [join(require.resolve('@types/node/package.json'), '../..')]
+		for (const [name, lib, types, files] of [
+			['bare', ['es2022'], [], ['no-platform-types.mts']],
+			['dom', ['es2022', 'dom'], [], ['instance-validation.mts']],
+			['node', ['es2022'], ['node'], ['instance-validation.mts']],
+		]) {
+			const config = `platform-${name}.json`
+			writeFileSync(join(work, config), JSON.stringify({ compilerOptions: { ...compilerOptions, lib, types, typeRoots }, files }))
+			run(process.execPath, [tsc, '-p', config])
+		}
 	}
 
 	process.stdout.write(`Verified ${examples.length} documentation examples against exact tarball.\n`)

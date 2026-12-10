@@ -89,3 +89,5 @@ For each group, record source revision, behavior and edge cases from source and 
 - TT1–TT3 migrate the five remaining legacy string transforms: toLowercase, toNormalized → normalize, toSplit → split, toTrimmedEnd → trimEnd and toTrimmedStart → trimStart. RegExp split snapshots configuration and corrects the legacy string[] declaration for unmatched capture groups.
 
 - DT1–DT3 migrate date, isAfter → after and isBefore → before. The genuine Date brand check is independent of realm; invalid bounds are configuration errors rather than permanently failing schemas, and captured bounds are represented by immutable epoch numbers.
+
+- IO1–IO3 migrate instance, blob and file. Preserve native instanceof semantics while conservatively typing visible custom boolean hooks, use platform getters for Blob/File branding, and avoid mandatory DOM or Node ambient types.
