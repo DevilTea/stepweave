@@ -91,3 +91,5 @@ For each group, record source revision, behavior and edge cases from source and 
 - DT1–DT3 migrate date, isAfter → after and isBefore → before. The genuine Date brand check is independent of realm; invalid bounds are configuration errors rather than permanently failing schemas, and captured bounds are represented by immutable epoch numbers.
 
 - IO1–IO3 migrate instance, blob and file. Preserve native instanceof semantics while conservatively typing visible custom boolean hooks, use platform getters for Blob/File branding, and avoid mandatory DOM or Node ambient types.
+
+- J1–J3 replace legacy json, toJSONValue and toJSONString with json, parseJSON and stringifyJSON; parse returns JSONValue rather than an unchecked generic. Strict serialization remains deferred. Native Raw JSON behavior is retained without a polyfill.

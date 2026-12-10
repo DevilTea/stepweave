@@ -75,6 +75,23 @@
         ]
       },
       {
+        "text": "json",
+        "items": [
+          {
+            "text": "json",
+            "link": "/reference/validation/json/json"
+          },
+          {
+            "text": "parseJSON",
+            "link": "/reference/validation/json/parseJSON"
+          },
+          {
+            "text": "stringifyJSON",
+            "link": "/reference/validation/json/stringifyJSON"
+          }
+        ]
+      },
+      {
         "text": "length",
         "items": [
           {

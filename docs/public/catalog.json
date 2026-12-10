@@ -184,6 +184,57 @@
   },
   {
     "domain": "validation",
+    "group": "json",
+    "name": "json",
+    "mode": "sync",
+    "description": "Validate native JSON text without changing it.",
+    "ownFailures": {
+      "invalidJSON": {
+        "description": "JSON parsing failed"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<JSONContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "json",
+    "name": "parseJSON",
+    "mode": "sync",
+    "description": "Parse native JSON text into a JavaScript value.",
+    "ownFailures": {
+      "invalidJSON": {
+        "description": "JSON parsing failed"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<ParseJSONContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "json",
+    "name": "stringifyJSON",
+    "mode": "sync",
+    "description": "Serialize a value with native JSON.stringify semantics.",
+    "ownFailures": {
+      "unserializable": {
+        "description": "JSON.stringify returned undefined"
+      },
+      "serializationFailed": {
+        "description": "JSON.stringify threw an error"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<StringifyJSONContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
     "group": "length",
     "name": "length",
     "mode": "sync",
