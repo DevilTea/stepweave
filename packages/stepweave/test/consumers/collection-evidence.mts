@@ -32,13 +32,19 @@ const unionPair = a.length(union)
 type Union = Check<Eq<Out<typeof unionPair>, [number] | [number, number]>>
 const huge = a.length(1000000)
 type Huge = Check<Eq<Out<typeof huge>, number[] & { length: 1000000 }>>
-const sparse = a.transform(xs => Array.from({ length: xs.length }))
+function sparseNumbers(length: number): number[] {
+	// Set array length without inserting properties: actual holes, not explicit undefined.
+	const result: number[] = []
+	result.length = length
+	return result
+}
+const sparse = a.transform(xs => sparseNumbers(xs.length))
 	.length(2)
 type Sparse = Check<Eq<Out<typeof sparse>, number[] & { length: 2 }>>
-const recovered = a.recover(() => Array.from({ length: 2 }))
+const recovered = a.recover(() => sparseNumbers(2))
 	.length(2)
 type Recovered = Check<Eq<Out<typeof recovered>, number[] & { length: 2 }>>
-const raw = a.handleResult(() => success(Array.from({ length: 2 })))
+const raw = a.handleResult(() => success(sparseNumbers(2)))
 	.length(2)
 type Raw = Check<Eq<Out<typeof raw>, number[] & { length: 2 }>>
 const rebuilt = sparse.array(v.number())
@@ -49,7 +55,7 @@ const afterWiden = v.use(widened.asStep())
 	.length(2)
 type Widened = Check<Eq<Out<typeof afterWiden>, number[] & { length: 2 }>>
 const rawLength = length(2)
-	.run(success(Array.from({ length: 2 })))
+	.run(success(sparseNumbers(2)))
 if (rawLength.ok) {
 	// @ts-expect-error length alone cannot guarantee a slot
 	const n: number = rawLength.value[0]
@@ -58,7 +64,7 @@ const result = p.execute([1, 2, 'x'])
 if (!result.ok || JSON.stringify(result.value) !== '[1,2,"x"]')
 	throw new Error('dense spread mismatch')
 const sparseResult = sparse.execute([1, 2])
-if (!sparseResult.ok || sparseResult.value[0] !== undefined)
+if (!sparseResult.ok || Object.hasOwn(sparseResult.value, 0) || sparseResult.value[0] !== undefined)
 	throw new Error('sparse barrier mismatch')
 const directNested = createPipeline({ mode: 'sync', steps: [a.asStep(), length(2)] })
 type DirectNested = Check<Eq<Out<typeof directNested>, [number, number]>>
