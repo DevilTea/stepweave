@@ -6,12 +6,32 @@
         "text": "text",
         "items": [
           {
+            "text": "normalize",
+            "link": "/reference/steps/text/normalize"
+          },
+          {
+            "text": "split",
+            "link": "/reference/steps/text/split"
+          },
+          {
+            "text": "toLowercase",
+            "link": "/reference/steps/text/toLowercase"
+          },
+          {
             "text": "toUppercase",
             "link": "/reference/steps/text/toUppercase"
           },
           {
             "text": "trim",
             "link": "/reference/steps/text/trim"
+          },
+          {
+            "text": "trimEnd",
+            "link": "/reference/steps/text/trimEnd"
+          },
+          {
+            "text": "trimStart",
+            "link": "/reference/steps/text/trimStart"
           }
         ]
       }

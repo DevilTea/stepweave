@@ -1,0 +1,1 @@
+Uses native Unicode normalization. Accepts NFC (the default), NFD, NFKC or NFKD as the optional positional argument. The compatibility forms may change compatibility characters such as ligatures. Invalid forms throw TypeError during configuration, not a declared Result failure.

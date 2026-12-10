@@ -85,3 +85,5 @@ LR1–LR3 migrate seven additional measurement units and revise the existing min
 5. Type-only helpers, recursion and lazy/async composition: separate API decisions; do not migrate automatically.
 
 For each group, record source revision, behavior and edge cases from source and tests, candidate name, success output, own failure codes/payload, child roles, dependent/generic/overload requirements, intentional differences and verification plan. Only accepted contracts become canonical decisions.
+
+- TT1–TT3 migrate the five remaining legacy string transforms: toLowercase, toNormalized → normalize, toSplit → split, toTrimmedEnd → trimEnd and toTrimmedStart → trimStart. RegExp split snapshots configuration and corrects the legacy string[] declaration for unmatched capture groups.

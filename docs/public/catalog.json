@@ -2,6 +2,42 @@
   {
     "domain": "steps",
     "group": "text",
+    "name": "normalize",
+    "mode": "sync",
+    "description": "Normalize Unicode text.",
+    "ownFailures": {},
+    "signatures": [
+      "(form?: Form | undefined): Step<string, string, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "text",
+    "name": "split",
+    "mode": "sync",
+    "description": "Split a string by a separator.",
+    "ownFailures": {},
+    "signatures": [
+      "<const A extends [separator: string | RegExp, limit?: number | undefined]>(...params: A): Step<string, SplitOutput<(readonly unknown[] & A)[0]>, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "text",
+    "name": "toLowercase",
+    "mode": "sync",
+    "description": "Convert a string to lowercase.",
+    "ownFailures": {},
+    "signatures": [
+      "(): Step<string, string, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "text",
     "name": "toUppercase",
     "mode": "sync",
     "description": "Converts a string to uppercase.",
@@ -17,6 +53,30 @@
     "name": "trim",
     "mode": "sync",
     "description": "Trim surrounding whitespace.",
+    "ownFailures": {},
+    "signatures": [
+      "(): Step<string, string, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "text",
+    "name": "trimEnd",
+    "mode": "sync",
+    "description": "Trim trailing whitespace.",
+    "ownFailures": {},
+    "signatures": [
+      "(): Step<string, string, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "text",
+    "name": "trimStart",
+    "mode": "sync",
+    "description": "Trim leading whitespace.",
     "ownFailures": {},
     "signatures": [
       "(): Step<string, string, never, \"sync\", unknown, unknown>"
