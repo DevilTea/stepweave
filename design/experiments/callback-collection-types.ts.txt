@@ -1,0 +1,240 @@
+import type { Bound, Configured, ErrorOf, Generic, Output } from '../../src/index.js'
+import type { FluentOverride, Next } from '../../src/internal/pipeline.js'
+import type { ValidationContract } from '../../src/validation-authoring.js'
+import assert from 'node:assert/strict'
+import { createBuilder, defineStepFactory } from '../../src/index.js'
+import { array, number, set } from '../../src/validation.js'
+import { defineValidationStepFactory } from '../../src/validation-authoring.js'
+
+type Items = readonly unknown[] | ReadonlySet<unknown>
+type Item<I> = I extends readonly (infer T)[] ? T : I extends ReadonlySet<infer T> ? T : never
+type Mapped<I,O> = I extends readonly unknown[] ? O[] : I extends ReadonlySet<unknown> ? Set<O> : never
+type ItemCallback<I extends Items,O> = (item:Item<I>, index:number, source:I) => O
+type Guard<I extends Items,N extends Item<I>> = (item:Item<I>, index:number, source:I) => item is N
+type AsItems<V> = Extract<V,Items>
+interface FilterContract extends Generic<{I:Items;O:unknown}> {
+	input:this['generics']['I']
+	output:Mapped<this['generics']['I'],this['generics']['O']>
+	factory: {
+		<I extends Items,N extends Item<I>>(predicate:Guard<I,N>): FilterStep<I,N>
+		<I extends Items>(predicate:ItemCallback<I,boolean>): FilterStep<I,Item<I>>
+	}
+}
+type FilterStep<I extends Items,O> = Configured<Bound<FilterContract,{I:I;O:O}>,'sync'>
+type FilterMethod<S extends FluentOverride> = {
+	<N extends Item<AsItems<S['value']>>>(predicate:Guard<AsItems<S['value']>,N>):Next<S,Mapped<AsItems<S['value']>,N>>
+	(predicate:ItemCallback<AsItems<S['value']>,boolean>):Next<S,Mapped<AsItems<S['value']>,Item<AsItems<S['value']>>>>
+}
+interface FilterFluent extends FluentOverride { method:FilterMethod<this> }
+const filter = defineStepFactory('filter',{mode:'sync'}).description('Filter').contract<FilterContract>()
+	.implement(({step})=><I extends Items>(predicate:ItemCallback<I,boolean>)=>step<{I:I;O:Item<I>}>(({value,success})=>{
+		const result=Array.isArray(value)
+			? value.filter((item,index)=>predicate(item,index,value))
+			: new Set([...(value as ReadonlySet<Item<I>>)].filter((item,index)=>predicate(item,index,value)))
+		return success(result as Mapped<I,Item<I>>)
+	}))
+	.fluentOverride<FilterFluent>().build()
+
+type Dup = 'reject'|'dedupe'
+interface Settings {readonly onDuplicate?:Dup}
+type Option<I> = [I] extends [ReadonlySet<unknown>] ? Settings : never
+type Duplicate<A> = [A] extends [[{readonly onDuplicate:'dedupe'}]] ? 'dedupe' : Dup
+type MapFailures<I,O,D> = [I] extends [readonly unknown[]] ? Record<never,never> :
+	[D] extends ['dedupe'] ? Record<never,never> : {
+		duplicateTransformedItem:{value:Extract<I,ReadonlySet<unknown>>,firstItem:Item<I>,item:Item<I>,transformedItem:O,firstIndex:number,index:number}
+	}
+interface MapContract extends ValidationContract,Generic<{I:Items;O:unknown;D:Dup}> {
+	input:this['generics']['I']
+	output:Mapped<this['generics']['I'],this['generics']['O']>
+	failures:MapFailures<this['generics']['I'],this['generics']['O'],this['generics']['D']>
+	factory:<I extends Items,O,const A extends [options?:Option<I>]=[options?:Option<I>]>(mapper:ItemCallback<I,O>,...options:A)=>MapStep<I,O,Duplicate<A>>
+}
+type MapStep<I extends Items,O,D extends Dup> = Configured<Bound<MapContract,{I:I;O:O;D:D}>,'sync'>
+interface MapFluent extends FluentOverride {
+	method:<O,const A extends [options?:Option<AsItems<this['value']>>]=[options?:Option<AsItems<this['value']>>]>(mapper:ItemCallback<AsItems<this['value']>,O>,...options:A)=>Next<this,Mapped<AsItems<this['value']>,O>,ErrorOf<MapStep<AsItems<this['value']>,O,Duplicate<A>>>>
+}
+// Broad implementation includes duplicate failure; narrow factory return justified
+// by the runtime receiver and literal dedupe switch, following the existing set pattern.
+const mapItems = defineValidationStepFactory('mapItems',{mode:'sync'}).description('Map items').contract<MapContract>()
+	.failureDocs({duplicateTransformedItem:{description:'Duplicate mapped item'}})
+	.implement(({step})=><I extends Items,O,const A extends [options?:Option<I>]=[options?:Option<I>]>(mapper:ItemCallback<I,O>,...options:A)=>{
+		const dedupe=options[0]?.onDuplicate==='dedupe'
+		const configured=step<{I:Items;O:O;D:Dup}>(({value,success,fail})=>{
+			if(Array.isArray(value)) return success(value.map((item,index)=>mapper(item,index,value as unknown as I)))
+			const source=value as ReadonlySet<Item<I>>
+			const out=new Set<O>()
+			const seen=new Map<O,{item:Item<I>;index:number}>()
+			for(const [index,item] of [...source].entries()){
+				const transformedItem=mapper(item,index,value as I)
+				const first=seen.get(transformedItem)
+				if(first&&!dedupe) return fail('duplicateTransformedItem',{value:source,firstItem:first.item,item,transformedItem,firstIndex:first.index,index})
+				seen.set(transformedItem,{item,index})
+				out.add(transformedItem)
+			}
+			return success(out)
+		})
+		return configured as unknown as MapStep<I,O,Duplicate<A>>
+	}).fluentOverride<MapFluent>().build()
+
+type Eq<A,B>=(<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2) ? true:false
+type Check<T extends true>=T
+const v=createBuilder({array,number,set,filter,mapItems})
+const filtered=v.input<readonly (number|string)[]>().filter(item=>typeof item==='number')
+type _Filter=Check<Eq<Output<typeof filtered>,number[]>>
+const filteredSet=v.input<ReadonlySet<number|string>>().filter(item=>typeof item==='string')
+type _FilterSet=Check<Eq<Output<typeof filteredSet>,Set<string>>>
+const ordinary=v.input<number[]>().filter((item,index,source)=>item>index&&source.length>0)
+type _Ordinary=Check<Eq<Output<typeof ordinary>,number[]>>
+const mapped=v.array(v.number()).mapItems((item,index,source)=>item.toFixed(index+source.length))
+type _Mapped=Check<Eq<Output<typeof mapped>,string[]>>
+const arrayMap=v.input<number[]>().mapItems(item=>String(item))
+type _ArrayNoError=Check<Eq<ErrorOf<typeof arrayMap>,never>>
+const setMap=v.input<ReadonlySet<number>>().mapItems(item=>String(item))
+type _SetMap=Check<Eq<Output<typeof setMap>,Set<string>>>
+type _SetError=Check<Eq<ErrorOf<typeof setMap>[number]['cause']['payload']['transformedItem'],string>>
+const dedupe=v.input<ReadonlySet<number>>().mapItems(()=>0,{onDuplicate:'dedupe'})
+type _DedupeError=Check<Eq<ErrorOf<typeof dedupe>,never>>
+const mixed=v.input<number[]|ReadonlySet<number>>().mapItems(item=>String(item))
+type _Mixed=Check<Eq<Output<typeof mixed>,string[]|Set<string>>>
+const policy:{onDuplicate:'reject'|'dedupe'}={onDuplicate:Math.random()>0.5?'reject':'dedupe'}
+const dynamic=v.input<ReadonlySet<number>>().mapItems(()=>0,policy)
+type _DynamicError=Check<Eq<ErrorOf<typeof dynamic>[number]['cause']['code'],'duplicateTransformedItem'>>
+if(false){
+	// @ts-expect-error only sets support dedupe
+	v.input<number[]>().mapItems(item=>item,{onDuplicate:'dedupe'})
+	// @ts-expect-error union could be array
+	v.input<number[]|ReadonlySet<number>>().mapItems(item=>item,{onDuplicate:'dedupe'})
+	// @ts-expect-error promise predicate is not boolean
+	v.input<number[]>().filter(async item=>item>0)
+	// @ts-expect-error incompatible receiver
+	v.input<string>().mapItems(item=>item)
+}
+assert.deepEqual(filtered.execute([1,'x',2]),{ok:true,value:[1,2]})
+assert.deepEqual(filteredSet.execute(new Set([1,'x'])),{ok:true,value:new Set(['x'])})
+assert.deepEqual(mapped.execute([1,2]),{ok:true,value:['1.00','2.000']})
+assert.deepEqual(dedupe.execute(new Set([1,2])),{ok:true,value:new Set([0])})
+assert.deepEqual(setMap.execute(new Set([1,2])),{ok:true,value:new Set(['1','2'])})
+const collision=v.input<ReadonlySet<number>>().mapItems(()=>0).execute(new Set([1,2]))
+assert(!collision.ok)
+assert.equal(collision.error[0].cause.code,'duplicateTransformedItem')
+const direct=mapItems<number[],string>(item=>String(item))
+assert.deepEqual(direct.run({ok:true,value:[1,2]}),{ok:true,value:['1','2']})
+
+type Maps=ReadonlyMap<unknown,unknown>
+type AsMap<V>=Extract<V,Maps>
+type MK<I>=I extends ReadonlyMap<infer K,unknown>?K:never
+type MV<I>=I extends ReadonlyMap<unknown,infer V>?V:never
+type MapKeyCallback<I extends Maps,O>=(key:MK<I>,value:MV<I>,index:number,source:I)=>O
+type MapValueCallback<I extends Maps,O>=(value:MV<I>,key:MK<I>,index:number,source:I)=>O
+type MapKeyOutput<I,O>=I extends ReadonlyMap<unknown,infer V>?Map<O,V>:never
+type MapValueOutput<I,O>=I extends ReadonlyMap<infer K,unknown>?Map<K,O>:never
+type MapKeyFailures<I,O>={duplicateTransformedKey:{value:I,firstKey:MK<I>,key:MK<I>,transformedKey:O,firstIndex:number,index:number}}
+interface MapKeysContract extends ValidationContract,Generic<{I:Maps;O:unknown}>{
+	input:this['generics']['I']
+	output:MapKeyOutput<this['generics']['I'],this['generics']['O']>
+	failures:MapKeyFailures<this['generics']['I'],this['generics']['O']>
+	factory:<I extends Maps,O>(mapper:MapKeyCallback<I,O>)=>MapKeysStep<I,O>
+}
+type MapKeysStep<I extends Maps,O>=Configured<Bound<MapKeysContract,{I:I;O:O}>,'sync'>
+interface MapKeysFluent extends FluentOverride{
+	method:<O>(mapper:MapKeyCallback<AsMap<this['value']>,O>)=>Next<this,MapKeyOutput<AsMap<this['value']>,O>,ErrorOf<MapKeysStep<AsMap<this['value']>,O>>>
+}
+const mapKeys=defineValidationStepFactory('mapKeys',{mode:'sync'}).description('Map keys').contract<MapKeysContract>()
+	.failureDocs({duplicateTransformedKey:{description:'Duplicate key'}})
+	.implement(({step})=><I extends Maps,O>(mapper:MapKeyCallback<I,O>)=>step<{I:I;O:O}>(({value,success,fail})=>{
+		const entries=[...value] as [MK<I>,MV<I>][]
+		const out=new Map<O,MV<I>>()
+		const seen=new Map<O,{key:MK<I>;index:number}>()
+		for(const [index,[key,item]] of entries.entries()){
+			const transformedKey=mapper(key,item,index,value)
+			const first=seen.get(transformedKey)
+			if(first) return fail('duplicateTransformedKey',{value,firstKey:first.key,key,transformedKey,firstIndex:first.index,index})
+			seen.set(transformedKey,{key,index})
+			out.set(transformedKey,item)
+		}
+		return success(out as MapKeyOutput<Maps&I,O>)
+	})).fluentOverride<MapKeysFluent>().build()
+interface MapValuesContract extends Generic<{I:Maps;O:unknown}>{
+	input:this['generics']['I']
+	output:MapValueOutput<this['generics']['I'],this['generics']['O']>
+	factory:<I extends Maps,O>(mapper:MapValueCallback<I,O>)=>Configured<Bound<MapValuesContract,{I:I;O:O}>,'sync'>
+}
+interface MapValuesFluent extends FluentOverride{
+	method:<O>(mapper:MapValueCallback<AsMap<this['value']>,O>)=>Next<this,MapValueOutput<AsMap<this['value']>,O>>
+}
+const mapValues=defineStepFactory('mapValues',{mode:'sync'}).description('Map values').contract<MapValuesContract>()
+	.implement(({step})=><I extends Maps,O>(mapper:MapValueCallback<I,O>)=>step<{I:I;O:O}>(({value,success})=>{
+		const entries=[...value] as [MK<I>,MV<I>][]
+		return success(new Map(entries.map(([key,item],index)=>[key,mapper(item,key,index,value)])) as MapValueOutput<Maps&I,O>)
+	})).fluentOverride<MapValuesFluent>().build()
+type Arrays=readonly unknown[]
+type SortItem<I>=I extends readonly(infer T)[]?T:never
+type SortOutput<I>=I extends readonly(infer T)[]?T[]:never
+type Compare<I extends Arrays>=(a:SortItem<I>,b:SortItem<I>)=>number
+interface SortContract extends Generic<{I:Arrays}>{
+	input:this['generics']['I']
+	output:SortOutput<this['generics']['I']>
+	factory:<I extends Arrays>(compare?:Compare<I>)=>Configured<Bound<SortContract,{I:I}>,'sync'>
+}
+interface SortFluent extends FluentOverride{
+	method:(compare?:Compare<Extract<this['value'],Arrays>>)=>Next<this,SortOutput<this['value']>>
+}
+const toSorted=defineStepFactory('toSorted',{mode:'sync'}).description('Sort copy').contract<SortContract>()
+	.implement(({step})=><I extends Arrays>(compare?:Compare<I>)=>step<{I:I}>(({value,success})=>{
+		const items:SortItem<I>[]=[]
+		const length=value.length
+		for(let i=0;i<length;i++)items.push(value[i] as SortItem<I>)
+		return success(items.sort(compare) as SortOutput<Arrays&I>)
+	})).fluentOverride<SortFluent>().build()
+const v2=v.register({mapKeys,mapValues,toSorted})
+const keyMapped=v2.input<ReadonlyMap<string,number>>().mapKeys((key,value,index,source)=>key.length+value+index+source.size)
+type _MapKeys=Check<Eq<Output<typeof keyMapped>,Map<number,number>>>
+type _MapKeyFailure=Check<Eq<ErrorOf<typeof keyMapped>[number]['cause']['payload']['transformedKey'],number>>
+const valueMapped=v2.input<ReadonlyMap<string,number>>().mapValues((value,key,index,source)=>String(value)+key+index+source.size)
+type _MapValues=Check<Eq<Output<typeof valueMapped>,Map<string,string>>>
+type _MapValueFailure=Check<Eq<ErrorOf<typeof valueMapped>,never>>
+const unionMapped=v2.input<ReadonlyMap<string,number>|ReadonlyMap<boolean,bigint>>().mapKeys(key=>String(key))
+type _MapUnion=Check<Eq<Output<typeof unionMapped>,Map<string,number>|Map<string,bigint>>>
+const sorted=v2.array(v2.number()).toSorted((a,b)=>b-a)
+type _Sorted=Check<Eq<Output<typeof sorted>,number[]>>
+if(false){
+	// @ts-expect-error comparator must be synchronous number
+	v2.input<number[]>().toSorted(async(a,b)=>a-b)
+	// @ts-expect-error not a map
+	v2.input<number[]>().mapKeys(key=>key)
+	// @ts-expect-error no key overwrite policy
+	v2.input<ReadonlyMap<string,number>>().mapKeys(key=>key,{onDuplicate:'dedupe'})
+}
+assert.deepEqual(keyMapped.execute(new Map([['a',1]])),{ok:true,value:new Map([[3,1]])})
+assert.deepEqual(valueMapped.execute(new Map([['a',1]])),{ok:true,value:new Map([['a','1a01']])})
+const keyCollision=v2.input<ReadonlyMap<string,number>>().mapKeys(()=>NaN).execute(new Map([['a',1],['b',2]]))
+assert(!keyCollision.ok)
+assert.equal(keyCollision.error[0].cause.code,'duplicateTransformedKey')
+assert.deepEqual(sorted.execute([1,3,2]),{ok:true,value:[3,2,1]})
+const sparse=Array<number>(3)
+sparse[1]=2
+sparse[2]=1
+const sortedSparse=v2.input<number[]>().toSorted().execute(sparse)
+assert.deepEqual(sortedSparse,{ok:true,value:[1,2,undefined]})
+const promiseMapped=v.input<number[]>().mapItems(async item=>item+1)
+type _PromiseValue=Check<Eq<Output<typeof promiseMapped>,Promise<number>[]>>
+const syncPromises=promiseMapped.execute([1])
+assert(syncPromises.ok&&syncPromises.value[0] instanceof Promise)
+
+// Snapshot membership before invoking a Set or Map callback. Mutations made
+// by the callback itself remain visible to the callback's original receiver.
+const mutableSet=new Set([1,2])
+const snapshotResult=v.input<Set<number>>().mapItems((item,index,source)=>{
+	if(index===0)source.add(3)
+	return item*2
+}).execute(mutableSet)
+assert.deepEqual(snapshotResult,{ok:true,value:new Set([2,4])})
+assert.deepEqual(mutableSet,new Set([1,2,3]))
+const mutableMap=new Map([['a',1],['b',2]])
+const snapshotMapResult=v2.input<Map<string,number>>().mapValues((value,key,index,source)=>{
+	if(index===0)source.set('c',3)
+	return value*2
+}).execute(mutableMap)
+assert.deepEqual(snapshotMapResult,{ok:true,value:new Map([['a',2],['b',4]])})
+const callbackError=new Error('callback')
+assert.throws(()=>v.input<number[]>().mapItems(()=>{throw callbackError}).execute([1]),e=>e===callbackError)
