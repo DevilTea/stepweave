@@ -30,6 +30,7 @@ Valchecker is the legacy behavioral reference, not a dependency. Research baseli
 - VT1–VT3 migrate variant with primitive tag dispatch, contextual output inference and explicit branch provenance. Reuse lookup’s private primitive index.
 - IT1–IT3 migrate intersection with independent child execution, graph-safe plain-object merge, explicit provenance and per-branch output intersection.
 - CPR1–CPR3 migrate seven callback-free measurement and collection projections and native slicing; preserve native type and runtime conventions.
+- CCT1–CCT4 migrate five contextual callback collection transforms; retain explicit sync contracts, type guard narrowing, conditional Set collision failures and native sorted copy.
 - Standalone Workspace, generated reference and catalog, verified example/packed consumer workflow.
 - Dependency configuration preserves minimum release age, trust no-downgrade and inherited resolutions; initial fresh resolution was blocked by a docsearch trust downgrade. Do not relax the policy.
 

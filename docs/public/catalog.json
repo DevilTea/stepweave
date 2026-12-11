@@ -2,6 +2,31 @@
   {
     "domain": "steps",
     "group": "collection",
+    "name": "filter",
+    "mode": "sync",
+    "description": "Filter array or Set items by a synchronous predicate.",
+    "ownFailures": {},
+    "signatures": [
+      "<I extends Items, N extends Item<I>>(predicate: Guard<I, N>): Step<Items & I, Mapped<readonly unknown[] & I, N> | Mapped<ReadonlySet<unknown> & I, N>, never, \"sync\", unknown, unknown>",
+      "<I extends Items>(predicate: ItemCallback<I, boolean>): Step<Items & I, Mapped<readonly unknown[] & I, Item<I>> | Mapped<ReadonlySet<unknown> & I, Item<I>>, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "collection",
+    "name": "mapValues",
+    "mode": "sync",
+    "description": "Map values without changing their keys.",
+    "ownFailures": {},
+    "signatures": [
+      "<I extends Maps, O>(mapper: MapValueCallback<I, O>): Step<Maps & I, MapValueOutput<Maps & I, O>, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "collection",
     "name": "slice",
     "mode": "sync",
     "description": "Slice a string or array without mutating it.",
@@ -44,6 +69,18 @@
     "ownFailures": {},
     "signatures": [
       "(): DependentStep<ProjectionContract$1, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "collection",
+    "name": "toSorted",
+    "mode": "sync",
+    "description": "Return a sorted copy of an array.",
+    "ownFailures": {},
+    "signatures": [
+      "<I extends Arrays>(compare?: Compare<I> | undefined): Step<Arrays & I, SortOutput<Arrays & I>, never, \"sync\", unknown, unknown>"
     ],
     "representativeChildRoles": []
   },
@@ -188,6 +225,38 @@
     "ownFailures": {},
     "signatures": [
       "(): Step<string, string, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "collection",
+    "name": "mapItems",
+    "mode": "sync",
+    "description": "Map array or Set items, rejecting transformed Set collisions by default.",
+    "ownFailures": {
+      "duplicateTransformedItem": {
+        "description": "Duplicate mapped item"
+      }
+    },
+    "signatures": [
+      "<I extends Items, O, const A extends [options?: Option<I> | undefined] = [options?: Option<I> | undefined]>(mapper: ItemCallback<I, O>, ...options: A): Step<Items & I, Mapped<readonly unknown[] & I, O> | Mapped<ReadonlySet<unknown> & I, O>, keyof MapFailures$1<Items & I, O, Dup & Duplicate<A>> extends never ? never : Issues<Own<MapFailures$1<Items & I, O, Dup & Duplicate<A>>>>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "collection",
+    "name": "mapKeys",
+    "mode": "sync",
+    "description": "Map keys without overwriting transformed collisions.",
+    "ownFailures": {
+      "duplicateTransformedKey": {
+        "description": "Duplicate key"
+      }
+    },
+    "signatures": [
+      "<I extends Maps, O>(mapper: MapKeyCallback<I, O>): Step<Maps & I, MapKeyOutput<Maps & I, O>, Issues<{ readonly code: \"duplicateTransformedKey\"; readonly payload: { value: Maps & I; firstKey: MK<Maps & I>; key: MK<Maps & I>; transformedKey: O; firstIndex: number; index: number; }; }>, \"sync\", unknown, unknown>"
     ],
     "representativeChildRoles": []
   },

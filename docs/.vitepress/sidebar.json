@@ -6,6 +6,14 @@
         "text": "collection",
         "items": [
           {
+            "text": "filter",
+            "link": "/reference/steps/collection/filter"
+          },
+          {
+            "text": "mapValues",
+            "link": "/reference/steps/collection/mapValues"
+          },
+          {
             "text": "slice",
             "link": "/reference/steps/collection/slice"
           },
@@ -20,6 +28,10 @@
           {
             "text": "toKeys",
             "link": "/reference/steps/collection/toKeys"
+          },
+          {
+            "text": "toSorted",
+            "link": "/reference/steps/collection/toSorted"
           },
           {
             "text": "toValues",
@@ -91,6 +103,19 @@
   {
     "text": "validation",
     "items": [
+      {
+        "text": "collection",
+        "items": [
+          {
+            "text": "mapItems",
+            "link": "/reference/validation/collection/mapItems"
+          },
+          {
+            "text": "mapKeys",
+            "link": "/reference/validation/collection/mapKeys"
+          }
+        ]
+      },
       {
         "text": "conversion",
         "items": [

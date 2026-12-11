@@ -2,6 +2,8 @@
 export { defineValidationStepFactory, flattenIssues, issue, type Issue, type Issues, type NonEmpty, prependBranch, prependPath, type ValidationContract } from './validation-authoring'
 export type { JSONValue } from './validation/json/parseJSON/parseJSON'
 export { templatePart } from './validation/primitives/template-parts'
+export { mapItems } from './validation/collection/mapItems/mapItems'
+export { mapKeys } from './validation/collection/mapKeys/mapKeys'
 export { lookup } from './validation/conversion/lookup/lookup'
 export { parseBigint } from './validation/conversion/parseBigint/parseBigint'
 export { parseBoolean } from './validation/conversion/parseBoolean/parseBoolean'

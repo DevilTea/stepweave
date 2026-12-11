@@ -1,4 +1,4 @@
-# Callback collection transforms (CCT1–CCT4 candidate; not accepted)
+# Callback collection transforms (CCT1–CCT4 accepted 2026-12-11)
 
 Reference: Valchecker 38a7163 toFiltered, toMapped, toSorted, toMappedKeys,
 toMappedValues. Legacy Array/Set callbacks include the item, index and
@@ -104,8 +104,8 @@ a bounded generic may structurally intersect array and Set types.
 
 The prototype is research only: it simplifies option normalization, callback
 result runtime validation, collision path projection, definition metadata,
-and fallback detection. These remain production implementation work, not
-verified contracts.
+and fallback detection. These were remaining implementation tasks at the time of research; see the
+accepted decisions and production Step units for current implementation.
 
 The standalone sorting differential
 experiments/callback-sort-differential.mjs.txt compared indexed-copy
