@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import { performance } from 'node:perf_hooks'
 const [impl,scenario]=process.argv.slice(2)
 const {createBuilder,success,failure}=await import('./'+impl+'/index.mjs')
-const {string,number,array,object,minLength}=await import('./'+impl+'/validation.mjs')
+const {string,number,array,object,strictObject,looseObject,minLength}=await import('./'+impl+'/validation.mjs')
 const {trim}=await import('./'+impl+'/steps.mjs')
 const b=createBuilder({string,number,array,object,minLength,trim})
+const policies=createBuilder({strictObject,looseObject,string})
 const text=()=>b.string().trim().minLength(3)
 const flat=()=>b.object(Object.fromEntries(Array.from({length:10},(_,i)=>['f'+i,b.string()])),'collect-all')
 const nested=()=>b.object({name:text(),items:b.array(b.object({id:b.string(),label:text()},'collect-all'),'collect-all')},'collect-all')
@@ -13,7 +14,16 @@ const nestInput=i=>({name:' name'+i+' ',extra:1,items:[{id:'one',label:' abc ',e
 const trans=n=>{let p=createBuilder().input();for(let i=0;i<n;i++)p=p.transform(x=>x+1);return p}
 const wide=()=>b.object(Object.fromEntries(Array.from({length:100},(_,i)=>['f'+i,b.string()])))
 const wideInput=i=>Object.fromEntries(Array.from({length:100},(_,k)=>['f'+k,'value'+i+k]))
+const flatExpected=i=>Object.fromEntries(Object.entries(flatInput(i)).filter(([k])=>k!=='extra'))
+const shape=()=>Object.fromEntries(Array.from({length:10},(_,i)=>['f'+i,policies.string()]))
 const scenarios=[
+ ['first-flat',flat,flatInput,flatExpected,0],
+ ['first-wide',wide,wideInput,wideInput,0],
+ ['flat-read',flat,flatInput,flatExpected,0],
+ ['nested-read',nested,nestInput,i=>({name:'name'+i,items:[{id:'one',label:'abc'},{id:'two',label:'def'}]}),0],
+ ['strict-flat',()=>policies.strictObject(shape(),'collect-all'),flatExpected,flatExpected,0],
+ ['loose-flat',()=>policies.looseObject(shape(),'collect-all'),flatInput,flatInput,0],
+ ['wide-success',wide,wideInput,wideInput,0],
  ['wide-fail-first',wide,i=>({...wideInput(i),f0:1}),()=>null,1],
  ['wide-fail-last',wide,i=>({...wideInput(i),f99:1}),()=>null,1],
  ['string',()=>b.string(),i=>'value'+i,i=>'value'+i,0],
@@ -28,7 +38,7 @@ const scenarios=[
  ['nested-failure',nested,i=>({...nestInput(i),items:[{id:1,label:' x '},{id:'two',label:' def '}]}),()=>null,2],
  ...[0,1,2,10].map(n=>['transform-'+n,()=>trans(n),i=>i,i=>i+n,0]),
 ]
-let ring=new Array(256),sink=0,run,read
+let ring=new Array(256),sink=0,run,read,firstBuild,firstInputs
 if(scenario.startsWith('construct-')){
  const build=scenario==='construct-string'?()=>b.string():scenario==='construct-number'?()=>b.number():scenario==='construct-text'?text:flat
  assert.equal(build().mode,'sync')
@@ -37,12 +47,14 @@ if(scenario.startsWith('construct-')){
 }else{
  const [,make,input,expected,issues]=scenarios.find(s=>s[0]===scenario)
  const p=make(),inputs=Array.from({length:64},(_,i)=>input(i))
+ if(scenario.startsWith('first-')){firstBuild=make;firstInputs=inputs}
  for(let i=0;i<64;i++){const r=p.execute(inputs[i]);assert.equal(r.ok,!issues);if(issues)assert.equal(r.error.length,issues);else assert.deepEqual(r.value,expected(i))}
  run=i=>p.execute(inputs[i&63])
- read=r=>issues?r.error.length:typeof r.value==='string'?r.value.length:typeof r.value==='number'?r.value:Object.keys(r.value).length
+ read=r=>scenario==='flat-read'?r.value.f0.length+r.value.f9.length:scenario==='nested-read'?r.value.name.length+r.value.items[0].id.length:scenario==='wide-success'?r.value.f0.length+r.value.f99.length:issues?r.error.length:typeof r.value==='string'?r.value.length:typeof r.value==='number'?r.value:Object.keys(r.value).length
 }
 function sample(ms){const st=performance.now();let n=0;do{for(let j=0;j<128;j++){const r=run(n+j);ring[(n+j)&255]=r;sink^=read(r)}n+=128}while(performance.now()-st<ms);return (performance.now()-st)*1e6/n}
 sample(120)
-const samples=Array.from({length:5},()=>sample(75))
+function sampleFirst(){const schemas=Array.from({length:256},()=>firstBuild());const st=performance.now();for(let i=0;i<schemas.length;i++){const r=schemas[i].execute(firstInputs[i&63]);ring[i]=r;sink^=read(r)}return (performance.now()-st)*1e6/schemas.length}
+const samples=Array.from({length:5},()=>firstBuild?sampleFirst():sample(75))
 assert.equal(ring.filter(r=>r!==undefined).length,256)
 console.log(JSON.stringify({impl,scenario,ns:Math.round([...samples].sort((a,b)=>a-b)[2]),samples,sink}))

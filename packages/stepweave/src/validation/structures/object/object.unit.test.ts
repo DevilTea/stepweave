@@ -84,3 +84,21 @@ it('does not invoke a numeric inherited setter while staging declared fields', (
 	assert.deepEqual(result, success(input))
 	assert.equal(writes, 0)
 })
+
+it('keeps declared output storage private across reentry and subsequent calls', () => {
+	const schema = object({ name: string(), tail: string() })
+	let inner: unknown
+	const outer = schema.run(success({
+		name: 'outside',
+		get tail() {
+			inner = schema.run(success({ name: 'inside', tail: 'inner' }))
+			return 'outer'
+		},
+	}))
+	assert.deepEqual(inner, success({ name: 'inside', tail: 'inner' }))
+	assert.deepEqual(outer, success({ name: 'outside', tail: 'outer' }))
+	const next = schema.run(success({ name: 'new', tail: 'next' }))
+	assert.deepEqual(next, success({ name: 'new', tail: 'next' }))
+	assert.deepEqual(outer, success({ name: 'outside', tail: 'outer' }))
+	assert(outer.ok && next.ok && outer.value !== next.value)
+})

@@ -135,6 +135,69 @@ To reproduce the paired run, extract the packed dist directories as
 round1 and candidate, copy the execution cell probe and runner from
 experiments, then set BATCHES=4 and SCENARIOS to the report's scenarios.
 
+### Round 3: safe Object output layouts
+
+Status: retained template candidate, subject to complete package and CI
+checks. This is a layout experiment, not a change to declared-field or
+output semantics. Compared with Round 2, both alternatives still read
+each live own field once and skip output writes after the first failure:
+
+- Null-prototype staging: allocate on first success, assign safe own
+  fields, then spread into an ordinary output only on full success.
+- Lazy own-field template: cache an ordinary object with undefined
+  values by the private configured key-array identity in a WeakMap.
+  Clone it with spread on first successful field, then assign only
+  existing own data properties. The template never stores caller
+  values or escapes; each invocation gets fresh output. A weak key
+  avoids retaining an otherwise unreachable configured schema.
+
+Both passed the focused Object, strictObject, looseObject and prepared
+plan tests (18 tests each), typecheck, lint and bundle checks. The new
+reentry regression checks retained outputs and independent writes.
+The pinned Valchecker assignment implementation is not directly
+transferable because of inherited-setter and prototype-like key
+semantics. The template version is the safe specialization that wins.
+
+Four rotated isolated packed batches; relative to Round 2:
+
+| Scenario | Baseline ns | Template ns | Null staging ns |
+|---|---:|---:|---:|
+| Flat success | 2,249 | 1,687 (-25.0%) | 3,894 (+73.1%) |
+| Flat with property reads | 2,282 | 1,761 (-22.8%) | 3,813 (+67.1%) |
+| Nested success | 2,929 | 2,549 (-13.0%) | 4,187 (+42.9%) |
+| Nested with property reads | 2,900 | 2,535 (-12.6%) | 4,193 (+44.6%) |
+| Strict Object success | 4,004 | 3,338 (-16.6%) | 5,650 (+41.1%) |
+| Loose Object success | 4,307 | 3,636 (-15.6%) | 5,861 (+36.1%) |
+| Wide success with property reads | 28,479 | 24,294 (-14.7%) | 46,273 (+62.5%) |
+| Wide fail-last | 23,902 | 24,469 (+2.4%) | 25,376 (+6.2%) |
+
+Reject null staging: its successful workloads consistently regress.
+The template-only confirmation repeated four batches and measured
+first execution with established code but 256 newly configured schemas
+outside each timed loop. It confirmed flat warm success -23.0% and
+wide warm success -17.1%, but wide fail-last +4.3%. First flat execution
+was 9,501 to 11,639 ns (+22.5%); first wide execution was 55,560 to
+60,264 ns (+8.5%). These cold-schema measurements can include GC.
+Flat construction was +1.1% in the first run and +3.6% in confirmation,
+with variable individual samples. This is a real first-use trade-off:
+the template is initialized lazily, so construction and first-failure
+do not pay an eager layout cost. The warm improvements justify keeping
+the candidate for reused schemas, not a claim of improved one-shot
+execution. String-only gzip is unchanged and nested-structure increases
+17 bytes, relative to Round 2.
+
+Candidate SHA-256:
+`153c0232a8f044b981486530e33aae160319c526d1a2edf0aa265da32bacd713`.
+Evidence: [paired comparison and confirmation](experiments/valchecker-round-03-object-output-layout.json)
+and [rejected null-staging patch](experiments/valchecker-round-03-null-staging.patch.txt).
+The shared paired probe now includes property reads, strict/loose
+scenarios and fresh-schema first-execution fixtures.
+
+The [six-adapter suite](experiments/valchecker-round-03-validator-suite.json)
+verified all 132 cells. Flat success was 1,673 ns versus 552 ns for Valchecker;
+nested success was 2,489 ns versus 580 ns. Failure and construction gaps
+remain; these independent suite measurements are not the paired comparison.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
