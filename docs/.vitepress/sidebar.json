@@ -370,6 +370,19 @@
         ]
       },
       {
+        "text": "other",
+        "items": [
+          {
+            "text": "refine",
+            "link": "/reference/validation/other/refine"
+          },
+          {
+            "text": "refineAsync",
+            "link": "/reference/validation/other/refineAsync"
+          }
+        ]
+      },
+      {
         "text": "primitives",
         "items": [
           {

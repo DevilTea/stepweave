@@ -222,3 +222,17 @@ See [collection evidence research](collection-evidence-boundaries.md) and [recor
 - RFM2: jwtFormat validates three-segment JWS compact text only. Require canonical unpadded Base64URL segments, nonempty UTF-8 JSON object header/claims, own nonempty string alg, b64 absent/true, and empty signature exactly for alg none. Reject BOM and invalid UTF-8. Use atob and fatal TextDecoder checked at configuration, no new runtime dependency. Preserve input and declare notJwtFormat; no trust, signature, algorithm or claim verification.
 - RFM3: mimeType(...patterns) requires a nonempty positional list of exact type/subtype or type/* patterns, validates and normalizes at configuration. Preserve type-bearing receiver identity and type; read value.type once, compare token-valid essence case-insensitively, ignore parameter tails consistently. Declare notMimeType with original value, actual and frozen normalized expected list. No MIME content or parameter validation.
 - RFM4: do not migrate toStrictJSONString as an equivalent built-in. Keep stringifyJSON with native semantics; defer any strict JSON data-model validator until its separate explicit contract is warranted. No strict serialization guarantee or new API.
+
+## Native collections (NC1–NC4; accepted 2026-12-11)
+
+- NC1: native fresh Set and Map outputs with owned synchronous unknown-input children, exact output types and SameValueZero rejection of transformed collisions by default. Reserve Map destinations only after both children succeed.
+- NC2: use intrinsic native brand checks and shallow snapshot entries before child execution. Set paths use source index; Map uses source index then key/value. Preserve original coordinates even on child mutation. No exception conversion.
+- NC3: reuse private visitIndexed, claim and pair primitives, keep native snapshot and output logic specialized; Record semantics unchanged.
+- NC4: only Set allows explicit dedupe; preserve child failures and order; conditional type removes only own collision cause when dedupe is guaranteed. See [native collections](native-collections.md).
+
+## Core capability mappings (CM1–CM3; accepted 2026-12-11)
+
+- CM1: register refine(predicate) and refineAsync(predicate) validation factories. Sync predicate returns boolean or type guard, async awaits boolean/PromiseLike in explicit async mode. True preserves original value and exact input type, sync guard narrows it; false declares predicateFailed with exact input value. Callbacks retained by reference, malformed configuration/nonboolean results throw TypeError, exceptions propagate. Multiple domain failures use contract-first factories, no addIssue side channel or implicit exception handling.
+- CM2: map fallback to recover/recoverToResult and async counterparts; recovery output unions with success, old failures removed unless explicitly returned; exceptions propagate. No fallback alias.
+- CM3: input<T>() describes static initial input, unknown() widens successful output, explicit TypeScript assertion/any through transform remains an escape hatch. Do not add named any/as Steps.
+- CM4: research recursive/lazy Definition graphs separately; no API accepted. See [core mapping review](core-mapping-review.md).

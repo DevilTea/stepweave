@@ -86,3 +86,11 @@ const pipeline = createBuilder({ label })
 ```
 
 This is a static contract, not a runtime validator. Authors must still check configuration when necessary, particularly for arguments whose static type cannot identify invalid values. Dependent can be combined with ArgumentsDependent when output or failure types also depend on the preceding Pipeline value. Use Generic and fluentOverride only where the inferred signature is insufficient, such as explicit type parameter overloads.
+
+## Custom predicates, recovery and type assertions
+
+Register refine for ordinary boolean predicates and TypeScript type guards. Register refineAsync for explicit asynchronous checks; it preserves the current type. Both report a declared predicateFailed issue when false. For domain-specific failure inventories, author a validation factory instead.
+
+Use recover to produce a fallback value for Result failures, or recoverToResult to choose a new success or failure (including explicitly returning the original failure). Thrown exceptions and rejected promises are not automatically converted into failures. Async counterparts require async mode.
+
+An `input<T>()` boundary declares the static input type, not a runtime check. The unknown() Step widens output to unknown; explicit `transform(value => value as T)` or `transform<any>(value => value)` is a TypeScript escape hatch, not runtime validation.

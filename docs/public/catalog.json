@@ -1100,6 +1100,39 @@
   },
   {
     "domain": "validation",
+    "group": "other",
+    "name": "refine",
+    "mode": "sync",
+    "description": "Predicate refinement",
+    "ownFailures": {
+      "predicateFailed": {
+        "description": "Predicate returned false"
+      }
+    },
+    "signatures": [
+      "<I, O extends I>(predicate: (value: I) => value is O): Step<I, O, Issues<{ readonly code: \"predicateFailed\"; readonly payload: { value: I; }; }>, \"sync\", unknown, unknown>",
+      "<I>(predicate: (value: I) => boolean): Step<I, I, Issues<{ readonly code: \"predicateFailed\"; readonly payload: { value: I; }; }>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "other",
+    "name": "refineAsync",
+    "mode": "async",
+    "description": "Async predicate refinement",
+    "ownFailures": {
+      "predicateFailed": {
+        "description": "Predicate returned false"
+      }
+    },
+    "signatures": [
+      "<I>(predicate: (value: I) => boolean | PromiseLike<boolean>): Step<I, I, Issues<{ readonly code: \"predicateFailed\"; readonly payload: { value: I; }; }>, \"async\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
     "group": "primitives",
     "name": "bigint",
     "mode": "sync",

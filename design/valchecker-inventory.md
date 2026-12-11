@@ -22,9 +22,9 @@ LR1–LR3 migrate seven additional measurement units and revise the existing min
 
 | Legacy Step | Existing capability / proposed mapping |
 | --- | --- |
-| `check` | transformToResult / validation factory (type guards and callback semantics need review) |
+| `check` | refine / refineAsync (CM1); contract-first factories for custom domain failures |
 | `transform` | transform / transformAsync and Result-returning variants |
-| `fallback` | recover / recoverToResult (legacy fatal internal issues differ from Stepweave Result failures) |
+| `fallback` | recover / recoverToResult (CM2; exceptions propagate, no automatic retention) |
 | `use` | builder.use / pipeline.asStep |
 | `toAsync` | explicit async pipeline mode |
 
@@ -32,9 +32,9 @@ LR1–LR3 migrate seven additional measurement units and revise the existing min
 
 | Legacy Step | Research question |
 | --- | --- |
-| `any` | `input<any>()` vs an explicit identity Step |
+| `any` | explicit input<any>() or transform<any>(value => value); no named Step (CM3) |
 | `unknown` | `input<unknown>()` vs an explicit identity Step |
-| `as` | type-only assertion; decide whether to offer a dedicated escape hatch |
+| `as` | explicit transform(value => value as T); no named Step (CM3) |
 | `generic` | lazy / recursive schemas; ownership, recursion and explicit execution mode require design |
 
 ## Remaining built-in candidates (98)

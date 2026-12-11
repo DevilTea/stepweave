@@ -1,4 +1,4 @@
-# Core capability mapping review (CM1–CM4; candidates, not accepted)
+# Core capability mapping review (CM1–CM3 accepted 2026-12-11; CM4 research only)
 
 The initial inventory identified five unresolved legacy contracts after the
 built-in migration: check, fallback, any, as, generic. The existing unknown
@@ -35,7 +35,7 @@ type guard on a contextual union, annotated direct guard, ordinary literal
 union preservation, exact error type and rejection of async callbacks on
 sync refine and async children in existing sync combinators. Runtime tested
 nested array path, success/failure, sync throw, async reject and malformed
-return. No production API has been accepted.
+return. Production API accepted 2026-12-11.
 
 ## CM2 — Fallback maps to recovery, not new Step
 
@@ -85,14 +85,13 @@ and Definition serialization, cycles in the input graph, and runtime
 failure/exception semantics. Evaluate eager named references versus lazy
 callbacks with explicit metadata. Not accepted or implemented in CM1–CM3.
 
-## Pending Set/Map collection acceptance (NC1–NC3)
+## Set/Map collection acceptance (NC1–NC3)
 
-PR #11 is still draft; both CI jobs passed at 09e43be. Its public contract
+PR #11 merged at 649f120 after both CI jobs passed at 09e43be. Its public contract
 candidate reserves destination only after both map children succeed,
 uses intrinsic native brand checks, SameValueZero collision rejection,
 snapshot traversal independent of child mutation, and a fresh output.
-Set-only dedupe already accepted (NC4). All three pending decisions are
-independent of this review; no automatic merge on CI alone. One remaining
+Set-only dedupe already accepted (NC4). All three decisions were explicitly accepted 2026-12-11. One remaining
 release-hardening gap: Set normalizes/validates malformed policy, whereas
 Map/other traversal consumers accept an invalid JS policy as collect-all
 via visitIndexed's fallback. Confirmed from the built package: invalid policy produces both child failures for Map, Array and Object, but throws TypeError for Set. Audit configuration validation consistency
@@ -106,3 +105,8 @@ run pnpm exec tsc --ignoreConfig --strict --exactOptionalPropertyTypes
 --moduleResolution bundler --types node
 packages/stepweave/src/internal/custom-refinement-probe.unit.test.ts
 and pnpm exec vitest run on the same file; remove temporary source afterwards.
+
+Follow-up: the collection-policy inconsistency was corrected at configuration
+for Array, Map, Record, Object, StrictObject, LooseObject and Tuple; Set shares
+the same validation helper, Intersection already rejects invalid policies.
+Regression tests cover direct and fluent calls with malformed JS values.
