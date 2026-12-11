@@ -40,6 +40,15 @@
         ]
       },
       {
+        "text": "composition",
+        "items": [
+          {
+            "text": "recursive",
+            "link": "/reference/steps/composition/recursive"
+          }
+        ]
+      },
+      {
         "text": "conversion",
         "items": [
           {

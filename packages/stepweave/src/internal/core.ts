@@ -1,4 +1,6 @@
 import type { FluentOverride, Pipeline } from './pipeline'
+import type { ExecutionContext, RecursiveMetadata } from './references'
+import { initializeReferences, requireConfigurableReference, requireExecutionReference } from './references'
 
 export interface Success<O> { readonly ok: true, readonly value: O }
 export interface Failure<E> { readonly ok: false, readonly error: E }
@@ -10,8 +12,8 @@ type Complete<M extends Mode, T> = M extends 'sync' ? T : Promise<T>
 type Callback<M extends Mode, T> = M extends 'sync' ? T : T | PromiseLike<T>
 export type Channel = 'success' | 'failure' | 'result'
 type Policy = 'own' | 'forward' | 'project'
-export type Definition = { readonly operation: string, readonly evidence?: unknown, readonly boundary?: unknown, readonly mode: Mode, readonly description?: string, readonly failureDocs?: Readonly<Record<string, { readonly description: string }>>, readonly caseFailureDocs?: Readonly<Record<string, Readonly<Record<string, { readonly description: string }>>>>, readonly channel: Channel, readonly retainFailure: boolean, readonly dependent?: true, readonly failurePolicy?: Policy, readonly inline?: 'value' | 'result', readonly cases?: Readonly<Record<string, readonly string[]>>, readonly selectedCase?: string, readonly params: readonly unknown[], readonly children: readonly { readonly role: PropertyKey, readonly definition: Definition | PipelineDefinition }[] }&({ readonly failureInventory: 'opaque', readonly failures?: never } | { readonly failureInventory: 'declared', readonly failures: readonly string[] })
-type Execution = (result: Result<any, any>) => Result<any, any> | Promise<Result<any, any>>
+export type Definition = { readonly operation: string, readonly recursive?: RecursiveMetadata, readonly evidence?: unknown, readonly boundary?: unknown, readonly mode: Mode, readonly description?: string, readonly failureDocs?: Readonly<Record<string, { readonly description: string }>>, readonly caseFailureDocs?: Readonly<Record<string, Readonly<Record<string, { readonly description: string }>>>>, readonly channel: Channel, readonly retainFailure: boolean, readonly dependent?: true, readonly failurePolicy?: Policy, readonly inline?: 'value' | 'result', readonly cases?: Readonly<Record<string, readonly string[]>>, readonly selectedCase?: string, readonly params: readonly unknown[], readonly children: readonly { readonly role: PropertyKey, readonly definition: Definition | PipelineDefinition }[] }&({ readonly failureInventory: 'opaque', readonly failures?: never } | { readonly failureInventory: 'declared', readonly failures: readonly string[] })
+type Execution = (result: Result<any, any>, context?: ExecutionContext) => Result<any, any> | Promise<Result<any, any>>
 interface RuntimeStep { readonly definition: Definition, readonly run: Execution }
 interface RuntimeReference { readonly run: Execution, readonly operation: symbol }
 // Configured nodes have one immutable execution reference. Public descriptors remain metadata.
@@ -38,14 +40,18 @@ export function rememberRuntime<S extends RuntimeStep>(step: S, operation: symbo
 	const prior = runtimeReferences.get(step.definition)
 	if (prior && (prior.run !== step.run || prior.operation !== operation))
 		throw new TypeError('conflicting runtime')
-	if (!prior)
+	if (!prior) {
+		initializeReferences(step.definition)
 		runtimeReferences.set(step.definition, Object.freeze({ run: step.run, operation }))
+	}
+	else { requireConfigurableReference(step.definition) }
 	ownedSteps.add(step)
 	return step
 }
 export function requireOwnedStep(step: RuntimeStep): void {
 	if (!ownedSteps.has(step))
 		throw new TypeError('unowned configured Step')
+	requireConfigurableReference(step.definition)
 }
 export function getRuntime(definition: Definition): Execution | undefined {
 	return runtimeReferences.get(definition)?.run
@@ -240,7 +246,8 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 								}
 								const definition = Object.freeze({ ...(caseMeta || channel !== 'success' || arg.evidence === undefined ? {} : { evidence: Object.freeze(arg.evidence) }), operation, description, mode, channel, retainFailure: keep, failureInventory: 'declared' as const, failures: codes, failureDocs: declaredDocs, failurePolicy: policy, ...(dependent ? { dependent: true as const } : {}), params, ...(caseMeta ? { cases: caseCodes, caseFailureDocs: caseDocs } : {}), children: Object.freeze(roles.map(role => Object.freeze({ role, definition: kids[role]!.definition }))) })
 								const verify = verifyResult
-								const run = (r: Result<unknown, unknown>, selected?: string) => {
+								const run = (r: Result<unknown, unknown>, context?: ExecutionContext, selected?: string) => {
+									requireExecutionReference(definition, context)
 									return runChannel(mode, channel, r, () => {
 										const matches = caseMeta ? caseEntries.filter(c => c.match(r.ok ? r.value : undefined)) : []
 										if (caseMeta && (matches.length !== 1 || (selected !== undefined && matches[0]!.name !== selected)))
@@ -270,7 +277,7 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 													mark(result)
 												return result
 											}
-											const result = kids[role]!.run(success(value))
+											const result = (kids[role]!.run as Execution)(success(value), context)
 											return mode === 'async'
 												? Promise.resolve(result)
 														.then(collect)
@@ -299,14 +306,14 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 										return completeResult(mode, result, check)
 									})
 								}
-								const base = { mode, channel, retainFailure: keep, definition, run: (r: Result<unknown, unknown>) => run(r) }
+								const base = { mode, channel, retainFailure: keep, definition, run: (r: Result<unknown, unknown>, context?: ExecutionContext) => run(r, context) }
 								const configured = Object.freeze(caseMeta
 									? { ...base, asUnion: () => rememberRuntime(Object.freeze(base), operationIdentity), case: (name: string) => {
 											if (!Object.hasOwn(caseCodes, name))
 												throw new TypeError('unknown case')
 											const selectedDefinition = Object.freeze({ ...definition, selectedCase: name, failures: caseCodes[name]!, failureDocs: caseDocs[name]! })
 											rememberImplementation(selectedDefinition, handlers[name])
-											return rememberRuntime(Object.freeze({ ...base, definition: selectedDefinition, run: (r: Result<unknown, unknown>) => run(r, name) }), operationIdentity)
+											return rememberRuntime(Object.freeze({ ...base, definition: selectedDefinition, run: (r: Result<unknown, unknown>, context?: ExecutionContext) => run(r, context, name) }), operationIdentity)
 										} }
 									: dependent ? { ...base, forInput: () => rememberRuntime(Object.freeze(base), operationIdentity) } : base)
 								implementationSources.set(definition, Object.freeze(caseMeta ? { ...handlers } : { execute }))

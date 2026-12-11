@@ -35,6 +35,7 @@ Valchecker is the legacy behavioral reference, not a dependency. Research baseli
 - PAF1–PAF3 migrate six parsed calendar/network refinements, shared calendar/hostname rules and feature-detected native URL parsing.
 - RFM1–RFM3 migrate remaining emoji, JWT format and MIME essence refinements; RFM4 intentionally defers legacy strict JSON rather than claiming equivalence. First built-in migration pass complete.
 - NC1–NC4 accepted; native Set/Map merged through PR #11. CM1–CM3 add refine and refineAsync, map fallback/any/as to existing mechanisms; 105 factories, 113/115 covered or mapped legacy units, one intentionally deferred (strict JSON), one remaining recursive generic contract (CM4 research).
+- RR1–RR4 map generic to explicit synchronous recursive binding; 106 factories and 114/115 legacy units covered or mapped. Strict JSON remains intentionally deferred. See [recursive reference research](recursive-reference-research.md).
 - Standalone Workspace, generated reference and catalog, verified example/packed consumer workflow.
 - Dependency configuration preserves minimum release age, trust no-downgrade and inherited resolutions; initial fresh resolution was blocked by a docsearch trust downgrade. Do not relax the policy.
 
