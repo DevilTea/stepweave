@@ -24,7 +24,8 @@
 		"docs:build": "pnpm --filter stepweave-docs build",
 		"docs:dev": "pnpm --filter stepweave-docs dev",
 		"lint": "eslint .",
-		"check": "pnpm catalog:check && pnpm build && pnpm test:types && pnpm test:coverage && pnpm test:scalability && pnpm test:bundle && pnpm lint && pnpm docs:check && pnpm docs:build && pnpm test:contracts"
+		"check": "pnpm catalog:check && pnpm build && pnpm test:types && pnpm test:template-literal && pnpm test:coverage && pnpm test:scalability && pnpm test:bundle && pnpm lint && pnpm docs:check && pnpm docs:build && pnpm test:contracts",
+		"test:template-literal": "node packages/stepweave/test/template-literal-differential.mjs"
 	},
 	"devDependencies": {
 		"@deviltea/eslint-config": "catalog:",

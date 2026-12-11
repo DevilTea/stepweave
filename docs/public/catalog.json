@@ -836,6 +836,22 @@
   {
     "domain": "validation",
     "group": "primitives",
+    "name": "templateLiteral",
+    "mode": "sync",
+    "description": "Match a TypeScript template literal grammar.",
+    "ownFailures": {
+      "notTemplateLiteral": {
+        "description": "Value does not match the template literal grammar"
+      }
+    },
+    "signatures": [
+      "<const A extends [parts: readonly TemplatePart[]]>(...params: A): DependentStep<AtArgs<TemplateLiteralContract, A>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "primitives",
     "name": "unknown",
     "mode": "sync",
     "description": "Accept any value",

@@ -97,3 +97,5 @@ For each group, record source revision, behavior and edge cases from source and 
 - PCV1–PCV4 replace primitive coercion and loose parsing with native toNumber, toBigint, toBoolean, toString(radix?), toDate, explicit parseNumber, parseBigint, parseBoolean and bigint toSafeNumber. Native Date conversion does not guarantee validity; compose date. Loose aliases are unnecessary with union; mapped boolean deferred to general mapping research.
 
 - VL1–VL3 replace toMappedBoolean with lookup, generalizing primitive input/output pairs and using Object.is equality (signed zeros remain distinct). Duplicate keys are configuration errors; no Core API changes.
+
+- TL1–TL3 replace legacy templateLiteral schema metadata with explicit templatePart descriptors and flat alternatives. Correct the recursive type normalization mismatch, retain adjacent placeholder semantics and conservatively type widened configurations.

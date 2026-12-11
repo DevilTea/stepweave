@@ -277,6 +277,10 @@
             "link": "/reference/validation/primitives/symbol"
           },
           {
+            "text": "templateLiteral",
+            "link": "/reference/validation/primitives/templateLiteral"
+          },
+          {
             "text": "unknown",
             "link": "/reference/validation/primitives/unknown"
           }

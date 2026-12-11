@@ -1,4 +1,4 @@
-# Template literal grammar (TL1–TL3 revised candidate)
+# Template literal grammar (TL1–TL3 accepted 2026-12-11)
 
 Reference: Valchecker revision 38a7163, templateLiteral and template-literal-part.
 Legacy accepts interpolatable primitives and bare schema factories by means of
@@ -127,8 +127,4 @@ typed string can contain "px" at configuration time; using its broad type
 as an open slot would be unsound. The conservative string output for
 widened grammar choices avoids that issue without refusing runtime use.
 
-Production work remains: configuration validation, immutable snapshot,
-failure rendering, bounded expansion before materializing the product,
-contract tests including packed consumers, and compatibility/scale
-verification. The revised TL3 direction supersedes the original adjacency
-restriction; the public factory is not yet implemented.
+Production implementation uses the accepted TL1–TL3 contract. It snapshots configuration, bounds expansion at 10,000 members, and integrates built-package runtime membership comparison with TypeScript into pnpm check. See decisions.md for the canonical contract and the packed template-literal consumer for the public type assertions.
