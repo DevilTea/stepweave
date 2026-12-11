@@ -1,5 +1,11 @@
 # Valchecker implementation notes for Stepweave
 
+Priority (2026-12-12): pursue competitive ordinary interpreter performance
+before further JIT work, as accepted in [decisions.md](decisions.md#interpreter-first-performance-accepted-2026-12-12).
+Valchecker is the pinned non-codegen reference; the explicit Zod Compile
+adapter remains a comparator, not a reason to introduce generated code.
+Keep the historical JIT experiments separate from this optimization series.
+
 Source revision: Valchecker 0.0.33,
 [38a71630495b4a0f23bcc04d501810cfcd9e7b6c](https://github.com/DevilTea/valchecker/tree/38a71630495b4a0f23bcc04d501810cfcd9e7b6c).
 The [historical retrospective](valchecker-performance-retrospective.md)

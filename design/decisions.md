@@ -251,10 +251,17 @@ See [collection evidence research](collection-evidence-boundaries.md) and [recor
 - RC3: publish the exact verified tarball, with hosted GitHub Actions and narrowly scoped OIDC Trusted Publishing, preferably stage-only with maintainer 2FA approval. First package bootstrap, trust configuration, tags and actual publishing require separate authorization.
 - RC4: retain VitePress, generated reference/catalog and GitHub Pages distribution. Keep Pages separate from normal CI; prepare and verify the site before authorized deployment.
 
-Current priority: documentation website, JIT research/prototype and reproducible validator performance and DX comparison (Zod and Valibot are the primary reference points). Prototype evidence does not authorize a new public compilation API.
+Current priority: documentation website, reproducible validator performance and DX comparison (Zod and Valibot are the primary reference points), and non-JIT runtime optimization. See the interpreter-first performance decision below. Prototype evidence does not authorize a new public compilation API.
 
 ## Private execution lowering (accepted 2026-12-11)
 
 - Begin with a private typed lowering contract and non-codegen structural execution plan, sharing built-in semantic kernels with the checked interpreter.
 - Prepare only trusted configured Steps and closed supported graphs. Unsupported graphs retain the original interpreter without executing or retrying any portion.
 - Preserve the interpreter as the public reference. Generated-code tier, public compilation APIs, automatic selection, and changes to the runtime compatibility assumptions remain separate decisions.
+
+## Interpreter-first performance (accepted 2026-12-12)
+
+- Prioritize the ordinary non-JIT interpreter. Valchecker demonstrates that competitive validator performance does not require runtime code generation; use its pinned revision as a non-JIT reference alongside Zod Classic, Zod Mini, Zod Compile and Valibot.
+- Improve schema construction and established-schema execution independently, preserving public contracts, failure semantics, ownership, compatibility, and selective imports. Use isolated paired packed benchmarks and the shared six-adapter suite; record regressions, first-use costs and rejected candidates.
+- Defer further JIT optimization until the ordinary runtime is reasonably competitive with the non-JIT reference workloads. Evaluate the remaining gaps across representative success/failure, structural and construction fixtures before reconsidering; no numeric parity threshold is yet accepted.
+- Preserve prior private lowering and codegen research as evidence, not as the current optimization path. No generated-code tier, public compilation API or automatic JIT selection is authorized by this priority.
