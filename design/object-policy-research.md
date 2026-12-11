@@ -1,4 +1,4 @@
-# Unknown object key policies (OP1–OP3 candidate; not accepted)
+# Unknown object key policies (OP1–OP3 accepted 2026-12-11)
 
 Reference: Valchecker 38a7163 strictObject and looseObject; current Stepweave
 object uses Reflect.ownKeys for the configured shape, requires declared own
@@ -74,3 +74,7 @@ The inference-only factory experiment compiled, including exact mapped known
 fields, unknown extras, distinct own failure inventories, and a class-input
 case demonstrating why retaining typed inherited methods is unsound.
 The experiment does not execute children or implement production variants.
+
+OP1–OP3 accepted and implemented in the three independent factories. See
+decisions.md for the canonical contract, the object-policy packed consumer
+and the unit tests for the production verification.

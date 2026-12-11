@@ -99,3 +99,5 @@ For each group, record source revision, behavior and edge cases from source and 
 - VL1–VL3 replace toMappedBoolean with lookup, generalizing primitive input/output pairs and using Object.is equality (signed zeros remain distinct). Duplicate keys are configuration errors; no Core API changes.
 
 - TL1–TL3 replace legacy templateLiteral schema metadata with explicit templatePart descriptors and flat alternatives. Correct the recursive type normalization mismatch, retain adjacent placeholder semantics and conservatively type widened configurations.
+
+- OP1–OP3 migrate strictObject/looseObject with common declared-field validation. Strict checks all own keys rather than enumerable extras; loose snapshots extra values on their original receiver instead of copying accessors and prototypes.

@@ -12,7 +12,7 @@ const compiler = require.resolve('typescript/bin/tsc')
 const compilerVersion = JSON.parse(readFileSync(require.resolve('typescript/package.json'), 'utf8')).version
 const prelude = `
 import {createBuilder,defineStepFactory,type Output} from 'stepweave'
-import {string,minLength,length,literal,object,array,union,tuple,number,record,oneOf,lookup,templateLiteral,templatePart} from 'stepweave/validation'
+import {string,minLength,length,literal,object,array,union,tuple,number,record,oneOf,lookup,templateLiteral,templatePart,strictObject,looseObject} from 'stepweave/validation'
 import {trim} from 'stepweave/steps'
 type Eq<A,B>=(<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2)?true:false
 type Check<T extends true>=T
@@ -93,6 +93,12 @@ cases.set('template-adjacent-200', `const p=createBuilder({templateLiteral}).tem
 cases.set('template-union-200', `const p=templateLiteral([templatePart.number,[${repeat(200, i => JSON.stringify(`k${i}`))
 	.join(',')} ]])\ntype Assert=Check<Eq<Output<typeof p>,${repeat(200, i => `\`` + `\${number}` + `k${i}\``)
 	.join('|')}>>`)
+cases.set('strict-object-200', `const p=strictObject({${repeat(width, i => `k${i}:literal(${i})`)
+	.join(',')}})\ntype Assert=Check<Eq<Output<typeof p>,{${repeat(width, i => `k${i}:${i}`)
+	.join(';')}}>>`)
+cases.set('loose-object-200', `const p=looseObject({${repeat(width, i => `k${i}:literal(${i})`)
+	.join(',')}})\ntype Assert=Check<Eq<Output<typeof p>,{${repeat(width, i => `k${i}:${i}`)
+	.join(';')}} & Record<PropertyKey,unknown>>>`)
 const metrics = []
 function metric(output, name, suffix = '') {
 	const match = output.match(new RegExp(`^${name}:\\s+([\\d.]+)${suffix}\\s*$`, 'm'))

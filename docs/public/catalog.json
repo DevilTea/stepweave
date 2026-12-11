@@ -931,6 +931,27 @@
   {
     "domain": "validation",
     "group": "structures",
+    "name": "looseObject",
+    "mode": "sync",
+    "description": "Validate declared own properties and preserve undeclared own values.",
+    "ownFailures": {
+      "notObject": {
+        "description": "Expected a non-array object"
+      },
+      "missingKey": {
+        "description": "Missing required own property"
+      }
+    },
+    "signatures": [
+      "<const A extends [shape: Readonly<Record<PropertyKey, ValidationChild<unknown, unknown>>>, policy?: Policy | undefined]>(...params: A): Step<unknown, LooseOutput<Extract<(readonly unknown[] & A)[0], Readonly<Record<PropertyKey, ValidationChild<unknown, unknown>>>>>, Issues<Causes<AtArgs<LooseObjectContract, A>>>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": [
+      "name"
+    ]
+  },
+  {
+    "domain": "validation",
+    "group": "structures",
     "name": "map",
     "mode": "sync",
     "description": "Validate Map keys and values",
@@ -1015,6 +1036,30 @@
     ],
     "representativeChildRoles": [
       "item"
+    ]
+  },
+  {
+    "domain": "validation",
+    "group": "structures",
+    "name": "strictObject",
+    "mode": "sync",
+    "description": "Validate declared own properties and reject undeclared own keys.",
+    "ownFailures": {
+      "notObject": {
+        "description": "Expected a non-array object"
+      },
+      "missingKey": {
+        "description": "Missing required own property"
+      },
+      "unexpectedKeys": {
+        "description": "Undeclared own properties"
+      }
+    },
+    "signatures": [
+      "<const A extends [shape: Readonly<Record<PropertyKey, ValidationChild<unknown, unknown>>>, policy?: Policy | undefined]>(...params: A): Step<unknown, ShapeOutput$1<Extract<(readonly unknown[] & A)[0], Readonly<Record<PropertyKey, ValidationChild<unknown, unknown>>>>>, Issues<Causes<AtArgs<StrictObjectContract, A>>>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": [
+      "name"
     ]
   },
   {

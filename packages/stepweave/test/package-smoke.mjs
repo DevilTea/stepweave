@@ -82,7 +82,7 @@ try {
 	}
 	compile(...snippets)
 	// Contextual inference uses stricter consumer options to discriminate sparse array types.
-	for (const name of ['collection-evidence', 'custom-evidence', 'native-collections', 'fluent-only', 'argument-contract', 'text-transform', 'date-validation', 'instance-validation', 'json-validation', 'primitive-conversion', 'value-lookup', 'template-literal']) {
+	for (const name of ['collection-evidence', 'custom-evidence', 'native-collections', 'fluent-only', 'argument-contract', 'text-transform', 'date-validation', 'instance-validation', 'json-validation', 'primitive-conversion', 'value-lookup', 'template-literal', 'object-policy']) {
 		const file = `${name}.mts`
 		copyFileSync(join(directory, 'test/consumers', file), join(work, file))
 		if (!runtimeOnly)
@@ -509,6 +509,15 @@ await assert.rejects(import('stepweave/internal/core'),{code:'ERR_PACKAGE_PATH_N
 		const validationBundle = await bundle('validation-bundle.mjs', 'import {createBuilder} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createBuilder({string}).string()')
 		assert.match(validationBundle, /notText/)
 		assert.doesNotMatch(validationBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|notIncludes|notHas|notStartsWith|notEndsWith|notMatches|Pattern matching|Accept any value/)
+		const objectBundle = await bundle('object-bundle.mjs', 'import {object,string} from \'stepweave/validation\'; export const step=object({name:string()})')
+		assert.match(objectBundle, /missingKey/)
+		assert.doesNotMatch(objectBundle, /unexpectedKeys|preserve undeclared own values|reject undeclared own keys/)
+		const strictBundle = await bundle('strict-object-bundle.mjs', 'import {strictObject,string} from \'stepweave/validation\'; export const step=strictObject({name:string()})')
+		assert.match(strictBundle, /unexpectedKeys/)
+		assert.doesNotMatch(strictBundle, /preserve undeclared own values/)
+		const looseBundle = await bundle('loose-object-bundle.mjs', 'import {looseObject,string} from \'stepweave/validation\'; export const step=looseObject({name:string()})')
+		assert.match(looseBundle, /preserve undeclared own values/)
+		assert.doesNotMatch(looseBundle, /unexpectedKeys|reject undeclared own keys/)
 		const registryBundle = await bundle('registry-bundle.mjs', 'import {createBuilder} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createBuilder({string}).input().string()')
 		assert.match(registryBundle, /notText/)
 		assert.doesNotMatch(registryBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|notIncludes|notHas|notStartsWith|notEndsWith|notMatches|Pattern matching|Accept any value/)

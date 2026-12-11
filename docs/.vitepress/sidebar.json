@@ -311,6 +311,10 @@
             "link": "/reference/validation/structures/array"
           },
           {
+            "text": "looseObject",
+            "link": "/reference/validation/structures/looseObject"
+          },
+          {
             "text": "map",
             "link": "/reference/validation/structures/map"
           },
@@ -325,6 +329,10 @@
           {
             "text": "set",
             "link": "/reference/validation/structures/set"
+          },
+          {
+            "text": "strictObject",
+            "link": "/reference/validation/structures/strictObject"
           },
           {
             "text": "tuple",
