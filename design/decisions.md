@@ -190,3 +190,9 @@ See [collection evidence research](collection-evidence-boundaries.md) and [recor
 - IT1: intersection(branches, policy?) takes a nonempty dense readonly tuple of owned sync unknown-input validation children. Snapshot branch config; stable numeric-string roles. Run every branch on original input, fail-fast or collect-all child errors with intersection provenance; merge only on full child success.
 - IT2: preserve Object.is equal roots; merge distinct compatible plain-object graphs with equal prototype, all own keys and once-read value snapshots. No overriding, mutation, opaque-reference merging or descriptor/prototype copying beyond matching plain prototypes. Freshly materialize the reachable plain graph; preserve compatible aliases/cycles, reject incompatible topology. A single conflictingOutputs failure projects the actual data path, values, stable reason and implicated branch indices. Getter/proxy exceptions propagate.
 - IT3: fold per-branch output types, preserving union branches, infer only mandatory tuple prefix for widened tails, and retain conservative child failures. No new Core API.
+
+## Collection projection and native slicing (CPR1–CPR3; accepted 2026-12-11)
+
+- CPR1: toLength/toSize read typed numeric properties once, preserve exact static property type, and propagate native exceptions. No own failures or validation.
+- CPR2: toArray spreads finite synchronous iterables; toEntries/toKeys/toValues consume native readonly Array, Map and Set iterators. Return fresh mutable arrays, preserve per-receiver union output types and native sparse iteration semantics. No generic object fallback or arbitrary overloaded receiver dispatch.
+- CPR3: slice(start?, end?) accepts strings/readonly arrays and optional numeric bounds, follows native coercion and sparse-hole preservation, and rejects malformed configuration. Infer native string/element-array output without exact slicing arithmetic. No new Core API.

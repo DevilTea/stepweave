@@ -57,8 +57,8 @@ LR1–LR3 migrate seven additional measurement units and revise the existing min
 | structures/media-type | 1 | `isMimeType` | MIME matching and wildcard policy. |
 | structures/objects | 2 | `looseObject`, `strictObject` | Own-key traversal; unknown property policy and data path. |
 | structures/size-and-membership | 5 | `isIncludingKey`, `isIncludingValue`, `isSizeAtLeast`, `isSizeAtMost`, `isSizeExactly` | Member/size semantics; Map equality, getter snapshot. |
-| transforms/array | 5 | `toFiltered`, `toLength`, `toMapped`, `toSliced`, `toSorted` | Callback behavior, ordering, uniqueness and mutation policy. |
-| transforms/collection | 7 | `toArray`, `toEntries`, `toKeys`, `toMappedKeys`, `toMappedValues`, `toSize`, `toValues` | Map/Set projection and collision semantics. |
+| transforms/array | 5 | `toFiltered`, `toLength`, `toMapped`, `toSliced`, `toSorted` | toLength/toSliced migrated as toLength/slice (CPR1–CPR3); callback transforms pending. |
+| transforms/collection | 7 | `toArray`, `toEntries`, `toKeys`, `toMappedKeys`, `toMappedValues`, `toSize`, `toValues` | toArray/toEntries/toKeys/toSize/toValues migrated (CPR1–CPR3); mapped keys/values pending. |
 | transforms/general-conversion | 1 | `toString` | User-defined method invocation and thrown exceptions. |
 | transforms/json | 3 | `toJSONString`, `toJSONValue`, `toStrictJSONString` | Native versus strict serialization, cyclic/non-JSON values and errors. |
 | transforms/primitive-conversion | 6 | `toBigint`, `toBoolean`, `toDate`, `toMappedBoolean`, `toNumber`, `toSafeNumber` | Native coercion vs explicit normalization; exception policy. |

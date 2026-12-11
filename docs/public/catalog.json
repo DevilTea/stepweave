@@ -1,6 +1,66 @@
 [
   {
     "domain": "steps",
+    "group": "collection",
+    "name": "slice",
+    "mode": "sync",
+    "description": "Slice a string or array without mutating it.",
+    "ownFailures": {},
+    "signatures": [
+      "(start?: number | undefined, end?: number | undefined): DependentStep<SliceContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "collection",
+    "name": "toArray",
+    "mode": "sync",
+    "description": "Collect a finite synchronous iterable into an array.",
+    "ownFailures": {},
+    "signatures": [
+      "(): DependentStep<ArrayContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "collection",
+    "name": "toEntries",
+    "mode": "sync",
+    "description": "Collect native collection entries into an array.",
+    "ownFailures": {},
+    "signatures": [
+      "(): DependentStep<ProjectionContract$2, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "collection",
+    "name": "toKeys",
+    "mode": "sync",
+    "description": "Collect native collection keys into an array.",
+    "ownFailures": {},
+    "signatures": [
+      "(): DependentStep<ProjectionContract$1, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "collection",
+    "name": "toValues",
+    "mode": "sync",
+    "description": "Collect native collection values into an array.",
+    "ownFailures": {},
+    "signatures": [
+      "(): DependentStep<ProjectionContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
     "group": "conversion",
     "name": "toBoolean",
     "mode": "sync",
@@ -20,6 +80,30 @@
     "ownFailures": {},
     "signatures": [
       "(): Step<string | number, Date, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "measurement",
+    "name": "toLength",
+    "mode": "sync",
+    "description": "Read the numeric length property.",
+    "ownFailures": {},
+    "signatures": [
+      "(): DependentStep<MeasurementContract$1, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "measurement",
+    "name": "toSize",
+    "mode": "sync",
+    "description": "Read the numeric size property.",
+    "ownFailures": {},
+    "signatures": [
+      "(): DependentStep<MeasurementContract, \"sync\">"
     ],
     "representativeChildRoles": []
   },

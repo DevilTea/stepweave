@@ -1,0 +1,1 @@
+Reads the input's numeric `size` property exactly once. Retains its static type, including numeric literals and tuple-length refinements. No validation, normalization, mutation or own failures. Native getter exceptions propagate.

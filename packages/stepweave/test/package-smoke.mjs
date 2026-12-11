@@ -82,7 +82,7 @@ try {
 	}
 	compile(...snippets)
 	// Contextual inference uses stricter consumer options to discriminate sparse array types.
-	for (const name of ['collection-evidence', 'custom-evidence', 'native-collections', 'fluent-only', 'argument-contract', 'text-transform', 'date-validation', 'instance-validation', 'json-validation', 'primitive-conversion', 'value-lookup', 'template-literal', 'object-policy', 'variant', 'intersection']) {
+	for (const name of ['collection-evidence', 'custom-evidence', 'native-collections', 'fluent-only', 'argument-contract', 'text-transform', 'date-validation', 'instance-validation', 'json-validation', 'primitive-conversion', 'value-lookup', 'template-literal', 'object-policy', 'variant', 'intersection', 'collection-projection']) {
 		const file = `${name}.mts`
 		copyFileSync(join(directory, 'test/consumers', file), join(work, file))
 		if (!runtimeOnly)
@@ -529,6 +529,9 @@ await assert.rejects(import('stepweave/internal/core'),{code:'ERR_PACKAGE_PATH_N
 		assert.doesNotMatch(intersectionBundle, /invalidDiscriminator|unmappedValue/)
 		assert.doesNotMatch(objectBundle, /conflictingOutputs/)
 		assert.doesNotMatch(variantBundle, /conflictingOutputs/)
+		const projectionBundle = await bundle('projection-bundle.mjs', 'import {toKeys} from \'stepweave/steps\'; export const step=toKeys()')
+		assert.match(projectionBundle, /Collect native collection keys/)
+		assert.doesNotMatch(projectionBundle, /Collect native collection (entries|values)|Collect a finite synchronous iterable|Slice a string or array/)
 		const registryBundle = await bundle('registry-bundle.mjs', 'import {createBuilder} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createBuilder({string}).input().string()')
 		assert.match(registryBundle, /notText/)
 		assert.doesNotMatch(registryBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|notIncludes|notHas|notStartsWith|notEndsWith|notMatches|Pattern matching|Accept any value/)

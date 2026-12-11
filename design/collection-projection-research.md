@@ -1,4 +1,4 @@
-# Collection projection and native slicing (CPR1–CPR3 candidate; not accepted)
+# Collection projection and native slicing (CPR1–CPR3 accepted 2026-12-11)
 
 Reference: Valchecker 38a7163 toLength, toSize, toArray, toEntries, toKeys,
 toValues, toSliced. These seven units have no callback and no declared
@@ -16,9 +16,12 @@ preserve the native getter exception convention. No own failures. No shared
 Core change or generic property-selector API.
 
 ```ts
-const count = v.array(v.number()).length(3).toLength()
+const count = v.array(v.number())
+	.length(3)
+	.toLength()
 // Output: 3
-const size = v.input<ReadonlySet<string>>().toSize()
+const size = v.input<ReadonlySet<string>>()
+	.toSize()
 // Output: number
 ```
 
@@ -96,3 +99,7 @@ method inference is unsafe: ReturnType<Overloaded['entries']> resolves the
 last overload, which can be unrelated to the zero-argument call at runtime.
 Prefer the concrete native collection interfaces for projection instead
 of trying to implement generic function overload resolution.
+
+## Production integration
+
+CPR1–CPR3 are implemented as seven sync Steps in the steps subpath. Type-only collection projection helpers are shared privately; each runtime factory remains independently tree-shakable. Slice bounds are validated at factory time. Packed consumer contracts cover readonly, union and explicit receiver types, negative contracts, direct Steps and alias registration; seeded native slicing comparisons and sparse-hole, getter and iterator regression cases cover runtime behavior.

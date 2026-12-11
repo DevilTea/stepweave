@@ -3,6 +3,31 @@
     "text": "steps",
     "items": [
       {
+        "text": "collection",
+        "items": [
+          {
+            "text": "slice",
+            "link": "/reference/steps/collection/slice"
+          },
+          {
+            "text": "toArray",
+            "link": "/reference/steps/collection/toArray"
+          },
+          {
+            "text": "toEntries",
+            "link": "/reference/steps/collection/toEntries"
+          },
+          {
+            "text": "toKeys",
+            "link": "/reference/steps/collection/toKeys"
+          },
+          {
+            "text": "toValues",
+            "link": "/reference/steps/collection/toValues"
+          }
+        ]
+      },
+      {
         "text": "conversion",
         "items": [
           {
@@ -12,6 +37,19 @@
           {
             "text": "toDate",
             "link": "/reference/steps/conversion/toDate"
+          }
+        ]
+      },
+      {
+        "text": "measurement",
+        "items": [
+          {
+            "text": "toLength",
+            "link": "/reference/steps/measurement/toLength"
+          },
+          {
+            "text": "toSize",
+            "link": "/reference/steps/measurement/toSize"
           }
         ]
       },
