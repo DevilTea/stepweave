@@ -1,0 +1,14 @@
+import {spawnSync} from 'node:child_process'
+import {cpus} from 'node:os'
+const scenarios=process.env.SCENARIOS?.split(',')??['string','string-failure','text','text-failure','flat','flat-failure','nested','nested-failure','transform-0','transform-1','transform-2','transform-10','construct-string','construct-text','construct-flat','wide-fail-first','wide-fail-last']
+const variants=process.argv.slice(2).length?process.argv.slice(2):['base','empty','leaf','short']
+const rows=[]
+for(let batch=0;batch<2;batch++)for(const [i,scenario] of scenarios.entries()){
+ const offset=(i+batch)%variants.length
+ for(const impl of [...variants.slice(offset),...variants.slice(0,offset)]){
+  const p=spawnSync(process.execPath,['cell.mjs',impl,scenario],{encoding:'utf8'})
+  if(p.status!==0){console.error(impl,scenario,p.stderr,p.stdout);process.exit(1)}
+  rows.push({batch,...JSON.parse(p.stdout)})
+ }
+}
+console.log(JSON.stringify({node:process.version,cpu:cpus()[0]?.model,rows},null,2))
