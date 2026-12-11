@@ -17,6 +17,8 @@ export function enableLoweringCapture(): void {
 	recipes ??= new WeakMap()
 }
 
+// A recipe must emit a fresh Result owned by the configured Step. The checked
+// plan relies on that identity when verifying projected Failure provenance.
 export function registerLowering<S extends LowerableStep>(step: S, recipe: (context: LoweringContext) => ValueExecutor<Input<NoInfer<S>>, Output<NoInfer<S>>, ErrorOf<NoInfer<S>>> | undefined): S {
 	// A trusted built-in attaches its recipe only after configuration. The
 	// exact immutable Definition identity, not its readable name, is the key.

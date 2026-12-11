@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict'
+import { performance } from 'node:perf_hooks'
+import { createBuilder, success } from '__REPO_ROOT__/packages/stepweave/src/index.ts'
+import { prepareExecutionPlan } from '__REPO_ROOT__/packages/stepweave/src/internal/execution-plan.ts'
+import { enableLoweringCapture } from '__REPO_ROOT__/packages/stepweave/src/internal/lowering.ts'
+import { evaluate as evaluateTrim, trim } from '__REPO_ROOT__/packages/stepweave/src/steps/text/trim/trim.ts'
+import { evaluate as evaluateMinLength, minLength } from '__REPO_ROOT__/packages/stepweave/src/validation/length/minLength/minLength.ts'
+import { projectedFailure } from '__REPO_ROOT__/packages/stepweave/src/validation/lowering.ts'
+import { evaluate as evaluateString, string } from '__REPO_ROOT__/packages/stepweave/src/validation/primitives/string/string.ts'
+
+type Scalar = string
+type Rejection = ReturnType<typeof projectedFailure>
+type Accept<T> = (value: Scalar) => T
+type Stage = <T>(value: unknown, accept: Accept<T>) => T | Rejection
+
+enableLoweringCapture()
+const b = createBuilder({ string, trim, minLength })
+const minimum = 3
+const validateString: Stage = (value, accept) => evaluateString(value, accept, projectedFailure)
+const trimString: Stage = (value, accept) => accept(evaluateTrim(value as string))
+const constrainLength: Stage = (value, accept) => evaluateMinLength(value as string, minimum, accept, projectedFailure)
+const scalar = { pipeline: b.string(), stages: [validateString] }
+const text = { pipeline: b.string().trim().minLength(minimum), stages: [validateString, trimString, constrainLength] }
+const cases = {
+	string: { ...scalar, input: (i: number) => 'text-' + i },
+	'string-failure': { ...scalar, input: (i: number) => i },
+	text: { ...text, input: (i: number) => '  text-' + i + '  ' },
+	'text-failure': { ...text, input: (i: number) => ' x '.repeat(i % 2 + 1).slice(0, 3) },
+	'text-early-failure': { ...text, input: (i: number) => i },
+}
+
+const identity: Accept<Scalar> = value => value
+function prepareUnchecked(stages: readonly Stage[], single: boolean) {
+	if (single) {
+		return (input: unknown) => {
+			let value = input
+			for (const stage of stages) {
+				const outcome = stage(value, identity)
+				if (typeof outcome !== 'string')
+					return outcome
+				value = outcome
+			}
+			return success(value as Scalar)
+		}
+	}
+	return (input: unknown) => {
+		let result = stages[0]!(input, success)
+		for (let i = 1; result.ok && i < stages.length; i++)
+			result = stages[i]!(result.value, success)
+		return result
+	}
+}
+
+function checkBoundaryCounterexample() {
+	const plan = prepareExecutionPlan(text.pipeline)
+	assert.equal(plan.kind, 'plan')
+	const saved = Object.getOwnPropertyDescriptor(Object.prototype, 'then')
+	try {
+		Object.defineProperty(Object.prototype, 'then', { configurable: true, value() {} })
+		assert.throws(() => plan.execute(' abc '), /thenable in sync callback/)
+		assert.equal(prepareUnchecked(text.stages, true)(' abc ').ok, true)
+	}
+	finally {
+		if (saved)
+			Object.defineProperty(Object.prototype, 'then', saved)
+		else Reflect.deleteProperty(Object.prototype, 'then')
+	}
+}
+
+const [mode, name] = process.argv.slice(2)
+if (mode === 'verify') {
+	checkBoundaryCounterexample()
+	console.log(JSON.stringify({ observableBoundaryDifference: true }))
+}
+else {
+	assert(mode === 'plan' || mode === 'boxed' || mode === 'single')
+	const { pipeline, stages, input } = cases[name as keyof typeof cases]
+	const prepared = prepareExecutionPlan(pipeline)
+	assert.equal(prepared.kind, 'plan')
+	const execute = mode === 'plan' ? prepared.execute : prepareUnchecked(stages, mode === 'single')
+	const inputs = Array.from({ length: 64 }, (_, i) => input(i))
+	for (const value of inputs)
+		assert.deepEqual(execute(value), pipeline.execute(value))
+	const ring = new Array(256)
+	let sink = 0
+	function sample(ms: number) {
+		let count = 0
+		const start = performance.now()
+		let elapsed: number
+		do {
+			for (let i = 0; i < 128; i++) {
+				const index = count + i
+				const result = execute(inputs[index & 63])
+				ring[index & 255] = result
+				sink ^= result.ok ? result.value.length : result.error.length
+			}
+			count += 128
+			elapsed = performance.now() - start
+		} while (elapsed < ms)
+		return elapsed * 1e6 / count
+	}
+	sample(150)
+	const samples = Array.from({ length: 5 }, () => sample(100))
+	assert.equal(ring.filter(x => x !== undefined).length, 256)
+	console.log(JSON.stringify({ mode, name, samples, sink }))
+}

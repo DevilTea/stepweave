@@ -1,7 +1,7 @@
 import type { Definition, PipelineDefinition, Result } from './core'
 import type { LoweringContext, ValueExecutor } from './lowering'
 import type { Pipeline } from './pipeline'
-import { isOwnedPipeline, success, verifyResult } from './core'
+import { isOwnedPipeline, requireDeclaredCode, success, verifyResult } from './core'
 import { getLowering } from './lowering'
 import { getNestedPipelineDefinition } from './pipeline'
 import { requireExecutionReference } from './references'
@@ -57,7 +57,30 @@ export function prepareExecutionPlan<I, O, E>(pipeline: Pipeline<I, O, E, 'sync'
 			},
 		}
 		const run = recipe(context)
-		return run && (input => verifyResult(run(input)))
+		if (!run)
+			return undefined
+		if (definition.failurePolicy === 'project') {
+			return (input) => {
+				const result = run(input)
+				// Each trusted recipe returns its own fresh Result. Remember
+				// whether it originated as a Failure before observable checks.
+				const issuedFailure = !result.ok
+				verifyResult(result)
+				if (!result.ok && !issuedFailure)
+					throw new TypeError('unrecognized failure result')
+				return result
+			}
+		}
+		if (definition.failurePolicy === 'own' && definition.failures) {
+			const codes = definition.failures
+			return (input) => {
+				const result = verifyResult(run(input))
+				if (!result.ok)
+					requireDeclaredCode(codes, result.error)
+				return result
+			}
+		}
+		return undefined
 	}
 	const run = pipelineRunner(pipeline.definition, 0)
 	if (!run)
