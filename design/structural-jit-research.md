@@ -76,7 +76,9 @@ Five independent processes per cell; first compile (if applicable) and N success
 
 The JIT's total fresh-process lifecycle cost is not uniformly lower at one or ten executions, while in these workloads it is lower than the interpreter by 100 executions. The closure plan is often preferable at low reuse, and JIT shows additional benefit at higher reuse. Timing is nonlinear and sensitive to V8 tiering and short-process noise; the five samples per cell cannot establish a universal threshold or confidence interval. For example the text plan at 1000 and nested plan at 100 show regressions not predicted by the warm medians. Measure reuse distribution and cold cost before selecting any automatic tiering policy.
 
-## Proposed next work (not an accepted decision)
+## Proposed next work (at time of prototype)
+
+The private typed lowering and non-codegen plan direction was subsequently accepted. See [checked execution plan](checked-execution-plan.md) for the integrated candidate; the single-final-Result optimization and generated-code tier remain research.
 
 1. Integrate a single private, typed lowering contract for a small trusted subset of built-ins, with the original interpreter as the reference. Do not independently hand-code semantics indefinitely. Prefer a shared semantic implementation or explicitly versioned lowering primitives with differential checks. Lower only from private operation identity and captured configuration; the public Definition and displayed source are inspection surfaces, not executable specifications.
 2. Start with non-codegen plans and a single final Result. Address the demonstrated intrinsic/verification divergence and define exact observational parity, including malformed inputs, getters, callback exceptions, Issue ordering/types, error provenance, ownership, and recursive references. An unsupported graph must choose its fallback before any user code runs.

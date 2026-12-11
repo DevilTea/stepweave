@@ -1,11 +1,13 @@
-import type { Bound, Configured, ErrorOf, Generic, Output, Step } from '../../../index'
+import type { Bound, Configured, ErrorOf, Generic, Output, Result, Step } from '../../../index'
 import type { FluentOverride, Next } from '../../../internal/pipeline'
 import type { Policy } from '../../../internal/visit'
 import type { Issues, ValidationContract } from '../../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
-import { failure } from '../../../index'
+import { failure, success } from '../../../index'
+import { registerLowering } from '../../../internal/lowering'
 import { requirePolicy, visitIndexed } from '../../../internal/visit'
 import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
+import { projectedFailure } from '../../lowering'
 import { normalizeValidationChild } from '../../shared'
 
 interface NotArray { notArray: { value: unknown } }
@@ -22,6 +24,26 @@ interface ArrayContract extends ValidationContract, Generic<{ O: unknown, E: unk
 }
 type ArrayStep<S extends ValidationChild> = Configured<Bound<ArrayContract, { O: Output<ChildStep<S>>, E: Cause<S> }>, 'sync'>
 interface ArrayFluent extends FluentOverride { method: (<const S extends ValidationChild>(item: S, policy?: Policy) => Next<this, Output<ArrayStep<S>>, ErrorOf<ArrayStep<S>>, ArrayEvidence>) & (<O, E = never>(item: ValidationChild<O, E>, policy?: Policy) => Next<this, Output<ArrayStep<ValidationChild<O, E>>>, ErrorOf<ArrayStep<ValidationChild<O, E>>>, ArrayEvidence>) }
+function evaluate<O, E, S, F1, F2>(
+	value: unknown,
+	child: (input: unknown) => Result<O, Issues<E>>,
+	policy: Policy,
+	accept: (out: O[]) => S,
+	reject: (code: 'notArray', payload: NotArray['notArray']) => F1,
+	rejectWith: (error: Issues<E>) => F2,
+): S | F1 | F2 {
+	if (!Array.isArray(value))
+		return reject('notArray', { value })
+	const out: O[] = []
+	const r = visitIndexed(value.length, (index) => {
+		const result = child(value[index])
+		if (!result.ok)
+			return failure(prependPath(index, result.error))
+		out.push(result.value)
+		return { ok: true, value: undefined } as const
+	}, policy)
+	return r.ok ? accept(out) : rejectWith(flattenIssues(r.error))
+}
 export const array = /* @__PURE__ */ defineValidationStepFactory('array', { mode: 'sync' })
 	.description('Array')
 	.contract<ArrayContract>()
@@ -30,22 +52,15 @@ export const array = /* @__PURE__ */ defineValidationStepFactory('array', { mode
 		requirePolicy(policy)
 		type O = Output<ChildStep<S>>
 		type E = Cause<S>
-		return step<{ O: O, E: E }>({
+		const child = normalizeValidationChild(item) as Step<unknown, O, Issues<E>>
+		const configured = step<{ O: O, E: E }>({
 			evidence: Object.freeze({ kind: 'stepweave.validation/segment-width', take: 'rest', input: Object.freeze({ kind: 'stepweave.validation/segment-width', take: 'rest' }), preserves: 'stepweave.validation/array-length', outputFact: 'stepweave.validation/dense-array' }),
-			children: { item: normalizeValidationChild(item) as Step<unknown, O, Issues<E>> },
-			execute: ({ value, success, fail, failWith, children }) => {
-				if (!Array.isArray(value))
-					return fail('notArray', { value })
-				const out: O[] = []
-				const r = visitIndexed(value.length, (index) => {
-					const child = children.item(value[index])
-					if (!child.ok)
-						return failure(prependPath(index, child.error))
-					out.push(child.value)
-					return { ok: true, value: undefined } as const
-				}, policy)
-				return r.ok ? success(out) : failWith(flattenIssues(r.error))
-			},
+			children: { item: child },
+			execute: ({ value, success, fail, failWith, children }) => evaluate(value, children.item, policy, success, fail, failWith),
+		})
+		return registerLowering(configured, (context) => {
+			const run = context.child(child)
+			return run && (value => evaluate(value, run, policy, success, projectedFailure, failure))
 		})
 	})
 	.fluentOverride<ArrayFluent>()

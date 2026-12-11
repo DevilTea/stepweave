@@ -1,7 +1,10 @@
 import type { ArgumentsDependent, Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
 import type { Narrow, Primitive } from '../shared'
+import { success } from '../../../index'
+import { registerLowering } from '../../../internal/lowering'
 import { defineValidationStepFactory } from '../../../validation-authoring'
+import { projectedFailure } from '../../lowering'
 import { requirePrimitive } from '../shared'
 
 interface LiteralFailure<V, E> { notLiteral: { value: V, expected: E } }
@@ -13,6 +16,9 @@ interface LiteralContract extends ValidationContract, Dependent, ArgumentsDepend
 	output: Narrow<this['currentInput'], this['args'][0]>
 	failures: LiteralFailure<this['currentInput'], this['args'][0]>
 }
+function evaluate<T, E extends Primitive, S, F>(value: T, expected: E, accept: (value: Narrow<T, E>) => S, reject: (code: 'notLiteral', payload: LiteralFailure<T, E>['notLiteral']) => F): S | F {
+	return Object.is(value, expected) ? accept(value as Narrow<T, E>) : reject('notLiteral', { value, expected })
+}
 export const literal = /* @__PURE__ */ defineValidationStepFactory('literal', { mode: 'sync' })
 	.description('Expected literal')
 	.contract<LiteralContract>()
@@ -22,6 +28,6 @@ export const literal = /* @__PURE__ */ defineValidationStepFactory('literal', { 
 		if (args.length !== 1)
 			throw new TypeError('Expected one literal')
 		requirePrimitive(args[0])
-		return step<A>({ evidence: Object.freeze({ kind: 'stepweave.validation/finite-members', members: Object.freeze(args) }), execute: ({ value, success, fail }) => Object.is(value, args[0]) ? success(value as Parameters<typeof success>[0]) : fail('notLiteral', { value, expected: args[0] }) })
+		return registerLowering(step<A>({ evidence: Object.freeze({ kind: 'stepweave.validation/finite-members', members: Object.freeze(args) }), execute: ({ value, success, fail }) => evaluate(value, args[0], success, fail) }), () => value => evaluate(value, args[0], success, projectedFailure))
 	})
 	.build()

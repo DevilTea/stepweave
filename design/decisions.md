@@ -252,3 +252,9 @@ See [collection evidence research](collection-evidence-boundaries.md) and [recor
 - RC4: retain VitePress, generated reference/catalog and GitHub Pages distribution. Keep Pages separate from normal CI; prepare and verify the site before authorized deployment.
 
 Current priority: documentation website, JIT research/prototype and reproducible validator performance and DX comparison (Zod and Valibot are the primary reference points). Prototype evidence does not authorize a new public compilation API.
+
+## Private execution lowering (accepted 2026-12-11)
+
+- Begin with a private typed lowering contract and non-codegen structural execution plan, sharing built-in semantic kernels with the checked interpreter.
+- Prepare only trusted configured Steps and closed supported graphs. Unsupported graphs retain the original interpreter without executing or retrying any portion.
+- Preserve the interpreter as the public reference. Generated-code tier, public compilation APIs, automatic selection, and changes to the runtime compatibility assumptions remain separate decisions.
