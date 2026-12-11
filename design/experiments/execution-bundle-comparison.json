@@ -1,0 +1,160 @@
+{
+	"node": "v24.20.0",
+	"vite": "8.3.8",
+	"baseSource": "ff6156850f8775b0d04c3fedcd695470ef55ea85 (unchanged package runtime since prior recorded build)",
+	"candidateSource": "90eccc0c9b45e76b19a1f345c48c3a400548eca5",
+	"rows": [
+		{
+			"name": "inline-one",
+			"base": {
+				"name": "inline-one",
+				"raw": 9347,
+				"gzip": 2833,
+				"brotli": 2537,
+				"baselineGzip": 1240,
+				"deltaGzip": 1593
+			},
+			"candidate": {
+				"name": "inline-one",
+				"raw": 9614,
+				"gzip": 2884,
+				"brotli": 2580,
+				"baselineGzip": 1240,
+				"deltaGzip": 1644
+			}
+		},
+		{
+			"name": "string-only",
+			"base": {
+				"name": "string-only",
+				"raw": 18620,
+				"gzip": 5100,
+				"brotli": 4567,
+				"baselineGzip": 3269,
+				"deltaGzip": 1831
+			},
+			"candidate": {
+				"name": "string-only",
+				"raw": 20032,
+				"gzip": 5425,
+				"brotli": 4861,
+				"baselineGzip": 3269,
+				"deltaGzip": 2156
+			}
+		},
+		{
+			"name": "validation-three",
+			"base": {
+				"name": "validation-three",
+				"raw": 19321,
+				"gzip": 5287,
+				"brotli": 4735,
+				"baselineGzip": 3407,
+				"deltaGzip": 1880
+			},
+			"candidate": {
+				"name": "validation-three",
+				"raw": 20733,
+				"gzip": 5604,
+				"brotli": 5018,
+				"baselineGzip": 3407,
+				"deltaGzip": 2197
+			}
+		},
+		{
+			"name": "fluent-three",
+			"base": {
+				"name": "fluent-three",
+				"raw": 19329,
+				"gzip": 5291,
+				"brotli": 4738,
+				"baselineGzip": 4360,
+				"deltaGzip": 931
+			},
+			"candidate": {
+				"name": "fluent-three",
+				"raw": 20741,
+				"gzip": 5609,
+				"brotli": 5028,
+				"baselineGzip": 4360,
+				"deltaGzip": 1249
+			}
+		},
+		{
+			"name": "nested-structure",
+			"base": {
+				"name": "nested-structure",
+				"raw": 23641,
+				"gzip": 6534,
+				"brotli": 5840,
+				"baselineGzip": 3972,
+				"deltaGzip": 2562
+			},
+			"candidate": {
+				"name": "nested-structure",
+				"raw": 25101,
+				"gzip": 6888,
+				"brotli": 6158,
+				"baselineGzip": 3972,
+				"deltaGzip": 2916
+			}
+		},
+		{
+			"name": "all-validation",
+			"base": {
+				"name": "all-validation",
+				"raw": 83330,
+				"gzip": 19075,
+				"brotli": 16455,
+				"baselineGzip": 4079,
+				"deltaGzip": 14996
+			},
+			"candidate": {
+				"name": "all-validation",
+				"raw": 84664,
+				"gzip": 19420,
+				"brotli": 16774,
+				"baselineGzip": 4079,
+				"deltaGzip": 15341
+			}
+		},
+		{
+			"name": "all-core",
+			"base": {
+				"name": "all-core",
+				"raw": 17846,
+				"gzip": 4903,
+				"brotli": 4403,
+				"baselineGzip": 4066,
+				"deltaGzip": 837
+			},
+			"candidate": {
+				"name": "all-core",
+				"raw": 19257,
+				"gzip": 5228,
+				"brotli": 4696,
+				"baselineGzip": 4066,
+				"deltaGzip": 1162
+			}
+		},
+		{
+			"name": "all-public",
+			"base": {
+				"name": "all-public",
+				"raw": 100187,
+				"gzip": 22777,
+				"brotli": 19662,
+				"baselineGzip": 5820,
+				"deltaGzip": 16957
+			},
+			"candidate": {
+				"name": "all-public",
+				"raw": 101795,
+				"gzip": 23163,
+				"brotli": 20037,
+				"baselineGzip": 5820,
+				"deltaGzip": 17343
+			}
+		}
+	]
+}
