@@ -129,6 +129,35 @@ function createSyncLeafExecutor(definition: Definition, codes: readonly string[]
 		return result
 	}
 }
+let boundLeafOperations: Set<symbol> | undefined
+
+// Only closed projected kernels that return exactly one fresh result from
+// success or fail may bind their helpers outside the invocation.
+export function bindInternalLeafHelpers<F extends (...params: never[]) => unknown>(factory: F): F {
+	const identity = getOperationIdentity(factory)
+	if (!identity)
+		throw new TypeError('unregistered factory')
+	boundLeafOperations ??= new Set()
+	boundLeafOperations.add(identity)
+	return factory
+}
+
+function createBoundProjectLeafExecutor(definition: Definition, codes: readonly string[], execute: (ctx: any) => any, projectOwn: (error: unknown) => unknown): Execution {
+	const fail = (...args: [string, unknown?]) => failure(projectOwn(declaredError(codes, args)))
+	return (r, context) => {
+		requireExecutionReference(definition, context)
+		if (!r.ok)
+			return r
+		const result = execute({ success, fail, value: r.ok ? r.value : undefined })
+		// Both branches mint their own Result. Record which one before the
+		// checked then lookup can invoke user code and rewrite the Result.
+		const producedFailure = result.ok === false
+		verifyResult(result)
+		if (!result.ok && !producedFailure)
+			throw new TypeError('unrecognized failure result')
+		return result
+	}
+}
 let reusableChildOperations: Set<symbol> | undefined
 
 // Only trusted built-in factories that never expose their handles opt in.
@@ -336,7 +365,9 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 								const reuse = roles.length > 0 && reusableChildOperations?.has(operationIdentity) === true
 								const multiProject = mode === 'sync' && channel === 'success' && !caseMeta && (roles.length > 1 || (roles.length === 1 && reuse)) && policy === 'project'
 								const run: (r: Result<unknown, unknown>, context?: ExecutionContext, selected?: string) => ReturnType<Execution> = leaf
-									? createSyncLeafExecutor(definition, codes, policy, execute, projectOwn)
+									? policy === 'project' && boundLeafOperations?.has(operationIdentity)
+										? createBoundProjectLeafExecutor(definition, codes, execute, projectOwn)
+										: createSyncLeafExecutor(definition, codes, policy, execute, projectOwn)
 									: multiProject
 										? createSyncProjectChildrenExecutor(definition, codes, execute, projectOwn, roles, kids, reuse)
 										: (r, context, selected) => {

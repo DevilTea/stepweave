@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { it } from 'vitest'
 import { createBuilder, defineStepFactory, failure, success } from './index'
 import { getRuntime, verifyResult } from './internal/core'
+import { string } from './validation'
 
 it('keeps per-invocation leaf context, own code checks and skipped failure identity', () => {
 	const contexts: object[] = []
@@ -54,7 +55,9 @@ it('accepts any current projected failure but rejects stale, escaped, cloned and
 	let saved: Failure<string> | undefined
 	let escaped: ((error: string) => Failure<string>) | undefined
 	let leaf!: Step<number, number, string>
-	const factory = defineStepFactory('test/leaf-project', { mode: 'sync' })
+	// A custom author may reuse a built-in's descriptive operation name.
+	assert.equal(string().definition.operation, 'string')
+	const factory = defineStepFactory('string', { mode: 'sync' })
 		.description('Projected leaf')
 		.contract<{ input: number, output: number, failures: { invalid: { value: number } }, failureOutput: { kind: 'project', error: string } }>()
 		.failureDocs({ invalid: { description: 'Invalid' } })

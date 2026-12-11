@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { performance } from 'node:perf_hooks'
 const [impl,scenario]=process.argv.slice(2)
 const {createBuilder,success,failure}=await import('./'+impl+'/index.mjs')
-const {string,array,object,minLength}=await import('./'+impl+'/validation.mjs')
+const {string,number,array,object,minLength}=await import('./'+impl+'/validation.mjs')
 const {trim}=await import('./'+impl+'/steps.mjs')
-const b=createBuilder({string,array,object,minLength,trim})
+const b=createBuilder({string,number,array,object,minLength,trim})
 const text=()=>b.string().trim().minLength(3)
 const flat=()=>b.object(Object.fromEntries(Array.from({length:10},(_,i)=>['f'+i,b.string()])),'collect-all')
 const nested=()=>b.object({name:text(),items:b.array(b.object({id:b.string(),label:text()},'collect-all'),'collect-all')},'collect-all')
@@ -18,6 +18,8 @@ const scenarios=[
  ['wide-fail-last',wide,i=>({...wideInput(i),f99:1}),()=>null,1],
  ['string',()=>b.string(),i=>'value'+i,i=>'value'+i,0],
  ['string-failure',()=>b.string(),i=>i,()=>null,1],
+ ['number',()=>b.number(),i=>i+0.5,i=>i+0.5,0],
+ ['number-failure',()=>b.number(),i=>'value'+i,()=>null,1],
  ['text',text,i=>' abc'+i+' ',i=>'abc'+i,0],
  ['text-failure',text,i=>i%2?' x ':' y ',()=>null,1],
  ['flat',flat,flatInput,i=>Object.fromEntries(Object.entries(flatInput(i)).filter(([k])=>k!=='extra')),0],
@@ -28,7 +30,7 @@ const scenarios=[
 ]
 let ring=new Array(256),sink=0,run,read
 if(scenario.startsWith('construct-')){
- const build=scenario==='construct-string'?()=>b.string():scenario==='construct-text'?text:flat
+ const build=scenario==='construct-string'?()=>b.string():scenario==='construct-number'?()=>b.number():scenario==='construct-text'?text:flat
  assert.equal(build().mode,'sync')
  run=()=>build()
  read=r=>r.definition.steps.length
