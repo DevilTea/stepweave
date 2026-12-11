@@ -17,6 +17,24 @@ Valchecker is the legacy behavioral reference, not a dependency. Research baseli
 - BR1–BR12 introduce immutable reusable Builder roots, scoped registry extension, explicit async selection and optional input. See [Builder root decisions](decisions.md#builder-roots-br1br12-accepted-2026-12-09).
 - TC1–TC5 add tuple with ordered fixed/rest spread composition, projected failures and exact variadic inference where representable. See [tuple decisions](decisions.md#tuple-composition-tc1tc5-accepted-2026-12-09).
 - CE1–CE5 integrate contextual Step evidence, inferred Tuple input boundaries, dense array length refinement and native Record validation with finite witnesses. See [collection evidence decisions](decisions.md#collection-evidence-and-record-ce1ce5-accepted-2026-12-10).
+- FA1–FA5 converge on Fluent-only Pipeline authoring, direct Pipeline use and child composition, Pipeline type helpers, and renamed contract-first Plugin phases.
+- PA1–PA4 infer Factory and Fluent signatures from argument contracts where possible, sharing a type-only post-inference argsValid constraint; migrate five numeric and five collection factories, retaining explicit overload and conditional-Set escapes.
+- TT1–TT3 migrate five text transforms under steps, with native semantics, normalized RegExp split metadata and precise unmatched-capture output.
+- DT1–DT3 migrate native Date validation and strict date comparisons with epoch snapshots and exact dependent subtype inference.
+- IO1–IO3 migrate instance, blob and file validation, including custom instanceof type predicates and ambient-independent platform declarations.
+- J1–J3 migrate JSON text validation, parsing and native serialization, preserving structural issue paths; strict serialization is deferred.
+- PCV1–PCV4 migrate nine primitive conversion/parsing Steps; no new Core API.
+- VL1–VL3 replace boolean-only mapping with finite primitive lookup and contextual output inference.
+- TL1–TL3 migrate templateLiteral with explicit lexical descriptors, flat TypeScript expansion, immutable grammar and compiler differential checks.
+- OP1–OP3 migrate strictObject and looseObject, sharing declared-field traversal with object and defining all-own-key rejection and shallow value preservation.
+- VT1–VT3 migrate variant with primitive tag dispatch, contextual output inference and explicit branch provenance. Reuse lookup’s private primitive index.
+- IT1–IT3 migrate intersection with independent child execution, graph-safe plain-object merge, explicit provenance and per-branch output intersection.
+- CPR1–CPR3 migrate seven callback-free measurement and collection projections and native slicing; preserve native type and runtime conventions.
+- CCT1–CCT4 migrate five contextual callback collection transforms; retain explicit sync contracts, type guard narrowing, conditional Set collision failures and native sorted copy.
+- PF1–PF3 migrate nine dependent pattern-format refinements, canonical Base64 and explicit identifier/hostname profiles.
+- PAF1–PAF3 migrate six parsed calendar/network refinements, shared calendar/hostname rules and feature-detected native URL parsing.
+- RFM1–RFM3 migrate remaining emoji, JWT format and MIME essence refinements; RFM4 intentionally defers legacy strict JSON rather than claiming equivalence. First built-in migration pass complete.
+- NC1–NC4 accepted; native Set/Map merged through PR #11. CM1–CM3 add refine and refineAsync, map fallback/any/as to existing mechanisms; 105 factories, 113/115 covered or mapped legacy units, one intentionally deferred (strict JSON), one remaining recursive generic contract (CM4 research).
 - Standalone Workspace, generated reference and catalog, verified example/packed consumer workflow.
 - Dependency configuration preserves minimum release age, trust no-downgrade and inherited resolutions; initial fresh resolution was blocked by a docsearch trust downgrade. Do not relax the policy.
 

@@ -9,11 +9,12 @@ Uses native String.startsWith with the configured prefix and optional numeric po
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { startsWith } from 'stepweave/validation'
 
-const step = startsWith('he')
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ startsWith })
+const pipeline = v.input<string>()
+	.startsWith('he')
 const value = 'hello'
 const result = pipeline.execute(value)
 ```

@@ -11,18 +11,18 @@ Accepts owned synchronous validation Steps (including unknown-input dependent St
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { literal, union } from 'stepweave/validation'
 
-const step = union([literal('a'), literal('b')])
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ literal, union })
+const pipeline = v.union([v.literal('a'), v.literal('b')])
 const result = pipeline.execute('b')
 ```
 
 ## Factory signature
 
 ```ts
-<const B extends Branches>(branches: B): Step<unknown, Output<ChildStep<B[number]>>, [IssueCause<ErrorOf<ChildStep<B[number]>>>] extends [never] ? never : Issues<IssueCause<ErrorOf<ChildStep<B[number]>>>>, "sync", unknown, unknown>
+<const A extends [branches: Branches]>(...params: A): Step<unknown, Output<ChildStep<Extract<(readonly unknown[] & A)[0], Branches>[number]>>, [IssueCause<ErrorOf<ChildStep<Extract<(readonly unknown[] & A)[0], Branches>[number]>>>] extends [never] ? never : Issues<IssueCause<ErrorOf<ChildStep<Extract<(readonly unknown[] & A)[0], Branches>[number]>>>>, "sync", unknown, unknown>
 ```
 
 ## Own failures

@@ -10,12 +10,13 @@ Unicode uppercasing may change string length. Empty strings remain empty.
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { toUppercase } from 'stepweave/steps'
 import { string } from 'stepweave/validation'
 
-const step = toUppercase()
-const pipeline = createPipeline({ mode: 'sync', steps: [string(), step] })
+const v = createBuilder({ toUppercase, string })
+const pipeline = v.string()
+	.toUppercase()
 const result = pipeline.execute('hello')
 ```
 

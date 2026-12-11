@@ -114,3 +114,125 @@ See [ordered tuple segments](tuple-spread-contract.md) for research and the supe
 - CE5: record validates key and value children and returns native Record<K,V>. Complete finite output domains require a concrete exhaustive witness, automatically supplied by terminal literal/oneOf if it matches the actual required output domain, otherwise explicit requiredKeys. Open domains require no particular keys. Own enumerable string/symbol input keys, canonical numeric output aliases, fresh normal object, collision rejection, key provenance, deterministic fail-fast/collect-all and missing destination Issues. The witness is captured as canonical Definition metadata; no Partial<Record>, callback form or implicit async. Alternative configuration unions and optional witness overrides are rejected conservatively; runtime cannot reconstruct erased types, so hidden properties or unchecked assertions are outside the static witness guarantee.
 
 See [collection evidence research](collection-evidence-boundaries.md) and [record contract revision](record-contract-revision.md).
+
+## Fluent-only authoring (FA1–FA5; accepted 2026-12-10)
+
+- FA1: createBuilder is the sole public Pipeline authoring entry. Keep Pipeline and PipelineDefinition, named Step factories, and the internal tuple creator for source-level tests. Remove public createPipeline and standalone inline helper exports; inline operations remain fluent methods. Preserve asStep as an advanced Plugin adapter.
+- FA2: use accepts owned Pipelines directly and compatible unions of configured Steps/Pipelines. Preserve the existing generic overloads, adding whole-Step inference as a fallback; reject incompatible input or mode branches. Nested Pipeline Definitions and runtime ownership remain intact.
+- FA3: Input, Output and ErrorOf accept both configured Steps and Pipelines.
+- FA4: rename createStepFactory to defineStepFactory, interfaces to contract, failures to failureDocs, fluent to fluentOverride and done to build. Maintain automatic inference, contract-first phases, declared failure codes and trusted explicit overrides. No compatibility aliases before the first release.
+- FA5: Core configured child options accept owned Pipeline children matching the declared Step contract. Normalize to an owned Step at configuration, preserve nested Definition, error policy and mode restrictions. Share ownership at the Core layer rather than introducing a circular runtime dependency.
+
+## Argument-contract authoring (PA1–PA4; accepted 2026-12-10)
+
+- PA1: prefer inferred Factory and Fluent signatures from ArgumentsDependent contracts when the call parameters determine the configured input, output, failure and evidence types. Declare params separately from the broad args carrier when preserving actual object keys and tuple shapes matters. Use private projections where TypeScript requires them.
+- PA2: an ArgumentsDependent contract may declare a required readonly argsValid property calculated from its bound args. Both standalone Factory and inferred Fluent calls require a definitely true result after inference; an absent declaration imposes no constraint. False, ambiguous, never and unchecked guard types are rejected. This is a trusted static constraint, not a runtime proof or Definition field. Runtime configuration checks remain independent. The implementation function still accepts the declared params domain.
+- PA3: Dependent and ArgumentsDependent are independent dimensions, not mutually exclusive levels. Keep Generic, Bound, Configured and the trusted fluentOverride escape hatch for explicit generics, custom overloads and contracts that cannot be expressed conveniently or precisely through inferred arguments. Migrate only when existing inference, configuration constraints, failure precision and evidence survive. Preserve array's explicit output/error overload and retain Set's conditional failure override pending separate evidence. This revises NR2's authoring choice without changing numeric semantics.
+- PA4: preserve the existing contract-first authoring phases, initializer semantics, failure code declarations, Factory-only steps and Definition/runtime ownership. No Emit or new authoring DSL.
+
+## Text transforms (TT1–TT3; accepted 2026-12-10)
+
+- TT1: add sync string-input, no-own-failure transformations toLowercase, trimStart, trimEnd, normalize(form?) and split(separator, limit?) under the steps subpath. Keep existing trim and toUppercase names and string output contracts. Preserve native locale-independent case conversion, ECMAScript whitespace and Unicode normalization behavior. The normalization form is positional, defaults to NFC, and invalid configuration throws TypeError.
+- TT2: split requires a string or same-realm RegExp separator and optional numeric limit. Use native string splitting and numeric limit semantics, including empty separators, zero and negative limits. Infer `string[]` for string separators, `(string | undefined)[]` for RegExp or mixed separator types because unmatched capture groups produce actual undefined elements. Do not accept arbitrary custom Symbol.split implementations.
+- TT3: snapshot RegExp source and flags at configuration, freeze the plain snapshot, privately compile native RegExp, and preserve the normalized snapshot in Definition params. No caller RegExp object/state is kept. A private operation-identity adapter maps the public argument-dependent contract to normalized configuration; no new public Core API or Fluent override. Invalid configuration throws; no runtime proof or synthetic Result failure.
+
+## Date validation (DT1–DT3; accepted 2026-12-10)
+
+- DT1: date is a sync unknown-input validation factory that requires a genuine Date internal slot and valid time value. Use native Date.prototype.getTime, accepting cross-realm Dates and subclasses and rejecting prototype lookalikes and proxies. Declare notDate with the original unknown value, and invalidDate with the original Date. Preserve identity and do not imply immutability, parsing, prototype integrity or future validity.
+- DT2: after(bound) and before(bound) are sync dependent Date refinements with strict native time comparisons; equality and invalid or unbranded actual input fail. Preserve the input value and exact subtype, and declare notAfter and notBefore respectively. No inclusive variants, timezone conversion or implicit coercion.
+- DT3: require a genuine and valid Date bound at configuration; invalid bound throws TypeError. Capture numeric epoch milliseconds once, storing the boundTime number in Definition params and failure payload alongside the original input. Ignore overridden getTime methods and avoid retaining the caller's mutable bound. Use a private registered normalized adapter as in matches, with no public Core change or explicit Fluent override.
+
+## Instance and platform validation (IO1–IO3; accepted 2026-12-10)
+
+- IO1: instance(expected) is a sync unknown-input factory using native instanceof against a typed concrete or abstract constructor. Preserve the original value and declare notInstance with the value and exact constructor reference. Use InstanceType for ordinary constructors, the target type of a statically visible Symbol.hasInstance type predicate, and unknown for a visible non-predicate hook. Native realm/prototype semantics and hook exceptions apply; dynamic or erased hooks and user-declared predicates remain trusted. Retain executable constructor configuration by reference; no false snapshot or portable IR guarantee.
+- IO2: blob and file are sync unknown-input factories using the platform Blob.prototype.size and File.prototype.name getters respectively as runtime brand checks. Preserve identity, declare notBlob/notFile with the original value, and return failure if the platform global or getter is missing or rejects the input. File is accepted by Blob validation; plain Blob is not accepted by File validation. Proxy and realm behavior is platform-dependent, not a universal internal-slot guarantee.
+- IO3: infer ambient Blob and File instance types through globalThis, falling back to unknown when the corresponding ambient type is absent. Do not impose DOM or Node ambient dependencies on unrelated validation consumers. Verify exact packed declarations with bare ES, DOM-only, and Node-only type configurations. No new Core API or Fluent override.
+
+## JSON parsing and serialization (J1–J3; accepted 2026-12-10)
+
+- J1: json() validates native JSON syntax on string input and preserves the input subtype, including whitespace. Declare invalidJSON with the original input and caught error.
+- J2: parseJSON() uses native JSON.parse without a reviver, returning exported recursive JSONValue; no unchecked generic output. Preserve native numeric precision, overflow and duplicate member semantics; declare invalidJSON with the original input and caught error.
+- J3: stringifyJSON() uses native JSON.stringify with no replacer or indentation. Retain native omissions, coercions, toJSON and Raw JSON support where available. Declare unserializable for undefined output and serializationFailed for exceptions, retaining the original input and caught error when applicable. All three factories use the validation adapter so failures project into structural paths. No custom Raw JSON emulation; strict serialization remains separate research, including native replacer and feature-detected isRawJSON.
+
+## Primitive conversion (PCV1–PCV4; accepted 2026-12-10)
+
+- PCV1: toNumber, toBigint, toBoolean and toString use native coercion, accept unknown, and allow already-target-typed inputs. Fallible conversions project conversionFailed with original input and caught error; toBoolean has no own failures. toString(radix) accepts only number or bigint, uses native numeric intrinsics, and throws at configuration for a radix outside integer 2..36. A dynamic argument tuple that may include a radix requires numeric input; no unchecked literal output inference.
+- PCV2: toDate accepts string or number, returns native Date including Invalid Date, and has no own failures on its supported primitive input. Compose date for genuine valid Date. No implicit calendar, timezone or parsing-policy guarantee.
+- PCV3: parseNumber/parseBigint accept string, reject blank text, and use native Number/BigInt grammar; parseNumber requires finite output. parseBoolean accepts exactly true/false text. All project invalidNumberText, invalidBigintText or invalidBooleanText respectively with original input. Template literal grammar remains a separate concern.
+- PCV4: toSafeNumber accepts bigint and checks inclusive safe integer bounds, projecting outOfSafeIntegerRange with original value and bigint minimum/maximum. Do not add loose aliases; compose union and parsing. General value mapping remains research.
+
+## Finite value lookup (VL1–VL3; accepted 2026-12-11)
+
+- VL1: lookup(...pairs) is a sync validation factory accepting unknown input and a nonempty sequence of readonly primitive key/output tuples. Return the corresponding primitive, including undefined; arbitrary object targets and fallback arguments are deferred.
+- VL2: use Object.is key equality, including distinct signed zeros and equal NaN; duplicate keys, malformed or empty configuration throw TypeError. Copy and freeze pairs before creating Definition, use their values for execution, and project unmappedValue with original input and frozen expectedValues. Repeated output values are allowed.
+- VL3: use contextual overlap of input and row key types to infer possible success output, conservatively allowing representational ambiguity and retaining failure. No exhaustiveness promise and no Core API change.
+
+## Template literal grammar (TL1–TL3; accepted 2026-12-11)
+
+- TL1: templateLiteral(parts) is a sync unknown-input validation factory accepting readonly primitive literals (except symbols and nonfinite numbers), explicit frozen templatePart.string/number/bigint/boolean descriptors and nonempty flat alternatives. Empty parts match the empty string. Snapshot the configuration and return the original matching string; declare notTemplateLiteral with original value and rendered template. Reject malformed or sparse configuration. Pipelines, nested alternative arrays and callbacks are not grammar descriptions; compose parts with readonly tuple spread.
+- TL2: use TypeScript lexical rules for number and bigint rather than native conversion or parse APIs. Match nonempty delimiters leftmost without backtracking; adjacent open placeholders consume one UTF-16 code unit except the last. Reduce all-string templates without literal text to string.
+- TL3: expand flat primitive unions and normalize only at the final template boundary, with no adjacency restriction. Type-only marker and boxed union accumulator avoid premature TS reductions; no runtime marker. Conservatively infer string for widened, union-valued atom or dynamic tuple configuration; narrow against the current input. Cap runtime cross-product expansion at 10,000 reduced-choice members before allocation; reject over-budget configuration. Differential tests against the installed compiler guard lexical compatibility. No runtime compiler dependency or new Core API.
+
+## Object key policies (OP1–OP3; accepted 2026-12-11)
+
+- OP1: keep independent sync object, strictObject and looseObject factories with the existing positional fail-fast or collect-all Policy, unknown-input owned validation children and non-array object boundary. Share shape normalization and declared own-property traversal privately; no implicit async, optional-field syntax, mode overload or Core API change.
+- OP2: strictObject rejects all undeclared own string/symbol keys, including non-enumerable keys, and reports a single unexpectedKeys issue with frozen canonical keys and expectedKeys snapshots at the object path. Check extras before declared value reads, returning immediately in fail-fast or aggregating extras first in collect-all. Required keys must be own; output is the same mapped shape as object, with exact own-key rejection guaranteed at runtime only.
+- OP3: looseObject validates declared fields and then snapshots undeclared own keys, reads each still-present value once on the original receiver, and copies values as ordinary writable/configurable data properties with original enumerability into a fresh ordinary object. No extra getter reads on declared failure, descriptor/prototype copying, deep copying or inferred inherited properties. Output is the mapped shape intersected with Record<PropertyKey, unknown>; preserve normal exception behavior.
+
+## Discriminator-directed selection (VT1–VT3; accepted 2026-12-11)
+
+- VT1: variant(discriminator, ...pairs) accepts a property key and nonempty readonly primitive tag/owned sync validation child pairs. Snapshot configuration, use Object.is equality and stable numeric-string child roles; reject duplicate tags and malformed configuration. Share the private primitive index with lookup.
+- VT2: require a non-array object and an own discriminator, canonicalize the property key, read the tag once for selection and run only the selected child on the original value. Declare notObject, missingKey, invalidDiscriminator with frozen expected tags; preserve paths and annotate selected child failures with variant provenance. Preserve selected output unchanged.
+- VT3: infer success from contextual discriminator/tag overlap, conservatively allowing all branches for statically absent properties; retain all child failure types. No implicit tag output, exhaustiveness guarantee or Core API change.
+
+## Independent branch intersection (IT1–IT3; accepted 2026-12-11)
+
+- IT1: intersection(branches, policy?) takes a nonempty dense readonly tuple of owned sync unknown-input validation children. Snapshot branch config; stable numeric-string roles. Run every branch on original input, fail-fast or collect-all child errors with intersection provenance; merge only on full child success.
+- IT2: preserve Object.is equal roots; merge distinct compatible plain-object graphs with equal prototype, all own keys and once-read value snapshots. No overriding, mutation, opaque-reference merging or descriptor/prototype copying beyond matching plain prototypes. Freshly materialize the reachable plain graph; preserve compatible aliases/cycles, reject incompatible topology. A single conflictingOutputs failure projects the actual data path, values, stable reason and implicated branch indices. Getter/proxy exceptions propagate.
+- IT3: fold per-branch output types, preserving union branches, infer only mandatory tuple prefix for widened tails, and retain conservative child failures. No new Core API.
+
+## Collection projection and native slicing (CPR1–CPR3; accepted 2026-12-11)
+
+- CPR1: toLength/toSize read typed numeric properties once, preserve exact static property type, and propagate native exceptions. No own failures or validation.
+- CPR2: toArray spreads finite synchronous iterables; toEntries/toKeys/toValues consume native readonly Array, Map and Set iterators. Return fresh mutable arrays, preserve per-receiver union output types and native sparse iteration semantics. No generic object fallback or arbitrary overloaded receiver dispatch.
+- CPR3: slice(start?, end?) accepts strings/readonly arrays and optional numeric bounds, follows native coercion and sparse-hole preservation, and rejects malformed configuration. Infer native string/element-array output without exact slicing arithmetic. No new Core API.
+
+## Contextual callback collection transforms (CCT1–CCT4; accepted 2026-12-11)
+
+- CCT1: use Generic and existing FluentOverride for contextual receiver and callback typing; independent sync factories, explicit direct generics, callback references retained in Definition params. Callable configuration required; reject nonboolean predicates and nonnumeric comparators. Callback/iterator exceptions propagate; mapper Promise results are values, not awaited. No thisArg or implicit async.
+- CCT2: filter and mapItems accept typed readonly Arrays/Sets and return mutable collections. Filter preserves type guard inference; native array traversal skips or retains holes respectively. Set snapshots membership before callbacks. MapItems rejects SameValueZero collisions with duplicateTransformedItem at the conflicting source index; only definitely Set receivers allow dedupe, removing failure only when guaranteed. Snapshot plain policy configuration.
+- CCT3: mapKeys and mapValues accept typed readonly Maps and snapshot entries before callbacks. Preserve the other component type, reject key collisions with duplicateTransformedKey at [index, 'key'], and omit any collision override. No own failure for mapValues.
+- CCT4: toSorted returns a sorted copy of a typed readonly array. Feature-detect native intrinsic; fallback uses dense indexed reads followed by stable native sort, not iterator spread or sparse slice. No own failures.
+
+## Pattern format refinements (PF1–PF3; accepted 2026-12-11)
+
+- PF1: base64 and base64Url are sync dependent refinements preserving exact input string type; require canonical RFC 4648 alphabet, padding (standard) or no padding (URL-safe), and zero terminal pad bits. Empty encoding is valid. Share a private predicate without decoding or runtime dependencies.
+- PF2: hex accepts nonempty ASCII hex digits without prefix or even-length requirement; nanoid accepts a nonempty default alphabet of arbitrary length; cuid2 uses lowercase letter-led alphanumeric length 2–32; ulid requires 26 case-insensitive Crockford characters and first digit 0–7. Syntax only; no proof of generation or uniqueness.
+- PF3: uuid accepts hyphenated case-insensitive version 1–8 and variant nibble 8/9/a/b plus nil and max; mac accepts six octets with uniform colon or hyphen separator; hostname accepts ASCII DNS host-label syntax, at most 253 excluding optional root dot, 1–63 per label and nonnumeric final label. No DNS, IDNA or address-assignment check. All nine declare independent notX failure codes carrying the original typed string; no Core change.
+
+## Parsed calendar and network formats (PAF1–PAF3; accepted 2026-12-11)
+
+- PAF1: isoDate, isoTime and isoDateTime are sync dependent refinements preserving exact input text/type, using the bounded proleptic Gregorian and clock profile described in [parsed format research](parsed-format-research.md). Accept four-digit years including 0000, optional dot/comma clock fractions, 24:00:00 with all-zero fraction, and local date-time or uppercase Z/signed HH:MM offsets. No leap seconds, instant conversion or full ISO/RFC conformance.
+- PAF2: ip(version?) accepts bare IPv4/IPv6 with exact optional 4/6 failure payload; reject invalid configuration, leading-zero IPv4, zones, CIDR, brackets and ports. email uses ASCII dot-atoms, local length 1–64 and total at most 254, sharing hostname rules without root dot. Keep single-label domains; no deliverability guarantee.
+- PAF3: url(...protocols) defaults to http/https, validates and normalizes scheme names without colon at configuration with immutable Definition params. Use native URL.parse when available, constructor fallback otherwise; missing platform throws at configuration. Accept native recoverable parseable forms and preserve original text. No safety policy, network requests or ambient DOM dependency. All six declare independent notX codes; no Core change.
+
+## Remaining format contracts (RFM1–RFM4; accepted 2026-12-11)
+
+- RFM1: emoji(mode?) defaults to structural; explicit rgi mode uses native Unicode RGI_Emoji minus Emoji_Component. Preserve exact input and declare notEmoji with effective literal/dynamic mode. Construct regex at configuration; unsupported mode or unavailable regex throws TypeError, no silent fallback. Runtime Unicode data determines acceptance; no full Unicode conformance or rendering guarantee.
+- RFM2: jwtFormat validates three-segment JWS compact text only. Require canonical unpadded Base64URL segments, nonempty UTF-8 JSON object header/claims, own nonempty string alg, b64 absent/true, and empty signature exactly for alg none. Reject BOM and invalid UTF-8. Use atob and fatal TextDecoder checked at configuration, no new runtime dependency. Preserve input and declare notJwtFormat; no trust, signature, algorithm or claim verification.
+- RFM3: mimeType(...patterns) requires a nonempty positional list of exact type/subtype or type/* patterns, validates and normalizes at configuration. Preserve type-bearing receiver identity and type; read value.type once, compare token-valid essence case-insensitively, ignore parameter tails consistently. Declare notMimeType with original value, actual and frozen normalized expected list. No MIME content or parameter validation.
+- RFM4: do not migrate toStrictJSONString as an equivalent built-in. Keep stringifyJSON with native semantics; defer any strict JSON data-model validator until its separate explicit contract is warranted. No strict serialization guarantee or new API.
+
+## Native collections (NC1–NC4; accepted 2026-12-11)
+
+- NC1: native fresh Set and Map outputs with owned synchronous unknown-input children, exact output types and SameValueZero rejection of transformed collisions by default. Reserve Map destinations only after both children succeed.
+- NC2: use intrinsic native brand checks and shallow snapshot entries before child execution. Set paths use source index; Map uses source index then key/value. Preserve original coordinates even on child mutation. No exception conversion.
+- NC3: reuse private visitIndexed, claim and pair primitives, keep native snapshot and output logic specialized; Record semantics unchanged.
+- NC4: only Set allows explicit dedupe; preserve child failures and order; conditional type removes only own collision cause when dedupe is guaranteed. See [native collections](native-collections.md).
+
+## Core capability mappings (CM1–CM3; accepted 2026-12-11)
+
+- CM1: register refine(predicate) and refineAsync(predicate) validation factories. Sync predicate returns boolean or type guard, async awaits boolean/PromiseLike in explicit async mode. True preserves original value and exact input type, sync guard narrows it; false declares predicateFailed with exact input value. Callbacks retained by reference, malformed configuration/nonboolean results throw TypeError, exceptions propagate. Multiple domain failures use contract-first factories, no addIssue side channel or implicit exception handling.
+- CM2: map fallback to recover/recoverToResult and async counterparts; recovery output unions with success, old failures removed unless explicitly returned; exceptions propagate. No fallback alias.
+- CM3: input<T>() describes static initial input, unknown() widens successful output, explicit TypeScript assertion/any through transform remains an escape hatch. Do not add named any/as Steps.
+- CM4: research recursive/lazy Definition graphs separately; no API accepted. See [core mapping review](core-mapping-review.md).

@@ -9,11 +9,12 @@ Delegates to the input's has method with the configured search operand. Supports
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { has } from 'stepweave/validation'
 
-const step = has('id')
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ has })
+const pipeline = v.input<Map<string, number>>()
+	.has('id')
 const value = new Map([['id', 1]])
 const result = pipeline.execute(value)
 ```

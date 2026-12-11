@@ -9,18 +9,19 @@ Checks `value > minimum` using native comparison. Requires an already typed numb
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { greaterThan, number } from 'stepweave/validation'
 
-const step = greaterThan(3)
-const pipeline = createPipeline({ mode: 'sync', steps: [number(), step] })
+const v = createBuilder({ greaterThan, number })
+const pipeline = v.number()
+	.greaterThan(3)
 const result = pipeline.execute(4)
 ```
 
 ## Factory signature
 
 ```ts
-<const N extends Numeric>(minimum: N & SingleNumericKind<N>): DependentStep<Bound<GreaterThanContract, { N: N; }>, "sync">
+<const A extends [minimum: number] | [minimum: bigint]>(...params: A & (0 extends 1 & NumericArgsValid<readonly unknown[] & A> ? never : [NumericArgsValid<readonly unknown[] & A>] extends [never] ? never : [NumericArgsValid<readonly unknown[] & A>] extends [true] ? unknown : never)): DependentStep<AtArgs<GreaterThanContract, A>, "sync">
 ```
 
 ## Own failures

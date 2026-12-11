@@ -1,0 +1,117 @@
+import type { ArgumentsDependent, Dependent, Output } from '../../src/index.js'
+import type { ValidationContract } from '../../src/validation-authoring.js'
+import { createBuilder } from '../../src/index.js'
+import { defineValidationStepFactory } from '../../src/validation-authoring.js'
+
+type Literal = string | number | bigint | boolean | null | undefined
+type Slot = { readonly kind: 'string' | 'number' | 'bigint' | 'boolean' }
+type Atom = Literal | Slot
+type Part = Atom | readonly [Atom, ...Atom[]]
+type Resolve<P> = P extends readonly Atom[] ? Resolve<P[number]> : P extends { kind: 'string' } ? string : P extends { kind: 'number' } ? number : P extends { kind: 'bigint' } ? bigint : P extends { kind: 'boolean' } ? boolean : Extract<P, Literal>
+type IsUnion<T, Whole = T> = T extends unknown ? [Whole] extends [T] ? false : true : never
+type DynamicAtom<T> = 0 extends 1 & T ? true
+	: true extends IsUnion<T> ? true
+	: T extends Slot ? true extends IsUnion<T['kind']> ? true : false
+	: T extends string | number ? {} extends Record<T, never> ? true : false
+	: T extends bigint ? {} extends Record<`${T}`, never> ? true : false
+	: false
+type DynamicAtoms<A extends readonly Atom[]> = number extends A['length'] ? true : true extends IsUnion<A> ? true : true extends { [K in keyof A]: DynamicAtom<A[K]> }[number] ? true : false
+type DynamicPart<P> = true extends IsUnion<P> ? true : P extends readonly Atom[] ? DynamicAtoms<P> : DynamicAtom<P>
+type DynamicParts<P extends readonly Part[]> = number extends P['length'] ? true : true extends IsUnion<P> ? true : true extends { [K in keyof P]: DynamicPart<P[K]> }[number] ? true : false
+type Box<V extends string> = { readonly value: V }
+type Join<A extends Literal, B extends Box<string>> = A extends unknown ? B extends Box<infer V> ? Box<`${V}${A}`> : never : never
+type Marked<P extends readonly Part[], Acc extends Box<string> = Box<'\u0000'>> = P extends readonly [infer H extends Part, ...infer T extends Part[]] ? Marked<T, Join<Resolve<H>, Acc>> : Acc
+type Strip<B extends Box<string>> = B extends Box<infer V> ? V extends `\u0000${infer U}` ? U : never : never
+type Build<P extends readonly Part[]> = DynamicParts<P> extends true ? string : Strip<Marked<P>>
+interface TemplateFailure<V> { notTemplateLiteral: { value: V, template: string } }
+interface Contract extends ValidationContract, Dependent, ArgumentsDependent {
+	params: [parts: readonly Part[]]
+	input: unknown
+	output: this['currentInput'] & Build<Extract<this['args'][0], readonly Part[]>>
+	failures: TemplateFailure<this['currentInput']>
+}
+const templateLiteral = defineValidationStepFactory('templateLiteral', { mode: 'sync' })
+	.description('Inference only')
+	.contract<Contract>()
+	.failureDocs({ notTemplateLiteral: { description: 'Not template' } })
+	.dependent()
+	.implement(({ step }) => <const A extends Contract['params']>(..._args: A) =>
+		step<A>(({ value, fail }) => fail('notTemplateLiteral', { value, template: '' })))
+	.build()
+const part = { number: { kind: 'number' }, string: { kind: 'string' }, bigint: { kind: 'bigint' }, boolean: { kind: 'boolean' } } as const
+const v = createBuilder({ templateLiteral })
+type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+type Check<T extends true> = T
+const root = v.templateLiteral([part.number, ['px', 'em']])
+const literal = v.templateLiteral([['a', 'b'], '-', [1, 2]])
+const contextual = v.input<'1px' | 'bad'>().templateLiteral([part.number, 'px'])
+const empty = v.templateLiteral([])
+const dynamic: Part[] = ['x']
+const broad = v.templateLiteral(dynamic)
+type _Root = Check<Eq<Output<typeof root>, `${number}px` | `${number}em`>>
+type _Literal = Check<Eq<Output<typeof literal>, 'a-1' | 'a-2' | 'b-1' | 'b-2'>>
+type _Context = Check<Eq<Output<typeof contextual>, '1px'>>
+type _Empty = Check<Eq<Output<typeof empty>, ''>>
+type _Broad = Check<Eq<Output<typeof broad>, string>>
+if (false) {
+	// @ts-expect-error unsupported symbol
+	v.templateLiteral([Symbol()])
+	// @ts-expect-error empty alternatives
+	v.templateLiteral([[]])
+	// @ts-expect-error ordinary fluent pipeline is not grammar
+	v.templateLiteral([root])
+}
+// Keep the direct flat compiler semantics, including adjacency.
+const adjacent = v.templateLiteral([part.number, part.string, part.string])
+type _Adjacent = Check<Eq<Output<typeof adjacent>, `${number}${string}${string}`>>
+type _FlatRejects = Check<Eq<'1' extends Output<typeof adjacent> ? true : false, false>>
+type _AdjacentStrings = Check<Eq<Build<[typeof part.string, typeof part.string]>, string>>
+type _Mixed = Check<Eq<Build<[typeof part.number, [typeof part.number, '12']]>, `${number}${number}` | `${number}12`>>
+type _Marker = Check<Eq<Build<['\u0000', typeof part.number, '\u0000']>, `\u0000${number}\u0000`>>
+// A broadened literal is a concrete runtime literal, not a placeholder.
+// TS's adjacent placeholder rule is not monotone under broadening.
+type _RawRejected = Check<Eq<'-42px' extends `${number}${string}` ? true : false, false>>
+type _LiteralAccepted = Check<Eq<'-42px' extends `${number}px` ? true : false, true>>
+function fromDynamic(s: string) {
+	return v.templateLiteral([part.number, s])
+}
+function fromDynamicUnion(s: 'px' | typeof part.string) {
+	return v.templateLiteral([part.number, s])
+}
+type _DynamicString = Check<Eq<Output<ReturnType<typeof fromDynamic>>, string>>
+type _DynamicUnion = Check<Eq<Output<ReturnType<typeof fromDynamicUnion>>, string>>
+type _DynamicNumber = Check<Eq<Build<[typeof part.string, number]>, string>>
+type _DynamicBoolean = Check<Eq<Build<[typeof part.number, boolean]>, string>>
+type _DynamicPattern = Check<Eq<Build<[typeof part.number, `${number}`]>, string>>
+type _DynamicAlternatives = Check<Eq<Build<[typeof part.number, [string, 'x']]>, string>>
+
+const large = v.templateLiteral([
+	part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string,
+	part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string,
+	part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string,
+	part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string,
+	part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string,
+	part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string,
+	part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string,
+	part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string,
+	part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string,
+	part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string,
+	part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string,
+	part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string,
+	part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string,
+	part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string,
+	part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string,
+	part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string,
+	part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string,
+	part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string,
+	part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string,
+	part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string, part.string,
+])
+type _Large = Check<Eq<Output<typeof large>, string>>
+type Brand = { readonly __brand: unique symbol }
+type _DynamicBrandedString = Check<Eq<Build<[typeof part.number, string & Brand]>, string>>
+type _DynamicBrandedNumber = Check<Eq<Build<[typeof part.number, number & Brand]>, string>>
+type _DynamicBrandedBigint = Check<Eq<Build<[typeof part.number, bigint & Brand]>, string>>
+type _BigintLiteral = Check<Eq<Build<[1n]>, '1'>>
+type _BooleanLiteral = Check<Eq<Build<[true]>, 'true'>>
+type _NullishLiteral = Check<Eq<Build<[null, undefined]>, 'nullundefined'>>

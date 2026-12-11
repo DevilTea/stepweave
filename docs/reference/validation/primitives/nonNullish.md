@@ -9,11 +9,11 @@ Rejects null and undefined. Preserves all other values and their input types, in
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { nonNullish } from 'stepweave/validation'
 
-const step = nonNullish()
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ nonNullish })
+const pipeline = v.nonNullish()
 const result = pipeline.execute(0)
 ```
 

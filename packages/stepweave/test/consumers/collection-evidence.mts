@@ -1,6 +1,6 @@
 /* eslint-disable unused-imports/no-unused-vars -- Standalone compile-time assertions deliberately use types without runtime references. */
 import type { Pipeline } from 'stepweave'
-import { createBuilder, createPipeline, success } from 'stepweave'
+import { createBuilder, success } from 'stepweave'
 import { array, length, literal, number, oneOf, record, string, tuple } from 'stepweave/validation'
 
 type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
@@ -12,7 +12,9 @@ const pair = a.length(2)
 type Pair = Check<Eq<Out<typeof pair>, [number, number]>>
 const used = a.use(length(2))
 type Used = Check<Eq<Out<typeof used>, [number, number]>>
-const direct = createPipeline({ mode: 'sync', steps: [array(number()), length(2)] })
+const direct = createBuilder()
+	.use(array(number()))
+	.use(length(2))
 type Direct = Check<Eq<Out<typeof direct>, [number, number]>>
 const nested = v.use(a.asStep())
 	.length(2)
@@ -66,9 +68,13 @@ if (!result.ok || JSON.stringify(result.value) !== '[1,2,"x"]')
 const sparseResult = sparse.execute([1, 2])
 if (!sparseResult.ok || Object.hasOwn(sparseResult.value, 0) || sparseResult.value[0] !== undefined)
 	throw new Error('sparse barrier mismatch')
-const directNested = createPipeline({ mode: 'sync', steps: [a.asStep(), length(2)] })
+const directNested = createBuilder()
+	.use(a)
+	.use(length(2))
 type DirectNested = Check<Eq<Out<typeof directNested>, [number, number]>>
-const directSparse = createPipeline({ mode: 'sync', steps: [sparse.asStep(), length(2)] })
+const directSparse = createBuilder()
+	.use(sparse)
+	.use(length(2))
 type DirectSparse = Check<Eq<Out<typeof directSparse>, number[] & { length: 2 }>>
 const fixedInput = a.use(length(2)
 	.forInput<number[]>())

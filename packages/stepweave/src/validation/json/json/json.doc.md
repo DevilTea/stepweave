@@ -1,0 +1,1 @@
+Validates a string using native JSON.parse without changing its contents or subtype. Accepts JSON primitives, objects, arrays and surrounding JSON whitespace. Parse errors produce invalidJSON with the original string and caught error. No validation of the decoded structure, finite number range, duplicate keys or precision is implied.

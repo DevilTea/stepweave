@@ -1,0 +1,17 @@
+// Run: node --input-type=module < design/experiments/callback-sort-differential.mjs.txt
+import assert from 'node:assert/strict'
+let seed=20261211
+const next=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed}
+const fallback=(value,compare)=>{const items=[];const length=value.length;for(let i=0;i<length;i++)items.push(value[i]);return items.sort(compare)}
+const vals=[undefined,-0,0,NaN,Infinity,-Infinity,1,2,10,-3]
+let comparisons=0
+for(let i=0;i<1000;i++){
+	const source=[];source.length=next()%30
+	for(let k=0;k<source.length;k++)if(next()%3)source[k]=vals[next()%vals.length]
+	for(const compare of [undefined,(a,b)=>a-b,(a,b)=>b-a]){
+		assert.deepEqual(fallback(source,compare),source.toSorted(compare));comparisons++
+	}
+}
+const custom=[3,1,2];custom[Symbol.iterator]=function*(){yield 100}
+assert.deepEqual(fallback(custom),custom.toSorted())
+console.log(comparisons,'native/fallback sorting comparisons matched')

@@ -1,0 +1,1 @@
+RFC 4648 URL-safe alphabet in the unpadded profile, zero unused terminal bits and no whitespace. Empty string is valid. Padded text is deliberately rejected. Does not decode the input. Preserves the original string and its input type. Compose string() at an unknown-input boundary.

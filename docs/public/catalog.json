@@ -1,6 +1,187 @@
 [
   {
     "domain": "steps",
+    "group": "collection",
+    "name": "filter",
+    "mode": "sync",
+    "description": "Filter array or Set items by a synchronous predicate.",
+    "ownFailures": {},
+    "signatures": [
+      "<I extends Items, N extends Item<I>>(predicate: Guard<I, N>): Step<Items & I, Mapped<readonly unknown[] & I, N> | Mapped<ReadonlySet<unknown> & I, N>, never, \"sync\", unknown, unknown>",
+      "<I extends Items>(predicate: ItemCallback<I, boolean>): Step<Items & I, Mapped<readonly unknown[] & I, Item<I>> | Mapped<ReadonlySet<unknown> & I, Item<I>>, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "collection",
+    "name": "mapValues",
+    "mode": "sync",
+    "description": "Map values without changing their keys.",
+    "ownFailures": {},
+    "signatures": [
+      "<I extends Maps, O>(mapper: MapValueCallback<I, O>): Step<Maps & I, MapValueOutput<Maps & I, O>, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "collection",
+    "name": "slice",
+    "mode": "sync",
+    "description": "Slice a string or array without mutating it.",
+    "ownFailures": {},
+    "signatures": [
+      "(start?: number | undefined, end?: number | undefined): DependentStep<SliceContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "collection",
+    "name": "toArray",
+    "mode": "sync",
+    "description": "Collect a finite synchronous iterable into an array.",
+    "ownFailures": {},
+    "signatures": [
+      "(): DependentStep<ArrayContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "collection",
+    "name": "toEntries",
+    "mode": "sync",
+    "description": "Collect native collection entries into an array.",
+    "ownFailures": {},
+    "signatures": [
+      "(): DependentStep<ProjectionContract$2, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "collection",
+    "name": "toKeys",
+    "mode": "sync",
+    "description": "Collect native collection keys into an array.",
+    "ownFailures": {},
+    "signatures": [
+      "(): DependentStep<ProjectionContract$1, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "collection",
+    "name": "toSorted",
+    "mode": "sync",
+    "description": "Return a sorted copy of an array.",
+    "ownFailures": {},
+    "signatures": [
+      "<I extends Arrays>(compare?: Compare<I> | undefined): Step<Arrays & I, SortOutput<Arrays & I>, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "collection",
+    "name": "toValues",
+    "mode": "sync",
+    "description": "Collect native collection values into an array.",
+    "ownFailures": {},
+    "signatures": [
+      "(): DependentStep<ProjectionContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "conversion",
+    "name": "toBoolean",
+    "mode": "sync",
+    "description": "Convert with native Boolean truthiness.",
+    "ownFailures": {},
+    "signatures": [
+      "(): Step<unknown, boolean, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "conversion",
+    "name": "toDate",
+    "mode": "sync",
+    "description": "Construct a Date with native semantics.",
+    "ownFailures": {},
+    "signatures": [
+      "(): Step<string | number, Date, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "measurement",
+    "name": "toLength",
+    "mode": "sync",
+    "description": "Read the numeric length property.",
+    "ownFailures": {},
+    "signatures": [
+      "(): DependentStep<MeasurementContract$1, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "measurement",
+    "name": "toSize",
+    "mode": "sync",
+    "description": "Read the numeric size property.",
+    "ownFailures": {},
+    "signatures": [
+      "(): DependentStep<MeasurementContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "text",
+    "name": "normalize",
+    "mode": "sync",
+    "description": "Normalize Unicode text.",
+    "ownFailures": {},
+    "signatures": [
+      "(form?: Form | undefined): Step<string, string, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "text",
+    "name": "split",
+    "mode": "sync",
+    "description": "Split a string by a separator.",
+    "ownFailures": {},
+    "signatures": [
+      "<const A extends [separator: string | RegExp, limit?: number | undefined]>(...params: A): Step<string, SplitOutput<(readonly unknown[] & A)[0]>, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "text",
+    "name": "toLowercase",
+    "mode": "sync",
+    "description": "Convert a string to lowercase.",
+    "ownFailures": {},
+    "signatures": [
+      "(): Step<string, string, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
     "group": "text",
     "name": "toUppercase",
     "mode": "sync",
@@ -20,6 +201,628 @@
     "ownFailures": {},
     "signatures": [
       "(): Step<string, string, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "text",
+    "name": "trimEnd",
+    "mode": "sync",
+    "description": "Trim trailing whitespace.",
+    "ownFailures": {},
+    "signatures": [
+      "(): Step<string, string, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "steps",
+    "group": "text",
+    "name": "trimStart",
+    "mode": "sync",
+    "description": "Trim leading whitespace.",
+    "ownFailures": {},
+    "signatures": [
+      "(): Step<string, string, never, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "collection",
+    "name": "mapItems",
+    "mode": "sync",
+    "description": "Map array or Set items, rejecting transformed Set collisions by default.",
+    "ownFailures": {
+      "duplicateTransformedItem": {
+        "description": "Duplicate mapped item"
+      }
+    },
+    "signatures": [
+      "<I extends Items, O, const A extends [options?: Option<I> | undefined] = [options?: Option<I> | undefined]>(mapper: ItemCallback<I, O>, ...options: A): Step<Items & I, Mapped<readonly unknown[] & I, O> | Mapped<ReadonlySet<unknown> & I, O>, keyof MapFailures$1<Items & I, O, Dup & Duplicate<A>> extends never ? never : Issues<Own<MapFailures$1<Items & I, O, Dup & Duplicate<A>>>>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "collection",
+    "name": "mapKeys",
+    "mode": "sync",
+    "description": "Map keys without overwriting transformed collisions.",
+    "ownFailures": {
+      "duplicateTransformedKey": {
+        "description": "Duplicate key"
+      }
+    },
+    "signatures": [
+      "<I extends Maps, O>(mapper: MapKeyCallback<I, O>): Step<Maps & I, MapKeyOutput<Maps & I, O>, Issues<{ readonly code: \"duplicateTransformedKey\"; readonly payload: { value: Maps & I; firstKey: MK<Maps & I>; key: MK<Maps & I>; transformedKey: O; firstIndex: number; index: number; }; }>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "conversion",
+    "name": "lookup",
+    "mode": "sync",
+    "description": "Look up a primitive value in a finite mapping.",
+    "ownFailures": {
+      "unmappedValue": {
+        "description": "No configured key matches the input"
+      }
+    },
+    "signatures": [
+      "<const A extends [first: Pair, ...rest: Pair[]]>(...params: A): DependentStep<AtArgs<LookupContract, A>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "conversion",
+    "name": "parseBigint",
+    "mode": "sync",
+    "description": "Parse nonblank text with native BigInt grammar.",
+    "ownFailures": {
+      "invalidBigintText": {
+        "description": "Invalid bigint text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<Contract$6, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "conversion",
+    "name": "parseBoolean",
+    "mode": "sync",
+    "description": "Parse exactly true or false text.",
+    "ownFailures": {
+      "invalidBooleanText": {
+        "description": "Invalid boolean text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<Contract$5, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "conversion",
+    "name": "parseNumber",
+    "mode": "sync",
+    "description": "Parse nonblank text into a finite number.",
+    "ownFailures": {
+      "invalidNumberText": {
+        "description": "Invalid number text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<Contract$4, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "conversion",
+    "name": "toBigint",
+    "mode": "sync",
+    "description": "Convert with native BigInt semantics.",
+    "ownFailures": {
+      "conversionFailed": {
+        "description": "Native conversion threw"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<Contract$3, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "conversion",
+    "name": "toNumber",
+    "mode": "sync",
+    "description": "Convert with native Number semantics.",
+    "ownFailures": {
+      "conversionFailed": {
+        "description": "Native conversion threw"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<Contract$2, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "conversion",
+    "name": "toSafeNumber",
+    "mode": "sync",
+    "description": "Convert a bigint within the safe integer range to number.",
+    "ownFailures": {
+      "outOfSafeIntegerRange": {
+        "description": "Bigint is outside the safe integer range"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<Contract$1, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "conversion",
+    "name": "toString",
+    "mode": "sync",
+    "description": "Convert with native String semantics, or format a number or bigint in a radix.",
+    "ownFailures": {
+      "conversionFailed": {
+        "description": "Native conversion threw"
+      }
+    },
+    "signatures": [
+      "<const A extends [] | [radix: number]>(...params: A): DependentStep<AtArgs<Contract, A>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "date",
+    "name": "after",
+    "mode": "sync",
+    "description": "Strictly after the configured Date.",
+    "ownFailures": {
+      "notAfter": {
+        "description": "Expected date after bound"
+      }
+    },
+    "signatures": [
+      "(bound: Date): DependentStep<AfterContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "date",
+    "name": "before",
+    "mode": "sync",
+    "description": "Strictly before the configured Date.",
+    "ownFailures": {
+      "notBefore": {
+        "description": "Expected date before bound"
+      }
+    },
+    "signatures": [
+      "(bound: Date): DependentStep<BeforeContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "date",
+    "name": "date",
+    "mode": "sync",
+    "description": "Validate a genuine and valid Date.",
+    "ownFailures": {
+      "notDate": {
+        "description": "Expected Date"
+      },
+      "invalidDate": {
+        "description": "Expected valid Date"
+      }
+    },
+    "signatures": [
+      "(): Step<unknown, Date, Issues<Own<{ notDate: { value: unknown; }; invalidDate: { value: Date; }; }>>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "base64",
+    "mode": "sync",
+    "description": "Canonical padded Base64 text",
+    "ownFailures": {
+      "notBase64": {
+        "description": "Expected canonical padded base64 text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<Base64Contract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "base64Url",
+    "mode": "sync",
+    "description": "Canonical unpadded Base64url text",
+    "ownFailures": {
+      "notBase64Url": {
+        "description": "Expected canonical unpadded base64url text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<Base64UrlContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "cuid2",
+    "mode": "sync",
+    "description": "Cuid2 bounded identifier text",
+    "ownFailures": {
+      "notCuid2": {
+        "description": "Expected cuid2 bounded identifier text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<Cuid2Contract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "email",
+    "mode": "sync",
+    "description": "ASCII mailbox text",
+    "ownFailures": {
+      "notEmail": {
+        "description": "Expected ascii mailbox text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<EmailContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "emoji",
+    "mode": "sync",
+    "description": "Emoji sequence text",
+    "ownFailures": {
+      "notEmoji": {
+        "description": "Expected emoji sequence text in configured mode"
+      }
+    },
+    "signatures": [
+      "<const A extends [mode?: Mode | undefined]>(...params: A): DependentStep<AtArgs<EmojiContract, A>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "hex",
+    "mode": "sync",
+    "description": "Hexadecimal digit text",
+    "ownFailures": {
+      "notHex": {
+        "description": "Expected hexadecimal digit text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<HexContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "hostname",
+    "mode": "sync",
+    "description": "ASCII hostname text",
+    "ownFailures": {
+      "notHostname": {
+        "description": "Expected ascii hostname text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<HostnameContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "ip",
+    "mode": "sync",
+    "description": "IPv4 or IPv6 address text",
+    "ownFailures": {
+      "notIp": {
+        "description": "Expected IP address of configured version"
+      }
+    },
+    "signatures": [
+      "<const A extends [version?: 4 | 6 | undefined]>(...params: A): DependentStep<AtArgs<IpContract, A>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "isoDate",
+    "mode": "sync",
+    "description": "Calendar date text",
+    "ownFailures": {
+      "notIsoDate": {
+        "description": "Expected calendar date text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<IsoDateContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "isoDateTime",
+    "mode": "sync",
+    "description": "Calendar date-time text",
+    "ownFailures": {
+      "notIsoDateTime": {
+        "description": "Expected calendar date-time text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<IsoDateTimeContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "isoTime",
+    "mode": "sync",
+    "description": "Clock time text",
+    "ownFailures": {
+      "notIsoTime": {
+        "description": "Expected clock time text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<IsoTimeContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "jwtFormat",
+    "mode": "sync",
+    "description": "Compact JWS JWT format only; not authentication",
+    "ownFailures": {
+      "notJwtFormat": {
+        "description": "Expected compact JWT format"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<JwtContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "mac",
+    "mode": "sync",
+    "description": "48-bit MAC address text",
+    "ownFailures": {
+      "notMac": {
+        "description": "Expected 48-bit mac address text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<MacContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "mimeType",
+    "mode": "sync",
+    "description": "MIME type/subtype essence matching",
+    "ownFailures": {
+      "notMimeType": {
+        "description": "Expected matching MIME type"
+      }
+    },
+    "signatures": [
+      "(patterns_0: string, ...patterns: string[]): DependentStep<MimeContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "nanoid",
+    "mode": "sync",
+    "description": "Nano ID default alphabet text",
+    "ownFailures": {
+      "notNanoid": {
+        "description": "Expected nano id default alphabet text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<NanoidContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "ulid",
+    "mode": "sync",
+    "description": "ULID text",
+    "ownFailures": {
+      "notUlid": {
+        "description": "Expected ulid text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<UlidContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "url",
+    "mode": "sync",
+    "description": "Parseable absolute URL with allowed protocol",
+    "ownFailures": {
+      "notUrl": {
+        "description": "Expected URL with allowed protocol"
+      }
+    },
+    "signatures": [
+      "(...protocols: string[]): DependentStep<UrlContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "uuid",
+    "mode": "sync",
+    "description": "UUID text",
+    "ownFailures": {
+      "notUuid": {
+        "description": "Expected uuid text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<UuidContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "instances",
+    "name": "blob",
+    "mode": "sync",
+    "description": "Validate a platform Blob.",
+    "ownFailures": {
+      "notBlob": {
+        "description": "Expected Blob"
+      }
+    },
+    "signatures": [
+      "(): Step<unknown, Blob, Issues<{ readonly code: \"notBlob\"; readonly payload: { value: unknown; }; }>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "instances",
+    "name": "file",
+    "mode": "sync",
+    "description": "Validate a platform File.",
+    "ownFailures": {
+      "notFile": {
+        "description": "Expected File"
+      }
+    },
+    "signatures": [
+      "(): Step<unknown, File, Issues<{ readonly code: \"notFile\"; readonly payload: { value: unknown; }; }>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "instances",
+    "name": "instance",
+    "mode": "sync",
+    "description": "Validate native instanceof against a configured constructor.",
+    "ownFailures": {
+      "notInstance": {
+        "description": "Expected instanceof match"
+      }
+    },
+    "signatures": [
+      "<const A extends [expected: Constructor]>(...params: A): Step<unknown, InstanceOutput<(readonly unknown[] & A)[0]>, Issues<{ readonly code: \"notInstance\"; readonly payload: { value: unknown; expected: (readonly unknown[] & A)[0]; }; }>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "json",
+    "name": "json",
+    "mode": "sync",
+    "description": "Validate native JSON text without changing it.",
+    "ownFailures": {
+      "invalidJSON": {
+        "description": "JSON parsing failed"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<JSONContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "json",
+    "name": "parseJSON",
+    "mode": "sync",
+    "description": "Parse native JSON text into a JavaScript value.",
+    "ownFailures": {
+      "invalidJSON": {
+        "description": "JSON parsing failed"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<ParseJSONContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "json",
+    "name": "stringifyJSON",
+    "mode": "sync",
+    "description": "Serialize a value with native JSON.stringify semantics.",
+    "ownFailures": {
+      "unserializable": {
+        "description": "JSON.stringify returned undefined"
+      },
+      "serializationFailed": {
+        "description": "JSON.stringify threw an error"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<StringifyJSONContract, \"sync\">"
     ],
     "representativeChildRoles": []
   },
@@ -163,7 +966,7 @@
       }
     },
     "signatures": [
-      "<const N extends Numeric>(minimum: N & SingleNumericKind<N>): DependentStep<Bound<AtLeastContract, { N: N; }>, \"sync\">"
+      "<const A extends [minimum: number] | [minimum: bigint]>(...params: A & (0 extends 1 & NumericArgsValid<readonly unknown[] & A> ? never : [NumericArgsValid<readonly unknown[] & A>] extends [never] ? never : [NumericArgsValid<readonly unknown[] & A>] extends [true] ? unknown : never)): DependentStep<AtArgs<AtLeastContract, A>, \"sync\">"
     ],
     "representativeChildRoles": []
   },
@@ -179,7 +982,7 @@
       }
     },
     "signatures": [
-      "<const N extends Numeric>(maximum: N & SingleNumericKind<N>): DependentStep<Bound<AtMostContract, { N: N; }>, \"sync\">"
+      "<const A extends [maximum: number] | [maximum: bigint]>(...params: A & (0 extends 1 & NumericArgsValid<readonly unknown[] & A> ? never : [NumericArgsValid<readonly unknown[] & A>] extends [never] ? never : [NumericArgsValid<readonly unknown[] & A>] extends [true] ? unknown : never)): DependentStep<AtArgs<AtMostContract, A>, \"sync\">"
     ],
     "representativeChildRoles": []
   },
@@ -211,7 +1014,7 @@
       }
     },
     "signatures": [
-      "<const N extends Numeric>(minimum: N & SingleNumericKind<N>): DependentStep<Bound<GreaterThanContract, { N: N; }>, \"sync\">"
+      "<const A extends [minimum: number] | [minimum: bigint]>(...params: A & (0 extends 1 & NumericArgsValid<readonly unknown[] & A> ? never : [NumericArgsValid<readonly unknown[] & A>] extends [never] ? never : [NumericArgsValid<readonly unknown[] & A>] extends [true] ? unknown : never)): DependentStep<AtArgs<GreaterThanContract, A>, \"sync\">"
     ],
     "representativeChildRoles": []
   },
@@ -259,7 +1062,7 @@
       }
     },
     "signatures": [
-      "<const N extends Numeric>(maximum: N & SingleNumericKind<N>): DependentStep<Bound<LessThanContract, { N: N; }>, \"sync\">"
+      "<const A extends [maximum: number] | [maximum: bigint]>(...params: A & (0 extends 1 & NumericArgsValid<readonly unknown[] & A> ? never : [NumericArgsValid<readonly unknown[] & A>] extends [never] ? never : [NumericArgsValid<readonly unknown[] & A>] extends [true] ? unknown : never)): DependentStep<AtArgs<LessThanContract, A>, \"sync\">"
     ],
     "representativeChildRoles": []
   },
@@ -275,7 +1078,7 @@
       }
     },
     "signatures": [
-      "<const N extends Numeric>(divisor: N & SingleNumericKind<N>): DependentStep<Bound<MultipleOfContract, { N: N; }>, \"sync\">"
+      "<const A extends [divisor: number] | [divisor: bigint]>(...params: A & (0 extends 1 & NumericArgsValid<readonly unknown[] & A> ? never : [NumericArgsValid<readonly unknown[] & A>] extends [never] ? never : [NumericArgsValid<readonly unknown[] & A>] extends [true] ? unknown : never)): DependentStep<AtArgs<MultipleOfContract, A>, \"sync\">"
     ],
     "representativeChildRoles": []
   },
@@ -292,6 +1095,39 @@
     },
     "signatures": [
       "(): DependentStep<SafeIntegerContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "other",
+    "name": "refine",
+    "mode": "sync",
+    "description": "Predicate refinement",
+    "ownFailures": {
+      "predicateFailed": {
+        "description": "Predicate returned false"
+      }
+    },
+    "signatures": [
+      "<I, O extends I>(predicate: (value: I) => value is O): Step<I, O, Issues<{ readonly code: \"predicateFailed\"; readonly payload: { value: I; }; }>, \"sync\", unknown, unknown>",
+      "<I>(predicate: (value: I) => boolean): Step<I, I, Issues<{ readonly code: \"predicateFailed\"; readonly payload: { value: I; }; }>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "other",
+    "name": "refineAsync",
+    "mode": "async",
+    "description": "Async predicate refinement",
+    "ownFailures": {
+      "predicateFailed": {
+        "description": "Predicate returned false"
+      }
+    },
+    "signatures": [
+      "<I>(predicate: (value: I) => boolean | PromiseLike<boolean>): Step<I, I, Issues<{ readonly code: \"predicateFailed\"; readonly payload: { value: I; }; }>, \"async\", unknown, unknown>"
     ],
     "representativeChildRoles": []
   },
@@ -474,6 +1310,22 @@
   {
     "domain": "validation",
     "group": "primitives",
+    "name": "templateLiteral",
+    "mode": "sync",
+    "description": "Match a TypeScript template literal grammar.",
+    "ownFailures": {
+      "notTemplateLiteral": {
+        "description": "Value does not match the template literal grammar"
+      }
+    },
+    "signatures": [
+      "<const A extends [parts: readonly TemplatePart[]]>(...params: A): DependentStep<AtArgs<TemplateLiteralContract, A>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "primitives",
     "name": "unknown",
     "mode": "sync",
     "description": "Accept any value",
@@ -553,6 +1405,46 @@
   {
     "domain": "validation",
     "group": "structures",
+    "name": "intersection",
+    "mode": "sync",
+    "description": "Validate every independent branch and merge compatible outputs.",
+    "ownFailures": {
+      "conflictingOutputs": {
+        "description": "Branch outputs cannot be merged without a value, prototype or graph conflict"
+      }
+    },
+    "signatures": [
+      "<const A extends [branches: Branches$1, policy?: Policy | undefined]>(...params: A): Step<unknown, BranchOutput$1<Extract<(readonly unknown[] & A)[0], Branches$1>, unknown>, Issues<Causes<AtArgs<IntersectionContract, A>>>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": [
+      "0",
+      "1"
+    ]
+  },
+  {
+    "domain": "validation",
+    "group": "structures",
+    "name": "looseObject",
+    "mode": "sync",
+    "description": "Validate declared own properties and preserve undeclared own values.",
+    "ownFailures": {
+      "notObject": {
+        "description": "Expected a non-array object"
+      },
+      "missingKey": {
+        "description": "Missing required own property"
+      }
+    },
+    "signatures": [
+      "<const A extends [shape: Readonly<Record<PropertyKey, ValidationChild<unknown, unknown>>>, policy?: Policy | undefined]>(...params: A): Step<unknown, LooseOutput<Extract<(readonly unknown[] & A)[0], Readonly<Record<PropertyKey, ValidationChild<unknown, unknown>>>>>, Issues<Causes<AtArgs<LooseObjectContract, A>>>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": [
+      "name"
+    ]
+  },
+  {
+    "domain": "validation",
+    "group": "structures",
     "name": "map",
     "mode": "sync",
     "description": "Validate Map keys and values",
@@ -565,7 +1457,7 @@
       }
     },
     "signatures": [
-      "<const S extends PairShape>(shape: S, policy?: Policy | undefined): Step<unknown, Map<Output<ChildStep<S[\"key\"]>>, Output<ChildStep<S[\"value\"]>>>, Issues<Causes<Bound<MapContract, { K: Output<ChildStep<S[\"key\"]>>; V: Output<ChildStep<S[\"value\"]>>; C: IssueCause<ErrorOf<ChildStep<S[\"key\"]>>> | IssueCause<ErrorOf<ChildStep<S[\"value\"]>>>; }>>>, \"sync\", unknown, unknown>"
+      "<const A extends [shape: PairShape<ValidationChild<unknown, unknown>, ValidationChild<unknown, unknown>>, policy?: Policy | undefined]>(...params: A): Step<unknown, MapOutput<Extract<(readonly unknown[] & A)[0], PairShape<ValidationChild<unknown, unknown>, ValidationChild<unknown, unknown>>>>, Issues<Causes<AtArgs<MapContract, A>>>, \"sync\", unknown, unknown>"
     ],
     "representativeChildRoles": [
       "key",
@@ -587,7 +1479,7 @@
       }
     },
     "signatures": [
-      "<const S extends Shape>(shape: S, policy?: Policy | undefined): Step<unknown, ShapeOutput<S>, Issues<Causes<Bound<ObjectContract, { O: ShapeOutput<S>; C: IssueCause<ErrorOf<ChildStep<S[keyof S]>>>; }>>>, \"sync\", unknown, unknown>"
+      "<const A extends [shape: Readonly<Record<PropertyKey, ValidationChild<unknown, unknown>>>, policy?: Policy | undefined]>(...params: A): Step<unknown, ShapeOutput$1<Extract<(readonly unknown[] & A)[0], Readonly<Record<PropertyKey, ValidationChild<unknown, unknown>>>>>, Issues<Causes<AtArgs<ObjectContract, A>>>, \"sync\", unknown, unknown>"
     ],
     "representativeChildRoles": [
       "name"
@@ -611,7 +1503,7 @@
       }
     },
     "signatures": [
-      "<const S extends RecordShape>(shape: S & Witness<S>, policy?: Policy | undefined): Step<unknown, RecordOutput<Extract<Output<ChildStep<S[\"key\"]>>, PropertyKey>, Output<ChildStep<S[\"value\"]>>>, Issues<Causes<Bound<RecordContract, { K: Extract<Output<ChildStep<S[\"key\"]>>, PropertyKey>; V: Output<ChildStep<S[\"value\"]>>; C: IssueCause<ErrorOf<ChildStep<S[\"key\"]>>> | IssueCause<ErrorOf<ChildStep<S[\"value\"]>>>; }>>>, \"sync\", { readonly kind: \"local\"; readonly terminal: RecordEvidence; }, unknown>"
+      "<const A extends [shape: RecordShape, policy?: Policy | undefined]>(...params: A & (0 extends 1 & ([Witness<Extract<(readonly unknown[] & A)[0], RecordShape>>] extends [never] ? false : true) ? never : [[Witness<Extract<(readonly unknown[] & A)[0], RecordShape>>] extends [never] ? false : true] extends [never] ? never : [[Witness<Extract<(readonly unknown[] & A)[0], RecordShape>>] extends [never] ? false : true] extends [true] ? unknown : never)): Step<unknown, ShapeOutput<Extract<(readonly unknown[] & A)[0], RecordShape>>, Issues<Causes<AtArgs<RecordContract, A>>>, \"sync\", { readonly kind: \"local\"; readonly terminal: RecordEvidence; }, unknown>"
     ],
     "representativeChildRoles": [
       "key",
@@ -642,6 +1534,30 @@
   {
     "domain": "validation",
     "group": "structures",
+    "name": "strictObject",
+    "mode": "sync",
+    "description": "Validate declared own properties and reject undeclared own keys.",
+    "ownFailures": {
+      "notObject": {
+        "description": "Expected a non-array object"
+      },
+      "missingKey": {
+        "description": "Missing required own property"
+      },
+      "unexpectedKeys": {
+        "description": "Undeclared own properties"
+      }
+    },
+    "signatures": [
+      "<const A extends [shape: Readonly<Record<PropertyKey, ValidationChild<unknown, unknown>>>, policy?: Policy | undefined]>(...params: A): Step<unknown, ShapeOutput$1<Extract<(readonly unknown[] & A)[0], Readonly<Record<PropertyKey, ValidationChild<unknown, unknown>>>>>, Issues<Causes<AtArgs<StrictObjectContract, A>>>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": [
+      "name"
+    ]
+  },
+  {
+    "domain": "validation",
+    "group": "structures",
     "name": "tuple",
     "mode": "sync",
     "description": "Validate ordered tuple segments",
@@ -657,7 +1573,7 @@
       }
     },
     "signatures": [
-      "<const S extends Elements>(config: S, ...policy: Policies<S>): Step<unknown, TupleOutput<S>, Issues<Causes<Bound<TupleContract, { O: TupleOutput<S>; C: IssueCause<ErrorOf<ChildStep<Kids<S[number]>>>>; W: Width<S>; }>>>, \"sync\", { readonly kind: \"local\"; readonly terminal: TupleEvidence<(number | \"rest\") & Width<S>>; }, { initial: { readonly kind: \"stepweave.validation/segment-width\"; readonly take: (number | \"rest\") & Width<S>; }; refined: unknown; relation: unknown; clean: true; }>"
+      "<const A extends [config: Elements, policy?: Policy | undefined]>(...params: A & (0 extends 1 & ValidSegments<Extract<(readonly unknown[] & A)[0], Elements>> ? never : [ValidSegments<Extract<(readonly unknown[] & A)[0], Elements>>] extends [never] ? never : [ValidSegments<Extract<(readonly unknown[] & A)[0], Elements>>] extends [true] ? unknown : never)): Step<unknown, TupleOutput<Extract<(readonly unknown[] & A)[0], Elements>>, Issues<Causes<AtArgs<TupleContract, A>>>, \"sync\", { readonly kind: \"local\"; readonly terminal: TupleEvidence<Width<Extract<(readonly unknown[] & A)[0], Elements>>>; }, { initial: { readonly kind: \"stepweave.validation/segment-width\"; readonly take: Width<Extract<(readonly unknown[] & A)[0], Elements>>; }; refined: unknown; relation: unknown; clean: true; }>"
     ],
     "representativeChildRoles": [
       "spread:0",
@@ -674,7 +1590,32 @@
     "description": "First successful branch",
     "ownFailures": {},
     "signatures": [
-      "<const B extends Branches>(branches: B): Step<unknown, Output<ChildStep<B[number]>>, [IssueCause<ErrorOf<ChildStep<B[number]>>>] extends [never] ? never : Issues<IssueCause<ErrorOf<ChildStep<B[number]>>>>, \"sync\", unknown, unknown>"
+      "<const A extends [branches: Branches]>(...params: A): Step<unknown, Output<ChildStep<Extract<(readonly unknown[] & A)[0], Branches>[number]>>, [IssueCause<ErrorOf<ChildStep<Extract<(readonly unknown[] & A)[0], Branches>[number]>>>] extends [never] ? never : Issues<IssueCause<ErrorOf<ChildStep<Extract<(readonly unknown[] & A)[0], Branches>[number]>>>>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": [
+      "0",
+      "1"
+    ]
+  },
+  {
+    "domain": "validation",
+    "group": "structures",
+    "name": "variant",
+    "mode": "sync",
+    "description": "Select a branch by an own primitive discriminator.",
+    "ownFailures": {
+      "notObject": {
+        "description": "Expected a non-array object"
+      },
+      "missingKey": {
+        "description": "Missing own discriminator property"
+      },
+      "invalidDiscriminator": {
+        "description": "No configured tag matches the discriminator"
+      }
+    },
+    "signatures": [
+      "<const A extends [discriminator: PropertyKey, first: Row, ...rest: Row[]]>(...params: A): DependentStep<AtArgs<VariantContract, A>, \"sync\">"
     ],
     "representativeChildRoles": [
       "0",

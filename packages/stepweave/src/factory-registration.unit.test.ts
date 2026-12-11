@@ -4,7 +4,7 @@ import type { ArgumentsDependent } from './internal/core'
 import type { Issues } from './validation'
 import assert from 'node:assert/strict'
 import { it } from 'vitest'
-import { createBuilder, createStepFactory, success } from './index'
+import { createBuilder, defineStepFactory, success } from './index'
 import { array, literal, minLength, object, string, union } from './validation'
 
 it('inferred fixed and argument-dependent factory registration', () => {
@@ -13,12 +13,12 @@ it('inferred fixed and argument-dependent factory registration', () => {
 	type Primitive = string | number | boolean | bigint | symbol | null | undefined
 	interface Invalid<L> { invalid: { expected: L } }
 	interface LiteralContract extends ArgumentsDependent { params: [expected: Primitive], input: unknown, output: this['args'][0], failures: Invalid<this['args'][0]> }
-	const lit = createStepFactory('literal', { mode: 'sync' })
+	const lit = defineStepFactory('literal', { mode: 'sync' })
 		.description('literal')
-		.interfaces<LiteralContract>()
-		.failures({ invalid: { description: 'literal' } })
+		.contract<LiteralContract>()
+		.failureDocs({ invalid: { description: 'literal' } })
 		.implement(({ step }) => <const A extends LiteralContract['params']>(...args: A) => step<A>(({ value, success, fail }) => Object.is(value, args[0]) ? success(args[0]) : fail('invalid', { expected: args[0] })))
-		.done()
+		.build()
 	const _x = lit('foo')
 	type _Literal = Check<Eq<Output<typeof _x>, 'foo'>>
 	type _Fail = Check<Eq<ErrorOf<typeof _x>, Own<Invalid<'foo'>>>>
@@ -59,13 +59,13 @@ it('inferred fixed and argument-dependent factory registration', () => {
 	assert.deepEqual(u.execute('b'), success('b'))
 	interface Missing<T, X> { missing: { value: T, expected: X } }
 	interface Contains extends Dependent, ArgumentsDependent { params: [expected: unknown], input: readonly unknown[], output: this['currentInput'], failures: Missing<this['currentInput'], this['args'][0]> }
-	const contains = createStepFactory('contains', { mode: 'sync' })
+	const contains = defineStepFactory('contains', { mode: 'sync' })
 		.description('contains')
-		.interfaces<Contains>()
-		.failures({ missing: { description: 'missing' } })
+		.contract<Contains>()
+		.failureDocs({ missing: { description: 'missing' } })
 		.dependent()
 		.implement(({ step }) => <const A extends Contains['params']>(...args: A) => step<A>(({ value, success, fail }) => value.includes(args[0]) ? success(value) : fail('missing', { value, expected: args[0] })))
-		.done()
+		.build()
 	const containBuilder = createBuilder({ contains, minLength })
 	const contain = containBuilder.input<readonly ['x', 'y']>()
 		.contains('z')
@@ -89,9 +89,9 @@ it('inferred fixed and argument-dependent factory registration', () => {
 it('configures only on fluent invocation and rejects unbranded factories', () => {
 	let configured = 0
 	let executed = 0
-	const add = createStepFactory('add', { mode: 'sync' })
+	const add = defineStepFactory('add', { mode: 'sync' })
 		.description('Add an amount')
-		.interfaces<{ input: number, output: number, params: [amount: number] }>()
+		.contract<{ input: number, output: number, params: [amount: number] }>()
 		.implement(({ step }) => (amount) => {
 			configured++
 			return step(({ value, success }) => {
@@ -99,7 +99,7 @@ it('configures only on fluent invocation and rejects unbranded factories', () =>
 				return success(value + amount)
 			})
 		})
-		.done()
+		.build()
 	const base = createBuilder({ add })
 	assert.equal(configured, 0)
 	const initial = base.input<number>()

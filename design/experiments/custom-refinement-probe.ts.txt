@@ -1,0 +1,120 @@
+import type { Bound, Configured, ErrorOf, Generic, Output, Result } from '../index'
+import type { FluentOverride, Next } from './pipeline'
+import type { Issues, ValidationContract } from '../validation-authoring'
+import assert from 'node:assert/strict'
+import { it } from 'vitest'
+import { createBuilder, failure, success } from '../index'
+import { defineValidationStepFactory } from '../validation-authoring'
+import { array } from '../validation/structures/array/array'
+import { number } from '../validation/primitives/number/number'
+import { unknown } from '../validation/primitives/unknown/unknown'
+
+interface RefineFailure<I> { predicateFailed: { value: I } }
+interface RefineContract extends ValidationContract, Generic<{ I: unknown, O: unknown }> {
+ input: this['generics']['I']
+ output: this['generics']['O']
+ failures: RefineFailure<this['generics']['I']>
+ factory: {
+  <I, O extends I>(predicate: (value: I) => value is O): RefineStep<I, O>
+  <I>(predicate: (value: I) => boolean): RefineStep<I, I>
+ }
+}
+type RefineStep<I, O> = Configured<Bound<RefineContract, { I: I, O: O }>, 'sync'>
+type RefineIssues<I> = ErrorOf<RefineStep<I, I>>
+interface RefineMethod<S extends FluentOverride> {
+ <O extends S['value']>(predicate: (value: S['value']) => value is O): Next<S, O, RefineIssues<S['value']>>
+ (predicate: (value: S['value']) => boolean): Next<S, S['value'], RefineIssues<S['value']>>
+}
+interface RefineFluent extends FluentOverride { method: RefineMethod<this> }
+const refine = defineValidationStepFactory('refine', { mode: 'sync' })
+ .description('Predicate refinement probe')
+ .contract<RefineContract>()
+ .failureDocs({ predicateFailed: { description: 'Predicate returned false' } })
+ .implement(({ step }) => <I>(predicate: (value: I) => boolean) => {
+  if (typeof predicate !== 'function') throw new TypeError('Expected callable predicate')
+  return step<{ I: I, O: I }>(({ value, success, fail }) => {
+   const result = predicate(value)
+   if (typeof result !== 'boolean') throw new TypeError('Expected boolean predicate result')
+   return result ? success(value) : fail('predicateFailed', { value })
+  })
+ })
+ .fluentOverride<RefineFluent>()
+ .build()
+
+interface AsyncRefineContract extends ValidationContract, Generic<{ I: unknown }> {
+ input: this['generics']['I']
+ output: this['generics']['I']
+ failures: RefineFailure<this['generics']['I']>
+ factory: <I>(predicate: (value: I) => boolean | PromiseLike<boolean>) => AsyncRefineStep<I>
+}
+type AsyncRefineStep<I> = Configured<Bound<AsyncRefineContract, { I: I }>, 'async'>
+interface AsyncRefineFluent extends FluentOverride {
+ method: (predicate: (value: this['value']) => boolean | PromiseLike<boolean>) => Next<this, this['value'], ErrorOf<AsyncRefineStep<this['value']>>>
+}
+const refineAsync = defineValidationStepFactory('refineAsync', { mode: 'async' })
+ .description('Async predicate refinement probe')
+ .contract<AsyncRefineContract>()
+ .failureDocs({ predicateFailed: { description: 'Predicate returned false' } })
+ .implement(({ step }) => <I>(predicate: (value: I) => boolean | PromiseLike<boolean>) => {
+  if (typeof predicate !== 'function') throw new TypeError('Expected callable predicate')
+  return step<{ I: I }>(async ({ value, success, fail }) => {
+   const result = await predicate(value)
+   if (typeof result !== 'boolean') throw new TypeError('Expected boolean predicate result')
+   return result ? success(value) : fail('predicateFailed', { value })
+  })
+ })
+ .fluentOverride<AsyncRefineFluent>()
+ .build()
+type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+type Check<T extends true> = T
+it('refinement: contextual guard, ordinary predicate and exact failure', async () => {
+ const v = createBuilder({ refine, refineAsync, array, number, unknown })
+ const p = v.input<string | number>().refine(x => typeof x === 'string')
+ type _P = Check<Eq<Output<typeof p>, string>>
+ type _E = Check<Eq<ErrorOf<typeof p>, Issues<{ readonly code: 'predicateFailed', readonly payload: { value: string | number } }>>>
+ assert.deepEqual(p.execute(1), failure([{ path: [], cause: { code: 'predicateFailed', payload: { value: 1 } } }]))
+ assert.deepEqual(p.execute('s'), success('s'))
+ const q = v.input<1 | 2>().refine(x => x > 0)
+ type _Q = Check<Eq<Output<typeof q>, 1 | 2>>
+ assert.deepEqual(q.execute(2), success(2))
+ const direct = refine((x: unknown): x is number => typeof x === 'number')
+ assert.deepEqual(direct.run(success(2)), success(2))
+ type _Direct = Check<Eq<Output<typeof direct>, number>>
+ const nested = v.array(v.number().refine(n => n > 0))
+ assert.deepEqual(nested.execute([1, -1]), failure([{ path: [1], cause: { code: 'predicateFailed', payload: { value: -1 } } }]))
+ const a = v.async().input<1 | 2>().refineAsync(async x => x === 1)
+ type _A = Check<Eq<Output<typeof a>, 1 | 2>>
+ assert.deepEqual(await a.execute(1), success(1))
+ assert.deepEqual(await a.execute(2), failure([{ path: [], cause: { code: 'predicateFailed', payload: { value: 2 } } }]))
+ const error = new Error('callback')
+ assert.throws(() => v.input<number>().refine(() => { throw error }).execute(1), e => e === error)
+ await assert.rejects(v.async().input<number>().refineAsync(async () => { throw error }).execute(1), e => e === error)
+ assert.throws(() => v.input<number>().refine((() => Promise.resolve(true)) as unknown as () => boolean).execute(1), TypeError)
+ if (false) {
+  // @ts-expect-error explicit async required
+  v.input<number>().refineAsync(async n => n > 0)
+  // @ts-expect-error sync requires boolean
+  v.input<number>().refine(async n => n > 0)
+  // @ts-expect-error requires boolean
+  v.input<number>().refine(n => String(n))
+  // @ts-expect-error not compatible with a sync collection child
+  v.array(v.async().refineAsync(async () => true))
+ }
+})
+it('fallback and unsafe assertions map to existing operators', async () => {
+ const v = createBuilder({ number, unknown })
+ const p = v.number().recover(() => 0)
+ type _P = Check<Eq<ReturnType<typeof p.execute>, Result<number, never>>>
+ assert.deepEqual(p.execute('bad'), success(0))
+ const broaden = v.number().recover(() => 'fallback' as const)
+ type _Broaden = Check<Eq<Output<typeof broaden>, number | 'fallback'>>
+ assert.deepEqual(broaden.execute('bad'), success('fallback'))
+ const retained = v.number().recoverToResult(error => failure(error))
+ assert.deepEqual(retained.execute('bad'), v.number().execute('bad'))
+ const x = v.number().unknown()
+ type _Unknown = Check<Eq<Output<typeof x>, unknown>>
+ assert.deepEqual(x.execute(2), success(2))
+ const casting = v.input().transform(value => value as string)
+ type _Cast = Check<Eq<Output<typeof casting>, string>>
+ assert.deepEqual(casting.execute(123), success(123))
+})

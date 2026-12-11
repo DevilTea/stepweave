@@ -22,9 +22,9 @@ LR1–LR3 migrate seven additional measurement units and revise the existing min
 
 | Legacy Step | Existing capability / proposed mapping |
 | --- | --- |
-| `check` | transformToResult / validation factory (type guards and callback semantics need review) |
+| `check` | refine / refineAsync (CM1); contract-first factories for custom domain failures |
 | `transform` | transform / transformAsync and Result-returning variants |
-| `fallback` | recover / recoverToResult (legacy fatal internal issues differ from Stepweave Result failures) |
+| `fallback` | recover / recoverToResult (CM2; exceptions propagate, no automatic retention) |
 | `use` | builder.use / pipeline.asStep |
 | `toAsync` | explicit async pipeline mode |
 
@@ -32,17 +32,17 @@ LR1–LR3 migrate seven additional measurement units and revise the existing min
 
 | Legacy Step | Research question |
 | --- | --- |
-| `any` | `input<any>()` vs an explicit identity Step |
+| `any` | explicit input<any>() or transform<any>(value => value); no named Step (CM3) |
 | `unknown` | `input<unknown>()` vs an explicit identity Step |
-| `as` | type-only assertion; decide whether to offer a dedicated escape hatch |
+| `as` | explicit transform(value => value as T); no named Step (CM3) |
 | `generic` | lazy / recursive schemas; ownership, recursion and explicit execution mode require design |
 
 ## Remaining built-in candidates (98)
 
 | Legacy category / section | Count | Legacy Step names | Main migration concern |
 | --- | ---: | --- | --- |
-| formats/parsed | 8 | `isEmail`, `isEmoji`, `isIp`, `isIsoDate`, `isIsoDateTime`, `isIsoTime`, `isJwt`, `isUrl` | Parser invariants, grammar, dependency/security review. |
-| formats/pattern | 9 | `isBase64`, `isBase64Url`, `isCuid2`, `isHex`, `isHostname`, `isMac`, `isNanoid`, `isUlid`, `isUuid` | Pure predicates; standards, exact boundaries and adversarial input. |
+| formats/parsed | 8 | `isEmail`, `isEmoji`, `isIp`, `isIsoDate`, `isIsoDateTime`, `isIsoTime`, `isJwt`, `isUrl` | All migrated (PAF1–PAF3, RFM1–RFM2); jwtFormat is syntax-only. |
+| formats/pattern | 9 | `isBase64`, `isBase64Url`, `isCuid2`, `isHex`, `isHostname`, `isMac`, `isNanoid`, `isUlid`, `isUuid` | All migrated (PF1–PF3); canonical Base64, independent format profiles and typed original value. |
 | primitives/date | 3 | `date`, `isAfter`, `isBefore` | Valid Date boundary and strict comparison; invalid bounds need policy. |
 | primitives/equality-and-narrowing | 5 | `isDefined`, `isEqualTo`, `isNonNull`, `isNonNullish`, `isOneOf` | Input-dependent narrowing, literal unions, Object.is. |
 | primitives/initial | 7 | `bigint`, `boolean`, `never`, `null`, `number`, `symbol`, `undefined` | Contract-first predicates; preserve JavaScript type distinctions. |
@@ -52,15 +52,15 @@ LR1–LR3 migrate seven additional measurement units and revise the existing min
 | primitives/numeric | 9 | `isAtLeast`, `isAtMost`, `isFinite`, `isGreaterThan`, `isInteger`, `isLessThan`, `isMultipleOf`, `isNaN`, `isSafeInteger` | Preserve current input type; number/bigint compatibility, NaN and tolerance. |
 | primitives/template-literal | 1 | `templateLiteral` | TypeScript template checker semantics and runtime matching. |
 | structures/collections | 4 | `map`, `record`, `set`, `tuple` | Traversal, uniqueness, missing positions, record key domains; sync/async. |
-| structures/composition | 2 | `intersection`, `variant` | Discriminator selection, intersection merge and conflicts. |
+| structures/composition | 2 | `intersection`, `variant` | Both migrated (VT1–VT3, IT1–IT3). |
 | structures/instances | 3 | `blob`, `file`, `instance` | Feature-detected globals and constructor checks. |
-| structures/media-type | 1 | `isMimeType` | MIME matching and wildcard policy. |
+| structures/media-type | 1 | `isMimeType` | Migrated as mimeType (RFM3): essence matching and normalized patterns. |
 | structures/objects | 2 | `looseObject`, `strictObject` | Own-key traversal; unknown property policy and data path. |
 | structures/size-and-membership | 5 | `isIncludingKey`, `isIncludingValue`, `isSizeAtLeast`, `isSizeAtMost`, `isSizeExactly` | Member/size semantics; Map equality, getter snapshot. |
-| transforms/array | 5 | `toFiltered`, `toLength`, `toMapped`, `toSliced`, `toSorted` | Callback behavior, ordering, uniqueness and mutation policy. |
-| transforms/collection | 7 | `toArray`, `toEntries`, `toKeys`, `toMappedKeys`, `toMappedValues`, `toSize`, `toValues` | Map/Set projection and collision semantics. |
+| transforms/array | 5 | `toFiltered`, `toLength`, `toMapped`, `toSliced`, `toSorted` | All migrated: toLength/slice (CPR1–CPR3), filter/mapItems/toSorted (CCT1–CCT4). |
+| transforms/collection | 7 | `toArray`, `toEntries`, `toKeys`, `toMappedKeys`, `toMappedValues`, `toSize`, `toValues` | All migrated: projections (CPR1–CPR3), mapKeys/mapValues (CCT1–CCT4). |
 | transforms/general-conversion | 1 | `toString` | User-defined method invocation and thrown exceptions. |
-| transforms/json | 3 | `toJSONString`, `toJSONValue`, `toStrictJSONString` | Native versus strict serialization, cyclic/non-JSON values and errors. |
+| transforms/json | 3 | `toJSONString`, `toJSONValue`, `toStrictJSONString` | Native parse/stringify migrated (J1–J3); toStrictJSONString intentionally deferred (RFM4), not equivalent. |
 | transforms/primitive-conversion | 6 | `toBigint`, `toBoolean`, `toDate`, `toMappedBoolean`, `toNumber`, `toSafeNumber` | Native coercion vs explicit normalization; exception policy. |
 | transforms/string | 5 | `toLowercase`, `toNormalized`, `toSplit`, `toTrimmedEnd`, `toTrimmedStart` | Native string operations and parameter semantics. |
 
@@ -85,3 +85,19 @@ LR1–LR3 migrate seven additional measurement units and revise the existing min
 5. Type-only helpers, recursion and lazy/async composition: separate API decisions; do not migrate automatically.
 
 For each group, record source revision, behavior and edge cases from source and tests, candidate name, success output, own failure codes/payload, child roles, dependent/generic/overload requirements, intentional differences and verification plan. Only accepted contracts become canonical decisions.
+
+- TT1–TT3 migrate the five remaining legacy string transforms: toLowercase, toNormalized → normalize, toSplit → split, toTrimmedEnd → trimEnd and toTrimmedStart → trimStart. RegExp split snapshots configuration and corrects the legacy string[] declaration for unmatched capture groups.
+
+- DT1–DT3 migrate date, isAfter → after and isBefore → before. The genuine Date brand check is independent of realm; invalid bounds are configuration errors rather than permanently failing schemas, and captured bounds are represented by immutable epoch numbers.
+
+- IO1–IO3 migrate instance, blob and file. Preserve native instanceof semantics while conservatively typing visible custom boolean hooks, use platform getters for Blob/File branding, and avoid mandatory DOM or Node ambient types.
+
+- J1–J3 replace legacy json, toJSONValue and toJSONString with json, parseJSON and stringifyJSON; parse returns JSONValue rather than an unchecked generic. Strict serialization remains deferred. Native Raw JSON behavior is retained without a polyfill.
+
+- PCV1–PCV4 replace primitive coercion and loose parsing with native toNumber, toBigint, toBoolean, toString(radix?), toDate, explicit parseNumber, parseBigint, parseBoolean and bigint toSafeNumber. Native Date conversion does not guarantee validity; compose date. Loose aliases are unnecessary with union; mapped boolean deferred to general mapping research.
+
+- VL1–VL3 replace toMappedBoolean with lookup, generalizing primitive input/output pairs and using Object.is equality (signed zeros remain distinct). Duplicate keys are configuration errors; no Core API changes.
+
+- TL1–TL3 replace legacy templateLiteral schema metadata with explicit templatePart descriptors and flat alternatives. Correct the recursive type normalization mismatch, retain adjacent placeholder semantics and conservatively type widened configurations.
+
+- OP1–OP3 migrate strictObject/looseObject with common declared-field validation. Strict checks all own keys rather than enumerable extras; loose snapshots extra values on their original receiver instead of copying accessors and prototypes.

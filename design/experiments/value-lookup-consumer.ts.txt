@@ -1,0 +1,41 @@
+import type { ArgumentsDependent, Dependent, Output, ErrorOf, Own } from 'stepweave'
+import type { ValidationContract } from 'stepweave/validation'
+import { createBuilder, success } from 'stepweave'
+import { defineValidationStepFactory, object, string } from 'stepweave/validation'
+type Primitive = string | number | bigint | boolean | symbol | null | undefined
+type Pair = readonly [Primitive, Primitive]
+type Key<Row> = Row extends Pair ? Row[0] : never
+type Match<Row, V> = Row extends readonly [infer K, infer O] ? [K & V] extends [never] ? never : O : never
+interface Fail<V, K> { unmappedValue: { value: V, expectedValues: readonly K[] } }
+interface Contract extends ValidationContract, ArgumentsDependent, Dependent {
+ params: [first: Pair, ...rest: Pair[]]
+ input: unknown
+ output: Match<this['args'][number], this['currentInput']>
+ failures: Fail<this['currentInput'], Key<this['args'][number]>>
+}
+const lookup = defineValidationStepFactory('lookup',{mode:'sync'}).description('probe').contract<Contract>().failureDocs({unmappedValue:{description:'No match'}}).dependent().implement(({step}) => <const A extends Contract['params']>(...args:A)=>{
+ const expectedValues = Object.freeze(args.map(row=>row[0])) as readonly Key<A[number]>[]
+ return step<A>(({value,success,fail})=>{
+  const row = args.find(row=>Object.is(row[0],value))
+  return row === undefined ? fail('unmappedValue',{value,expectedValues}) : success(row[1] as Parameters<typeof success>[0])
+ })
+}).build()
+const v=createBuilder({lookup,string,object})
+const root=v.lookup(['Y',true],['N',false],['missing',undefined])
+const only=v.input<'Y'>().lookup(['Y',true],['N',false])
+const broad=v.string().lookup(['Y',true],[1,42])
+const numeric=v.input<number>().lookup([0,'a'],[-0,'b'],[NaN,'c'])
+const impossible=v.input<'Z'>().lookup(['Y',true],['N',false])
+const nested=v.object({enabled:root})
+type Eq<A,B>=(<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2)?true:false
+type Check<T extends true>=T
+type R=Check<Eq<Output<typeof root>,boolean|undefined>>
+type Narrow=Check<Eq<Output<typeof only>,true>>
+type Broad=Check<Eq<Output<typeof broad>,true>>
+type Numeric=Check<Eq<Output<typeof numeric>, 'a'|'b'|'c'>>
+type Impossible=Check<Eq<Output<typeof impossible>,never>>
+type N=Check<Eq<Output<typeof nested>,{enabled:boolean|undefined}>>
+type FailType=Check<Eq<ErrorOf<typeof only>[number]['cause'],Own<Fail<'Y','Y'|'N'>>>>
+const pair = ['Y',true] as const
+console.log(root.execute('missing'), only.execute('Y'), numeric.execute(-0), numeric.execute(NaN), nested.execute({enabled:'invalid'}))
+console.log(lookup(pair).run(success('Y')))

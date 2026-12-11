@@ -1,0 +1,1 @@
+Four-digit proleptic Gregorian calendar date YYYY-MM-DD (0000–9999), including leap-year and month-length checks. No timezone conversion, expanded-year, ordinal or week-date support. Preserves the original string and its input type. Compose string() at an unknown-input boundary.

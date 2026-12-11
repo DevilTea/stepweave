@@ -9,18 +9,19 @@ Checks `value >= minimum` using native comparison. Requires an already typed num
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { atLeast, number } from 'stepweave/validation'
 
-const step = atLeast(3)
-const pipeline = createPipeline({ mode: 'sync', steps: [number(), step] })
+const v = createBuilder({ atLeast, number })
+const pipeline = v.number()
+	.atLeast(3)
 const result = pipeline.execute(4)
 ```
 
 ## Factory signature
 
 ```ts
-<const N extends Numeric>(minimum: N & SingleNumericKind<N>): DependentStep<Bound<AtLeastContract, { N: N; }>, "sync">
+<const A extends [minimum: number] | [minimum: bigint]>(...params: A & (0 extends 1 & NumericArgsValid<readonly unknown[] & A> ? never : [NumericArgsValid<readonly unknown[] & A>] extends [never] ? never : [NumericArgsValid<readonly unknown[] & A>] extends [true] ? unknown : never)): DependentStep<AtArgs<AtLeastContract, A>, "sync">
 ```
 
 ## Own failures

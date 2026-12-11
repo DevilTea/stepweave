@@ -3,7 +3,8 @@ import type { ErrorOf, Input, Output, Own, Result } from './index'
 import type { Issues } from './validation'
 import type { Primitive } from './validation/primitives/shared'
 import { expect, it } from 'vitest'
-import { createBuilder, createPipeline, failure, success } from './index'
+import { createBuilder, failure, success } from './index'
+import { createPipeline } from './internal/pipeline'
 import { array, defined, literal, minLength, nonNull, nonNullish, number, object, oneOf, union } from './validation'
 
 type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false

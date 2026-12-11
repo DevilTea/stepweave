@@ -1,0 +1,1 @@
+Bare IPv4 or IPv6 address text, optionally restricted to version 4 or 6. IPv4 forbids leading zeros; IPv6 permits one compression marker and an embedded IPv4 tail. No zones, brackets, CIDR, ports, reachability or canonical notation requirement. Preserves input type and text. Invalid version configuration throws TypeError.

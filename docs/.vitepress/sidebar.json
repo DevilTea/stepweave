@@ -3,8 +3,83 @@
     "text": "steps",
     "items": [
       {
+        "text": "collection",
+        "items": [
+          {
+            "text": "filter",
+            "link": "/reference/steps/collection/filter"
+          },
+          {
+            "text": "mapValues",
+            "link": "/reference/steps/collection/mapValues"
+          },
+          {
+            "text": "slice",
+            "link": "/reference/steps/collection/slice"
+          },
+          {
+            "text": "toArray",
+            "link": "/reference/steps/collection/toArray"
+          },
+          {
+            "text": "toEntries",
+            "link": "/reference/steps/collection/toEntries"
+          },
+          {
+            "text": "toKeys",
+            "link": "/reference/steps/collection/toKeys"
+          },
+          {
+            "text": "toSorted",
+            "link": "/reference/steps/collection/toSorted"
+          },
+          {
+            "text": "toValues",
+            "link": "/reference/steps/collection/toValues"
+          }
+        ]
+      },
+      {
+        "text": "conversion",
+        "items": [
+          {
+            "text": "toBoolean",
+            "link": "/reference/steps/conversion/toBoolean"
+          },
+          {
+            "text": "toDate",
+            "link": "/reference/steps/conversion/toDate"
+          }
+        ]
+      },
+      {
+        "text": "measurement",
+        "items": [
+          {
+            "text": "toLength",
+            "link": "/reference/steps/measurement/toLength"
+          },
+          {
+            "text": "toSize",
+            "link": "/reference/steps/measurement/toSize"
+          }
+        ]
+      },
+      {
         "text": "text",
         "items": [
+          {
+            "text": "normalize",
+            "link": "/reference/steps/text/normalize"
+          },
+          {
+            "text": "split",
+            "link": "/reference/steps/text/split"
+          },
+          {
+            "text": "toLowercase",
+            "link": "/reference/steps/text/toLowercase"
+          },
           {
             "text": "toUppercase",
             "link": "/reference/steps/text/toUppercase"
@@ -12,6 +87,14 @@
           {
             "text": "trim",
             "link": "/reference/steps/text/trim"
+          },
+          {
+            "text": "trimEnd",
+            "link": "/reference/steps/text/trimEnd"
+          },
+          {
+            "text": "trimStart",
+            "link": "/reference/steps/text/trimStart"
           }
         ]
       }
@@ -20,6 +103,184 @@
   {
     "text": "validation",
     "items": [
+      {
+        "text": "collection",
+        "items": [
+          {
+            "text": "mapItems",
+            "link": "/reference/validation/collection/mapItems"
+          },
+          {
+            "text": "mapKeys",
+            "link": "/reference/validation/collection/mapKeys"
+          }
+        ]
+      },
+      {
+        "text": "conversion",
+        "items": [
+          {
+            "text": "lookup",
+            "link": "/reference/validation/conversion/lookup"
+          },
+          {
+            "text": "parseBigint",
+            "link": "/reference/validation/conversion/parseBigint"
+          },
+          {
+            "text": "parseBoolean",
+            "link": "/reference/validation/conversion/parseBoolean"
+          },
+          {
+            "text": "parseNumber",
+            "link": "/reference/validation/conversion/parseNumber"
+          },
+          {
+            "text": "toBigint",
+            "link": "/reference/validation/conversion/toBigint"
+          },
+          {
+            "text": "toNumber",
+            "link": "/reference/validation/conversion/toNumber"
+          },
+          {
+            "text": "toSafeNumber",
+            "link": "/reference/validation/conversion/toSafeNumber"
+          },
+          {
+            "text": "toString",
+            "link": "/reference/validation/conversion/toString"
+          }
+        ]
+      },
+      {
+        "text": "date",
+        "items": [
+          {
+            "text": "after",
+            "link": "/reference/validation/date/after"
+          },
+          {
+            "text": "before",
+            "link": "/reference/validation/date/before"
+          },
+          {
+            "text": "date",
+            "link": "/reference/validation/date/date"
+          }
+        ]
+      },
+      {
+        "text": "format",
+        "items": [
+          {
+            "text": "base64",
+            "link": "/reference/validation/format/base64"
+          },
+          {
+            "text": "base64Url",
+            "link": "/reference/validation/format/base64Url"
+          },
+          {
+            "text": "cuid2",
+            "link": "/reference/validation/format/cuid2"
+          },
+          {
+            "text": "email",
+            "link": "/reference/validation/format/email"
+          },
+          {
+            "text": "emoji",
+            "link": "/reference/validation/format/emoji"
+          },
+          {
+            "text": "hex",
+            "link": "/reference/validation/format/hex"
+          },
+          {
+            "text": "hostname",
+            "link": "/reference/validation/format/hostname"
+          },
+          {
+            "text": "ip",
+            "link": "/reference/validation/format/ip"
+          },
+          {
+            "text": "isoDate",
+            "link": "/reference/validation/format/isoDate"
+          },
+          {
+            "text": "isoDateTime",
+            "link": "/reference/validation/format/isoDateTime"
+          },
+          {
+            "text": "isoTime",
+            "link": "/reference/validation/format/isoTime"
+          },
+          {
+            "text": "jwtFormat",
+            "link": "/reference/validation/format/jwtFormat"
+          },
+          {
+            "text": "mac",
+            "link": "/reference/validation/format/mac"
+          },
+          {
+            "text": "mimeType",
+            "link": "/reference/validation/format/mimeType"
+          },
+          {
+            "text": "nanoid",
+            "link": "/reference/validation/format/nanoid"
+          },
+          {
+            "text": "ulid",
+            "link": "/reference/validation/format/ulid"
+          },
+          {
+            "text": "url",
+            "link": "/reference/validation/format/url"
+          },
+          {
+            "text": "uuid",
+            "link": "/reference/validation/format/uuid"
+          }
+        ]
+      },
+      {
+        "text": "instances",
+        "items": [
+          {
+            "text": "blob",
+            "link": "/reference/validation/instances/blob"
+          },
+          {
+            "text": "file",
+            "link": "/reference/validation/instances/file"
+          },
+          {
+            "text": "instance",
+            "link": "/reference/validation/instances/instance"
+          }
+        ]
+      },
+      {
+        "text": "json",
+        "items": [
+          {
+            "text": "json",
+            "link": "/reference/validation/json/json"
+          },
+          {
+            "text": "parseJSON",
+            "link": "/reference/validation/json/parseJSON"
+          },
+          {
+            "text": "stringifyJSON",
+            "link": "/reference/validation/json/stringifyJSON"
+          }
+        ]
+      },
       {
         "text": "length",
         "items": [
@@ -109,6 +370,19 @@
         ]
       },
       {
+        "text": "other",
+        "items": [
+          {
+            "text": "refine",
+            "link": "/reference/validation/other/refine"
+          },
+          {
+            "text": "refineAsync",
+            "link": "/reference/validation/other/refineAsync"
+          }
+        ]
+      },
+      {
         "text": "primitives",
         "items": [
           {
@@ -156,6 +430,10 @@
             "link": "/reference/validation/primitives/symbol"
           },
           {
+            "text": "templateLiteral",
+            "link": "/reference/validation/primitives/templateLiteral"
+          },
+          {
             "text": "unknown",
             "link": "/reference/validation/primitives/unknown"
           }
@@ -186,6 +464,14 @@
             "link": "/reference/validation/structures/array"
           },
           {
+            "text": "intersection",
+            "link": "/reference/validation/structures/intersection"
+          },
+          {
+            "text": "looseObject",
+            "link": "/reference/validation/structures/looseObject"
+          },
+          {
             "text": "map",
             "link": "/reference/validation/structures/map"
           },
@@ -202,12 +488,20 @@
             "link": "/reference/validation/structures/set"
           },
           {
+            "text": "strictObject",
+            "link": "/reference/validation/structures/strictObject"
+          },
+          {
             "text": "tuple",
             "link": "/reference/validation/structures/tuple"
           },
           {
             "text": "union",
             "link": "/reference/validation/structures/union"
+          },
+          {
+            "text": "variant",
+            "link": "/reference/validation/structures/variant"
           }
         ]
       },

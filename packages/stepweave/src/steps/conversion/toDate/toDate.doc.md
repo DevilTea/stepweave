@@ -1,0 +1,1 @@
+Native new Date(value) for string or number (epoch milliseconds). Invalid Date is a successful native conversion; compose date() for validity. Host-dependent string parsing, calendar normalization, timezone rules and TimeClip apply.

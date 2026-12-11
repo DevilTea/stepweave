@@ -1,8 +1,7 @@
 import type { ErrorOf, Pipeline, Step } from '../index'
 import type { DependentView } from '../internal/core'
 import type { Issues } from '../validation-authoring'
-import { requireOwnedStep } from '../internal/core'
-import { isOwnedPipeline } from '../internal/pipeline'
+import { isOwnedPipeline, requireOwnedStep } from '../internal/core'
 
 export type ValidationChild<O = unknown, C = unknown> = Step<unknown, O, Issues<C>> | Pipeline<unknown, O, Issues<C>, 'sync'> | DependentView<unknown, O, Issues<C>, 'sync'>
 export type ChildStep<S> = S extends Pipeline<infer I, infer O, infer E, infer M> ? Step<I, O, E, M> : S extends DependentView<unknown, unknown, Issues<unknown>, 'sync'> ? ReturnType<S['forInput']> : S

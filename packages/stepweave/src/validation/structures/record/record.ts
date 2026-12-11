@@ -1,13 +1,12 @@
-import type { Bound, Configured, ErrorOf, Generic, Output, Step } from '../../../index'
+import type { ArgumentsDependent, Output, Step } from '../../../index'
 import type { EvidenceOf } from '../../../internal/core'
-import type { FluentOverride, Next } from '../../../internal/pipeline'
 import type { Policy } from '../../../internal/visit'
 import type { Issues, ValidationContract } from '../../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
 import type { Marker } from '../shared'
 import { failure } from '../../../index'
-import { visitIndexed } from '../../../internal/visit'
-import { createValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
+import { requirePolicy, visitIndexed } from '../../../internal/visit'
+import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
 import { claim, pair } from '../shared'
 
@@ -29,16 +28,17 @@ type RecordOutput<K, V> = Record<Extract<K, PropertyKey>, V>
 interface DuplicateRecordKey<K> { value: object, firstKey: PropertyKey, key: PropertyKey, transformedKey: K, canonicalKey: string | symbol, firstIndex: number, index: number }
 interface RecordFailures<K> { notObject: { value: unknown }, missingKey: { key: PropertyKey }, duplicateTransformedKey: DuplicateRecordKey<K> }
 interface RecordEvidence { readonly kind: 'stepweave.validation/record-required-keys', readonly members: readonly (string | symbol)[] }
-interface RecordContract extends ValidationContract, Generic<{ K: unknown, V: unknown, C: unknown }> {
+type ShapeOutput<S extends RecordShape> = RecordOutput<KeyOf<S>, ChildOutput<S['value']>>
+type RecordChildren<S extends RecordShape> = PairKids<KeyOf<S>, ChildOutput<S['value']>, Cause<S['key' | 'value']>>
+interface RecordContract extends ValidationContract, ArgumentsDependent {
+	params: [shape: RecordShape, policy?: Policy]
+	readonly argsValid: [Witness<Extract<this['args'][0], RecordShape>>] extends [never] ? false : true
 	input: unknown
-	output: RecordOutput<this['generics']['K'], this['generics']['V']>
+	output: ShapeOutput<Extract<this['args'][0], RecordShape>>
 	readonly evidence: RecordEvidence
-	failures: RecordFailures<this['generics']['K']>
-	children: PairKids<this['generics']['K'], this['generics']['V'], this['generics']['C']>
-	factory: <const S extends RecordShape>(shape: S & Witness<S>, policy?: Policy) => RecordStep<S>
+	failures: RecordFailures<KeyOf<Extract<this['args'][0], RecordShape>>>
+	children: RecordChildren<Extract<this['args'][0], RecordShape>>
 }
-type RecordStep<S extends RecordShape> = Configured<Bound<RecordContract, { K: Extract<ChildOutput<S['key']>, PropertyKey>, V: ChildOutput<S['value']>, C: Cause<S['key'] | S['value']> }>, 'sync'>
-interface RecordFluent extends FluentOverride { method: <const S extends RecordShape>(shape: S & Witness<S>, policy?: Policy) => Next<this, Output<RecordStep<S>>, ErrorOf<RecordStep<S>>, RecordEvidence> }
 function canonicalKey(key: PropertyKey): string | symbol {
 	if (typeof key !== 'string' && typeof key !== 'symbol' && typeof key !== 'number')
 		throw new TypeError('Invalid record key')
@@ -49,11 +49,14 @@ function keyIssue<C>(source: PropertyKey, issues: Issues<C>): Issues<C> {
 	const annotate = (i: typeof first) => ({ ...i, provenance: [{ kind: 'record-key' as const }, ...(i.provenance ?? [])] })
 	return [annotate(first), ...rest.map(annotate)]
 }
-export const record = /* @__PURE__ */ createValidationStepFactory('record', { mode: 'sync' })
+export const record = /* @__PURE__ */ defineValidationStepFactory('record', { mode: 'sync' })
 	.description('Validate record keys and values')
-	.interfaces<RecordContract>()
-	.failures({ notObject: { description: 'Expected a non-array object' }, missingKey: { description: 'Missing record key' }, duplicateTransformedKey: { description: 'Duplicate transformed record key' } })
-	.implement(({ step }) => <const S extends RecordShape>(shape: S, policy: Policy = 'fail-fast') => {
+	.contract<RecordContract>()
+	.failureDocs({ notObject: { description: 'Expected a non-array object' }, missingKey: { description: 'Missing record key' }, duplicateTransformedKey: { description: 'Duplicate transformed record key' } })
+	.implement(({ step }) => <const A extends RecordContract['params']>(...args: A) => {
+		const [shape, policy = 'fail-fast'] = args
+		requirePolicy(policy)
+		type S = A[0]
 		type K = Extract<ChildOutput<S['key']>, PropertyKey>
 		type V = ChildOutput<S['value']>
 		type C = Cause<S['key'] | S['value']>
@@ -69,7 +72,7 @@ export const record = /* @__PURE__ */ createValidationStepFactory('record', { mo
 			destinations.add(canonicalKey(members[index]!))
 		}
 		const requiredKeys = Object.freeze([...destinations])
-		return step<{ K: K, V: V, C: C }>({ evidence: Object.freeze({ kind: 'stepweave.validation/record-required-keys', members: requiredKeys }), children: { key: keyChild, value: normalizeValidationChild(shape.value) } as PairKids<K, V, C>, execute: ({ value, success, fail, failWith, children }) => {
+		return step<A>({ evidence: Object.freeze({ kind: 'stepweave.validation/record-required-keys', members: requiredKeys }), children: { key: keyChild, value: normalizeValidationChild(shape.value) } as PairKids<K, V, C>, execute: ({ value, success, fail, failWith, children }) => {
 			if (typeof value !== 'object' || value === null || Array.isArray(value))
 				return fail('notObject', { value })
 			const keys = Reflect.ownKeys(value)
@@ -112,5 +115,4 @@ export const record = /* @__PURE__ */ createValidationStepFactory('record', { mo
 			return missing.ok ? success(out) : failWith(flattenIssues(missing.error))
 		} })
 	})
-	.fluent<RecordFluent>()
-	.done()
+	.build()

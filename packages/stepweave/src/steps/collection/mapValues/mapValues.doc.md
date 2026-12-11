@@ -1,0 +1,1 @@
+Maps values of a typed readonly Map, leaving keys unchanged. Callback receives value, key, index and original receiver. Entries are snapshotted before callbacks. Returns a fresh mutable Map, with no own failures. Callback exceptions propagate; Promise values are not awaited.

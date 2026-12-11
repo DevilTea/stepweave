@@ -9,11 +9,12 @@ Accepts finite primitive numbers (including fractions, signed zero and subnormal
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { finite, number } from 'stepweave/validation'
 
-const step = finite()
-const pipeline = createPipeline({ mode: 'sync', steps: [number(), step] })
+const v = createBuilder({ finite, number })
+const pipeline = v.number()
+	.finite()
 const result = pipeline.execute(1.5)
 ```
 

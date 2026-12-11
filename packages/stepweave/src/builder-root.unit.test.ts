@@ -1,7 +1,8 @@
 /* eslint-disable style/newline-per-chained-call -- Keep negative type contracts on their asserted line. */
 import type { Builder, Context, Mode, Registry, Result } from './index'
 import { expect, it } from 'vitest'
-import { createBuilder, createStepFactory, success, transform, transformAsync } from './index'
+import { createBuilder, defineStepFactory, success } from './index'
+import { transform, transformAsync } from './internal/inline'
 import { trim } from './steps'
 import { array, literal, minLength, object, string } from './validation'
 
@@ -63,14 +64,14 @@ it('reusable registry roots, first Step and explicit input share the pipeline co
 
 it('sync and async modes share immutable registration; configure only on invocation', async () => {
 	let configured = 0
-	const lookup = createStepFactory('lookup', { mode: 'async' })
+	const lookup = defineStepFactory('lookup', { mode: 'async' })
 		.description('Lookup')
-		.interfaces<{ input: string, output: number }>()
+		.contract<{ input: string, output: number }>()
 		.implement(({ step }) => () => {
 			configured++
 			return step(async ({ value, success }) => success(value.length))
 		})
-		.done()
+		.build()
 	const v = createBuilder({ string }).register({ lookup })
 	const a = v.async()
 	expect(configured).toBe(0)

@@ -82,7 +82,7 @@ try {
 	}
 	compile(...snippets)
 	// Contextual inference uses stricter consumer options to discriminate sparse array types.
-	for (const name of ['collection-evidence', 'custom-evidence', 'native-collections']) {
+	for (const name of ['collection-evidence', 'custom-evidence', 'native-collections', 'fluent-only', 'argument-contract', 'text-transform', 'date-validation', 'instance-validation', 'json-validation', 'primitive-conversion', 'value-lookup', 'template-literal', 'object-policy', 'variant', 'intersection', 'collection-projection', 'callback-collection', 'pattern-format', 'parsed-format', 'remaining-format', 'core-mappings']) {
 		const file = `${name}.mts`
 		copyFileSync(join(directory, 'test/consumers', file), join(work, file))
 		if (!runtimeOnly)
@@ -90,13 +90,29 @@ try {
 		run(process.execPath, [file])
 	}
 
+	// Platform-specific declarations must not impose DOM or Node ambient dependencies.
+	if (!runtimeOnly) {
+		copyFileSync(join(directory, 'test/consumers/no-platform-types.mts'), join(work, 'no-platform-types.mts'))
+		const compilerOptions = { strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, target: 'es2022', module: 'nodenext' }
+		const typeRoots = [join(require.resolve('@types/node/package.json'), '../..')]
+		for (const [name, lib, types, files] of [
+			['bare', ['es2022'], [], ['no-platform-types.mts']],
+			['dom', ['es2022', 'dom'], [], ['instance-validation.mts']],
+			['node', ['es2022'], ['node'], ['instance-validation.mts']],
+		]) {
+			const config = `platform-${name}.json`
+			writeFileSync(join(work, config), JSON.stringify({ compilerOptions: { ...compilerOptions, lib, types, typeRoots }, files }))
+			run(process.execPath, [tsc, '-p', config])
+		}
+	}
+
 	process.stdout.write(`Verified ${examples.length} documentation examples against exact tarball.\n`)
 
 	writeFileSync(join(work, 'core.mts'), `
-import {createBuilder, createPipeline, success, type Result, type Step, type Input, type Output, type ErrorOf} from 'stepweave'
+import {createBuilder, success, type Result, type Step, type Input, type Output, type ErrorOf} from 'stepweave'
 import {trim} from 'stepweave/steps'
 import {defined, nonNull, nonNullish, oneOf, string, literal, object, array, union, minLength, maxLength, length, minSize, maxSize, size, empty, notEmpty, includes, has, hasValue, startsWith, endsWith, matches, number, bigint, boolean, symbol, never, unknown, atLeast, atMost, greaterThan, lessThan, finite, integer, safeInteger, isNaN, multipleOf, type Issues} from 'stepweave/validation'
-const p=createPipeline({mode:'sync',steps:[string(),trim(),minLength(2)]})
+const p=createBuilder({string,trim,minLength}).string().trim().minLength(2)
 const q=createBuilder().input<readonly [1,2]>().use(minLength(2))
 const s:Result<readonly [1,2],unknown>=q.execute([1,2])
 const o=object({name: string(), items:array(literal(2)), kind:union([literal('a'),literal('b')])})
@@ -248,7 +264,7 @@ atLeast(3 as number|bigint)
 // @ts-expect-error ambiguous spread
 atLeast(...([3] as [number]|[bigint]))
 // @ts-expect-error mismatched tuple
-createPipeline({mode:'sync',steps:[bigint(),atLeast(3)]})
+createBuilder({bigint,atLeast}).bigint().atLeast(3)
 const atMostDirect=atMost(3).run(success(2 as const))
 const atMostBig=atMost(3n).run(success(4n as const))
 const atMostFluent=numeric.input<2>().atMost(3)
@@ -269,7 +285,7 @@ atMost(3 as number|bigint)
 // @ts-expect-error ambiguous spread
 atMost(...([3] as [number]|[bigint]))
 // @ts-expect-error mismatched tuple
-createPipeline({mode:'sync',steps:[bigint(),atMost(3)]})
+createBuilder({bigint,atMost}).bigint().atMost(3)
 const greaterThanDirect=greaterThan(3).run(success(2 as const))
 const greaterThanBig=greaterThan(3n).run(success(4n as const))
 const greaterThanFluent=numeric.input<2>().greaterThan(3)
@@ -290,7 +306,7 @@ greaterThan(3 as number|bigint)
 // @ts-expect-error ambiguous spread
 greaterThan(...([3] as [number]|[bigint]))
 // @ts-expect-error mismatched tuple
-createPipeline({mode:'sync',steps:[bigint(),greaterThan(3)]})
+createBuilder({bigint,greaterThan}).bigint().greaterThan(3)
 const lessThanDirect=lessThan(3).run(success(2 as const))
 const lessThanBig=lessThan(3n).run(success(4n as const))
 const lessThanFluent=numeric.input<2>().lessThan(3)
@@ -311,7 +327,7 @@ lessThan(3 as number|bigint)
 // @ts-expect-error ambiguous spread
 lessThan(...([3] as [number]|[bigint]))
 // @ts-expect-error mismatched tuple
-createPipeline({mode:'sync',steps:[bigint(),lessThan(3)]})
+createBuilder({bigint,lessThan}).bigint().lessThan(3)
 const finiteDirect=finite().run(success(2 as const))
 const finiteFluent=numeric.input<2>().finite()
 type _FiniteDirect=Check<Eq<typeof finiteDirect,Result<2,Issues<{readonly code:'notFinite',readonly payload:{value:2}}>>>>
@@ -358,7 +374,7 @@ type _MultipleBigFluent=Check<Eq<ReturnType<typeof multipleBigFluent.execute>,ty
 const brand=6 as number&{readonly brand:unique symbol}
 const brandedMultiple=multipleOf(3 as 3|5).run(success(brand))
 type _MultipleBrand=Check<Eq<typeof brandedMultiple,Result<typeof brand,Issues<MultipleCause<typeof brand,3|5>>>>>
-const multiplePipeline=createPipeline({mode:'sync',steps:[number(),multipleOf(0.1)]})
+const multiplePipeline=createBuilder({number,multipleOf}).number().multipleOf(0.1)
 // @ts-expect-error mismatched numeric kind
 multipleOf(3n).run(success(2))
 // @ts-expect-error mismatched fluent kind
@@ -372,7 +388,7 @@ multipleOf(3 as number|bigint)
 // @ts-expect-error ambiguous spread
 multipleOf(...([3] as [number]|[bigint]))
 // @ts-expect-error mismatched tuple
-createPipeline({mode:'sync',steps:[bigint(),multipleOf(3)]})
+createBuilder({bigint,multipleOf}).bigint().multipleOf(3)
 // @ts-expect-error mismatched fluent use
 numeric.input<number>().use(multipleOf(3n))
 void multiplePipeline
@@ -385,7 +401,7 @@ fluent.input().literal(1).minLength(2)
 import {fromFactory} from 'stepweave'
 void [f,g,fake,fromFactory]
 // @ts-expect-error invalid downstream contract
-createPipeline({mode:'sync',steps:[literal(1),trim()]})
+createBuilder({literal,trim}).literal(1).trim()
 // @ts-expect-error async helper is unavailable
 createBuilder().input<string>().transformAsync(async x=>x)
 // @ts-expect-error no public internal imports
@@ -395,11 +411,11 @@ void [p,s,v]
 	compile('core.mts')
 	writeFileSync(join(work, 'smoke.mjs'), `
 import assert from 'node:assert/strict'
-import { createBuilder, createPipeline, success, transformToResult } from 'stepweave'
+import { createBuilder, success } from 'stepweave'
 import { trim } from 'stepweave/steps'
 import { defined, nonNull, nonNullish, oneOf, string, minLength, object, literal, union, array, tuple, number, multipleOf, empty, notEmpty, size, includes, has, hasValue, startsWith, endsWith, matches } from 'stepweave/validation'
 import { toStandardSchema } from 'stepweave/standard-schema'
-const p=createPipeline({mode:'sync',steps:[string(),trim(),minLength(2)]})
+const p=createBuilder({string,trim,minLength}).string().trim().minLength(2)
 assert.deepEqual(p.execute(' ok '),success('ok'))
 assert.deepEqual(object({kind:union([literal('a'),literal('b')])}).run(success({kind:'b'})),success({kind:'b'}))
 assert.deepEqual(toStandardSchema(p, i=>i.cause.code)['~standard'].validate('x'),{issues:[{message:'notMinLength',path:[]}]})
@@ -448,7 +464,7 @@ assert.equal(has('key').run(success(new Map([['key',undefined]]))).ok,true)
 assert.equal(hasValue(NaN).run(success(new Map([['key',NaN]]))).ok,true)
 assert.equal(startsWith('a',1).run(success('ba')).ok,true)
 assert.equal(endsWith('a',1).run(success('ab')).ok,true)
-const numericPipeline=createPipeline({mode:'sync',steps:[number(),multipleOf(0.1)]})
+const numericPipeline=createBuilder({number,multipleOf}).number().multipleOf(0.1)
 assert.deepEqual(numericPipeline.execute(0.3),success(0.3))
 assert.deepEqual(numericPipeline.execute(0.1+0.2),{ok:false,error:[{path:[],cause:{code:'notMultipleOf',payload:{value:0.30000000000000004,divisor:0.1}}}]})
 assert.equal(multipleOf(3).run(success(1e16)).ok,false)
@@ -463,35 +479,66 @@ assert.throws(()=>multipleOf(0n),TypeError)
 assert.throws(()=>multipleOf(Infinity),TypeError)
 assert.deepEqual(createBuilder({multipleOf}).input().use(number()).multipleOf(0.1).execute(0.3),success(0.3))
 const owned=string()
-assert.throws(()=>createPipeline({mode:'sync',steps:[{...owned}]}),/unowned configured Step/)
+assert.throws(()=>createBuilder().use({...owned}),/unowned configured Step/)
 assert.throws(()=>array({...owned}),/unowned configured Step/)
 const {string:foreignString,literal:foreignLiteral}=await import('./foreign-dist/validation.mjs')
-assert.throws(()=>createPipeline({mode:'sync',steps:[foreignString()]}),/unowned configured Step/)
+assert.throws(()=>createBuilder().use(foreignString()),/unowned configured Step/)
 assert.throws(()=>array(foreignString()),/unowned configured Step/)
 assert.throws(()=>array(foreignLiteral(1)),/unowned configured Step/)
-const {createPipeline:foreignPipeline}=await import('./foreign-dist/index.mjs')
+const {createBuilder:foreignBuilder}=await import('./foreign-dist/index.mjs')
 const tupleBuilder=createBuilder({tuple,number,literal,array})
 const tupleHead=tupleBuilder.tuple([tupleBuilder.literal(1),tupleBuilder.literal(2)])
 const tuplePipeline=tupleBuilder.tuple([{spread:tupleHead,take:2},{spread:tupleBuilder.array(tupleBuilder.number()),take:'rest'},tupleBuilder.literal(3)])
 assert.deepEqual(tuplePipeline.execute([1,2,4,5,3]),success([1,2,4,5,3]))
 assert.deepEqual(toStandardSchema(tuplePipeline,i=>i.cause.code)['~standard'].validate([1,2,'bad',3]),{issues:[{message:'notNumber',path:[2]}]})
-const foreignChild=foreignPipeline({mode:'sync',steps:[foreignString()]})
+const foreignChild=foreignBuilder({foreignString}).foreignString()
 assert.throws(()=>array(foreignChild),/unowned configured Step/)
 assert.throws(()=>tuple([foreignChild]),/unowned configured Step/)
-assert.deepEqual(createPipeline({mode:'sync',steps:[transformToResult(x=>foreignString().run(success(x)))]}).execute('x'),success('x'))
+assert.deepEqual(createBuilder().transformToResult(x=>foreignString().run(success(x))).execute('x'),success('x'))
 assert.equal('getOperationIdentity' in await import('stepweave'),false)
 assert.equal('fromFactory' in await import('stepweave'),false)
+for(const name of ['createPipeline','createStepFactory','transform','transformAsync','transformToResult','transformToResultAsync','recover','recoverAsync','recoverToResult','recoverToResultAsync','handleResult','handleResultAsync']) assert.equal(name in await import('stepweave'),false)
 await assert.rejects(import('stepweave/internal/core'),{code:'ERR_PACKAGE_PATH_NOT_EXPORTED'})
 `)
 	cpSync(join(work, 'node_modules/stepweave/dist'), join(work, 'foreign-dist'), { recursive: true })
 	run(process.execPath, ['smoke.mjs'])
 	if (!runtimeOnly) {
-		const inlineBundle = await bundle('inline-bundle.mjs', 'import {createPipeline,transform} from \'stepweave\'; export const p=createPipeline({mode:\'sync\',steps:[transform(x=>x+1)]})')
+		const inlineBundle = await bundle('inline-bundle.mjs', 'import {createBuilder} from \'stepweave\'; export const p=createBuilder().input().transform(x=>x+1)')
 		assert.match(inlineBundle, /transform/)
-		assert.doesNotMatch(inlineBundle, /handleResultAsync|notArray|notText|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|notIncludes|notHas|notStartsWith|notEndsWith|notMatches|Pattern matching|Accept any value/)
-		const validationBundle = await bundle('validation-bundle.mjs', 'import {createPipeline} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createPipeline({mode:\'sync\',steps:[string()]})')
+		assert.doesNotMatch(inlineBundle, /notArray|notText|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|notIncludes|notHas|notStartsWith|notEndsWith|notMatches|Pattern matching|Accept any value/)
+		const validationBundle = await bundle('validation-bundle.mjs', 'import {createBuilder} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createBuilder({string}).string()')
 		assert.match(validationBundle, /notText/)
-		assert.doesNotMatch(validationBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|notIncludes|notHas|notStartsWith|notEndsWith|notMatches|Pattern matching|Accept any value|handleResultAsync/)
+		assert.doesNotMatch(validationBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|notIncludes|notHas|notStartsWith|notEndsWith|notMatches|Pattern matching|Accept any value/)
+		const objectBundle = await bundle('object-bundle.mjs', 'import {object,string} from \'stepweave/validation\'; export const step=object({name:string()})')
+		assert.match(objectBundle, /missingKey/)
+		assert.doesNotMatch(objectBundle, /unexpectedKeys|preserve undeclared own values|reject undeclared own keys/)
+		const strictBundle = await bundle('strict-object-bundle.mjs', 'import {strictObject,string} from \'stepweave/validation\'; export const step=strictObject({name:string()})')
+		assert.match(strictBundle, /unexpectedKeys/)
+		assert.doesNotMatch(strictBundle, /preserve undeclared own values/)
+		const looseBundle = await bundle('loose-object-bundle.mjs', 'import {looseObject,string} from \'stepweave/validation\'; export const step=looseObject({name:string()})')
+		assert.match(looseBundle, /preserve undeclared own values/)
+		assert.doesNotMatch(looseBundle, /unexpectedKeys|reject undeclared own keys/)
+		const variantBundle = await bundle('variant-bundle.mjs', 'import {variant,literal} from \'stepweave/validation\'; export const step=variant(\'kind\',[\'a\',literal(\'a\')])')
+		assert.match(variantBundle, /invalidDiscriminator/)
+		assert.doesNotMatch(variantBundle, /unmappedValue/)
+		const variantLookupBundle = await bundle('variant-lookup-bundle.mjs', 'import {lookup} from \'stepweave/validation\'; export const step=lookup([1,2])')
+		assert.match(variantLookupBundle, /unmappedValue/)
+		assert.doesNotMatch(variantLookupBundle, /invalidDiscriminator/)
+		const intersectionBundle = await bundle('intersection-bundle.mjs', 'import {intersection,literal} from \'stepweave/validation\'; export const step=intersection([literal(1),literal(1)])')
+		assert.match(intersectionBundle, /conflictingOutputs/)
+		assert.doesNotMatch(intersectionBundle, /invalidDiscriminator|unmappedValue/)
+		assert.doesNotMatch(objectBundle, /conflictingOutputs/)
+		assert.doesNotMatch(variantBundle, /conflictingOutputs/)
+		const base64Bundle = await bundle('base64-bundle.mjs', 'import {base64} from \'stepweave/validation\'; export const step=base64()')
+		assert.match(base64Bundle, /notBase64/)
+		assert.doesNotMatch(base64Bundle, /notBase64Url|notHex|notUuid|notMac|notHostname|notCuid2|notUlid|notNanoid/)
+		const hostnameBundle = await bundle('hostname-bundle.mjs', 'import {hostname} from \'stepweave/validation\'; export const step=hostname()')
+		assert.match(hostnameBundle, /notHostname/)
+		assert.doesNotMatch(hostnameBundle, /notBase64|notHex|notUuid|notMac|notCuid2|notUlid|notNanoid/)
+		assert.doesNotMatch(validationBundle, /notBase64|notHex|notUuid|notMac|notHostname|notCuid2|notUlid|notNanoid/)
+		const projectionBundle = await bundle('projection-bundle.mjs', 'import {toKeys} from \'stepweave/steps\'; export const step=toKeys()')
+		assert.match(projectionBundle, /Collect native collection keys/)
+		assert.doesNotMatch(projectionBundle, /Collect native collection (entries|values)|Collect a finite synchronous iterable|Slice a string or array/)
 		const registryBundle = await bundle('registry-bundle.mjs', 'import {createBuilder} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createBuilder({string}).input().string()')
 		assert.match(registryBundle, /notText/)
 		assert.doesNotMatch(registryBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|notIncludes|notHas|notStartsWith|notEndsWith|notMatches|Pattern matching|Accept any value/)
@@ -518,10 +565,10 @@ await assert.rejects(import('stepweave/internal/core'),{code:'ERR_PACKAGE_PATH_N
 	install()
 	writeFileSync(join(work, 'schema.mts'), `
 import type {StandardSchemaV1} from '@standard-schema/spec'
-import {createPipeline} from 'stepweave'
+import {createBuilder} from 'stepweave'
 import {string, minLength} from 'stepweave/validation'
 import {toStandardSchema} from 'stepweave/standard-schema'
-const pipeline=createPipeline({mode:'sync',steps:[string(),minLength(2)]})
+const pipeline=createBuilder({string,minLength}).string().minLength(2)
 const schema=toStandardSchema(pipeline, issue=>issue.cause.code)
 const standard:StandardSchemaV1<unknown,string>=schema
 const exact:StandardSchemaV1.Result<string>=schema['~standard'].validate(1)

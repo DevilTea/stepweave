@@ -1,0 +1,1 @@
+Lowercase ASCII letter followed by lowercase alphanumeric characters, total length 2–32. This bounded format profile is not a guarantee of generator origin or all possible generator settings. Preserves the original string and its input type. Compose string() at an unknown-input boundary.

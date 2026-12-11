@@ -1,0 +1,202 @@
+import assert from 'node:assert/strict'
+import { Buffer } from 'node:buffer'
+import { canonicalBase64 } from '../../packages/stepweave/src/validation/format/base64-shared.ts'
+import { performance } from 'node:perf_hooks'
+
+const VS16 = String.raw`\u{FE0F}`
+const ZWJ = String.raw`\u{200D}`
+const COMBINING_KEYCAP = String.raw`\u{20E3}`
+const TAG_SPEC = String.raw`[\u{E0020}-\u{E007E}]`
+const TAG_TERM = String.raw`\u{E007F}`
+const KEYCAP_BASE = String.raw`[#*0-9]`
+const EMOJI = String.raw`\p{Emoji}`
+const EMOJI_PRESENTATION = String.raw`\p{Emoji_Presentation}`
+const EMOJI_COMPONENT = String.raw`\p{Emoji_Component}`
+const EMOJI_MODIFIER = String.raw`\p{Emoji_Modifier}`
+const EMOJI_MODIFIER_BASE = String.raw`\p{Emoji_Modifier_Base}`
+const REGIONAL_INDICATOR = String.raw`\p{RI}`
+
+/** ED-14c emoji_keycap_sequence. */
+const keycapSequence = `${KEYCAP_BASE}${VS16}${COMBINING_KEYCAP}`
+/** ED-14 emoji_flag_sequence: exactly two regional indicators. */
+const flagSequence = `${REGIONAL_INDICATOR}{2}`
+/** ED-13 emoji_modifier_sequence: a base and a skin tone, with no VS16 between them. */
+const modifierSequence = `${EMOJI_MODIFIER_BASE}${EMOJI_MODIFIER}`
+/**
+ * ED-9a emoji_presentation_sequence: an emoji character made emoji-presenting by
+ * VS16, narrowed by departure 2 below — the base may not be an `Emoji_Component`
+ * unless it is a keycap base.
+ */
+const presentationSequence = `(?:${KEYCAP_BASE}|(?!${EMOJI_COMPONENT})${EMOJI})${VS16}`
+
+// ED-15a emoji_zwj_element, narrowed by departures 1, 3, 4, and 5 to a modifier
+// sequence, a presentation sequence, or a bare emoji-presentation character that
+// is neither a regional indicator nor a skin-tone modifier. Each of those two has
+// one defined position of its own — a flag pair and a modifier sequence — so
+// neither is an element here.
+const zwjElement = `(?:${modifierSequence}|${presentationSequence}|(?![${REGIONAL_INDICATOR}${EMOJI_MODIFIER}])${EMOJI_PRESENTATION})`
+// The same, minus every bare `Emoji_Component` (departure 6). A component is only
+// meaningful inside a longer sequence, so it may neither open one nor stand as
+// one: this is what rejects a lone `🏽`, a lone `🦰`, and a lone `🇦`.
+const leadElement = `(?:${modifierSequence}|${presentationSequence}|(?!${EMOJI_COMPONENT})${EMOJI_PRESENTATION})`
+
+// ED-14a emoji_tag_sequence and ED-16 emoji_zwj_sequence share their first
+// element, so they are one alternative behind a common prefix. ED-16's `+` folds
+// to `*` because zero joiners leaves the lead element, which is already an
+// ED-15 emoji_core_sequence and so an ED-17 emoji_sequence on its own.
+//
+// Factoring them this way is also what keeps the failure path linear: a partition
+// that does not work out leaves the outer `+` looking at a ZWJ, a tag character,
+// or a bare component, which no alternative can start from, so it dies without
+// exploring further. Measured on a long valid prefix failing at its last
+// character, the grammar scales linearly — 0.0019 ms at 8 ZWJ families to
+// 0.0574 ms at 256, so 32× the input for 30× the time — where an anchored
+// `^(?:\p{RGI_Emoji})+$` reaches 1.485 ms at 256.
+const emojiSequence = `(?:${keycapSequence}|${flagSequence}|${leadElement}(?:${TAG_SPEC}+${TAG_TERM}|(?:${ZWJ}${zwjElement})*))`
+const emojiPattern = new RegExp(`^${emojiSequence}+$`, 'u')
+
+
+const rgiPattern = new RegExp(String.raw`[\p{RGI_Emoji}--\p{Emoji_Component}]`, 'gv')
+const structural = s => emojiPattern.test(s)
+const rgi = s => s !== '' && s.replace(rgiPattern, '') === ''
+let singles = 0
+const emojiChars = []
+for (let cp=0;cp<=0x10ffff;cp++) {
+ const s=String.fromCodePoint(cp)
+ if (rgi(s)) assert(structural(s), 'RGI single not in structural set: '+cp.toString(16))
+ if (/\p{Emoji}/u.test(s)) emojiChars.push(s)
+ singles++
+}
+let flags=0
+for(let a=0x1f1e6;a<=0x1f1ff;a++) for(let b=0x1f1e6;b<=0x1f1ff;b++) {
+ const s=String.fromCodePoint(a,b)
+ assert(structural(s))
+ flags++
+}
+let mods=0
+for(const ch of emojiChars) for(let mod=0x1f3fb;mod<=0x1f3ff;mod++) {
+ const s=ch+String.fromCodePoint(mod)
+ if(rgi(s)) assert(structural(s), 'RGI modifier gap: '+s)
+ mods++
+}
+const emojiCases=[
+ ['😀',true,true],['👍🏽',true,true],['👨‍🦰',true,true],['👨‍👩‍👧‍👦',true,true],
+ ['🇹🇼',true,true],['🇦🇦',true,false],['1️⃣',true,true],['1️',true,false],
+ ['⌚️',true,false],['😀‍🚀',true,false],['👍‍👍',true,false],['😀😀',true,true],
+ ['🏽',false,false],['🦰',false,false],['🏽️',false,false],['🇦',false,false],
+ ['1',false,false],['❤',false,false],['❤️',true,true],['😀x',false,false],
+ ['😀\n',false,false],['',false,false],['1️⃣‍❤️',false,false],['🇹🇼‍🇯🇵',false,false]
+]
+for(const [s,a,b] of emojiCases) {
+ assert.equal(structural(s),a,s)
+ assert.equal(rgi(s),b,s)
+}
+const bench=[]
+for(const s of ['😀','🇹🇼','👨‍👩‍👧‍👦','👨‍👩‍👧‍👦'.repeat(32)+'x']) {
+ const n=s.length>100?2000:50000
+ const samples=[[],[]]
+ for(let round=0;round<5;round++) for(const i of round%2===0?[0,1]:[1,0]) {
+  const fn=i===0?structural:rgi
+  for(let j=0;j<1000;j++) fn(s)
+  const start=performance.now()
+  for(let j=0;j<n;j++) fn(s)
+  samples[i].push((performance.now()-start)*1e6/n)
+ }
+ const median=a=>Math.round(a.sort((x,y)=>x-y)[2])
+ bench.push({text:s.length>100?'32 family sequences + x':s,structuralNs:median(samples[0]),rgiNs:median(samples[1])})
+}
+const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true})
+function decode(segment) {
+ const padded=segment.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(segment.length/4)*4,'=')
+ const bytes=Uint8Array.from(atob(padded),c=>c.charCodeAt(0))
+ return decoder.decode(bytes)
+}
+function decodeObject(segment) {
+ const value=JSON.parse(decode(segment))
+ return value!==null && typeof value==='object' && !Array.isArray(value) ? value : null
+}
+function jwtFormat(s) {
+ const segments=s.split('.')
+ if(segments.length!==3) return false
+ const [header,payload,signature]=segments
+ if(header===''||payload===''||!segments.every(seg=>canonicalBase64(seg,true))) return false
+ try {
+  const h=decodeObject(header)
+  if(!h||!Object.hasOwn(h,'alg')||typeof h.alg!=='string'||h.alg.length===0|| (Object.hasOwn(h,'b64')&&h.b64!==true)) return false
+  return decodeObject(payload)!==null&&(h.alg==='none'?signature==='':signature!=='')
+ } catch { return false }
+}
+const enc=s=>Buffer.from(s).toString('base64url')
+const json=v=>enc(JSON.stringify(v))
+const token=(header,payload,sig='c2ln')=>[json(header),json(payload),sig].join('.')
+const jwtCases=[
+ [token({alg:'HS256'},{name:'台灣',exp:0}),true],
+ [token({alg:'private-alg'},{}),true],
+ [token({alg:'none'},{},''),true],
+ [token({alg:'none'},{}),false],
+ [token({alg:'HS256'},{},''),false],
+ [token({alg:'HS256'},{},'Zh'),false],
+ [token({alg:'HS256'},{},'Zg'),true],
+ [token({alg:'HS256',b64:false},{}),false],
+ [token({alg:'HS256',b64:true},{}),true],
+ [token({alg:'HS256',b64:'true'},{}),false],
+ [token({alg:''},{}),false],[token({alg:1},{}),false],[token({},{}),false],
+ [token({alg:'HS256'},null),false],[token({alg:'HS256'},[]),false],
+ [token(['HS256'],{}),false],['a.b.c.d.e',false],['',false],
+ [enc('\uFEFF{"alg":"HS256"}')+'.'+json({})+'.Zg',false],
+ [Buffer.from([0x7b,0x22,0xc0,0x22,0x7d]).toString('base64url')+'.'+json({})+'.Zg',false],
+ [enc('{"alg":"none","alg":"HS256"}')+'.'+json({})+'.Zg',true]
+]
+for(const [s,expected] of jwtCases) assert.equal(jwtFormat(s),expected,s)
+Object.prototype.alg='HS256'
+try { assert.equal(jwtFormat(token({},{})),false) } finally { delete Object.prototype.alg }
+let seed=931
+const next=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed}
+let decoded=0
+for(let i=0;i<10000;i++){
+ const bytes=Buffer.from(Array.from({length:next()%100},()=> next()>>>24))
+ const encoded=bytes.toString('base64url')
+ const result=f=>{try{return ['ok',f()]}catch{return ['invalid']}}
+ assert.deepEqual(result(()=>decode(encoded)),result(()=>decoder.decode(bytes)))
+ decoded++
+}
+
+const tokenRe=/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/
+function essence(s) {
+ const semi=s.indexOf(';')
+ const body=semi<0?s:s.slice(0,semi)
+ const parts=body.split('/')
+ if(parts.length!==2||!parts.every(p=>tokenRe.test(p))||parts.some(p=>p.includes('*'))) return null
+ return parts.map(p=>p.toLowerCase())
+}
+function config(...patterns) {
+ if(!patterns.length) throw new TypeError('empty')
+ return patterns.map(p=>{
+  if(typeof p!=='string'||p.includes(';')) throw new TypeError('invalid')
+  if(p.endsWith('/*')){
+   const family=p.slice(0,-2)
+   if(!tokenRe.test(family)||family.includes('*')) throw new TypeError('invalid')
+   return [family.toLowerCase(), '*']
+  }
+  const e=essence(p)
+  if(!e) throw new TypeError('invalid')
+  return e
+ })
+}
+function mime(value,patterns) {
+ const t=essence(value.type)
+ return t!==null && patterns.some(([a,b])=>a===t[0]&&(b==='*'||b===t[1]))
+}
+const mimeCases=[
+ ['IMAGE/PNG',true],['image/png;charset=utf-8',true],['image/svg+xml',true],
+ ['application/pdf',true],['APPLICATION/PDF; x=abc',true],
+ ['image/',false],['image//x',false],['image/p ng',false],['image/*',false],
+ ['image/png ',false],['image/png; broken',true],['text/plain',false],['',false]
+]
+const patterns=config('image/*','APPLICATION/PDF')
+for(const [type,expected] of mimeCases) assert.equal(mime({type},patterns),expected,type)
+for(const bad of [[],['*/*'],['x'],['a/'],['a/b;c'],['a b/*'],['a/*+json'],['a/b/c']]) assert.throws(()=>config(...bad),TypeError)
+let reads=0
+assert(mime({get type(){reads++;return 'IMAGE/PNG'}},patterns))
+assert.equal(reads,1)
+console.log({unicode:process.versions.unicode,singles,flags,mods,emojiCases:emojiCases.length,bench,jwtCases:jwtCases.length+1,decoded,mimeCases:mimeCases.length+8})

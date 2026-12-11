@@ -9,11 +9,12 @@ Delegates to the input's includes method with the configured search and optional
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { includes } from 'stepweave/validation'
 
-const step = includes('lo')
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ includes })
+const pipeline = v.input<string>()
+	.includes('lo')
 const value = 'hello'
 const result = pipeline.execute(value)
 ```

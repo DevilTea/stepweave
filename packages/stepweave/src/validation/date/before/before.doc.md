@@ -1,0 +1,3 @@
+Requires a typed Date, and checks its native time value is strictly before the configured Date. Equality, Invalid Date and values without the Date internal slot fail; the input identity and subtype are preserved on success. Use date() first for unknown input.
+
+The bound must be a genuine, valid Date; invalid configuration throws TypeError. The bound epoch in milliseconds is captured once at configuration and stored as boundTime in the failure payload and as a numeric Definition parameter. Mutating the caller's bound cannot change the comparison. The input's time is observed at each execution, ignoring overridden getTime methods. No date parsing or time-zone conversion is performed.

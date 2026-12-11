@@ -1,8 +1,9 @@
-import type { ArgumentsDependent, AtArgs, Bound, BuildArgs, Children, CompleteAuthor, Configured, Dependent, Docs, ErrorOf, EvidenceOption, Factory, Failures, Generic, Mode, Own, RegisteredFactory, Run, Spec, Step } from './internal/core'
-import { createStepFactory } from './internal/core'
+import type { ArgumentsDependent, AtArgs, Bound, BuildArgs, Children, CompleteAuthor, Configured, Dependent, Docs, ErrorOf, EvidenceOption, Failures, Generic, ImplementationFactory, Mode, Own, RegisteredFactory, Run, Spec, Step } from './internal/core'
+import type { Primitive } from './validation/primitives/shared'
+import { defineStepFactory } from './internal/core'
 
 export type NonEmpty<T> = readonly [T, ...T[]]
-export interface Issue<C> { readonly path: readonly PropertyKey[], readonly cause: C, readonly provenance?: readonly ({ readonly kind: 'union', readonly branchIndex: number } | { readonly kind: 'record-key' } | { readonly kind: 'tuple-spread', readonly startIndex: number, readonly endIndexExclusive: number })[] }
+export interface Issue<C> { readonly path: readonly PropertyKey[], readonly cause: C, readonly provenance?: readonly ({ readonly kind: 'union', readonly branchIndex: number } | { readonly kind: 'intersection', readonly branchIndex: number } | { readonly kind: 'variant', readonly discriminator: string | symbol, readonly discriminatorValue: Primitive, readonly branchIndex: number } | { readonly kind: 'record-key' } | { readonly kind: 'tuple-spread', readonly startIndex: number, readonly endIndexExclusive: number })[] }
 export type Issues<C> = NonEmpty<Issue<C>>
 export const issue = <C>(cause: C): Issues<C> => [{ path: [], cause }]
 export function prependPath<C>(key: PropertyKey, [first, ...rest]: Issues<C>): Issues<C> {
@@ -25,16 +26,16 @@ export interface ValidationContract {
 type VSpec = Spec & { input: unknown, failureOutput: { kind: 'project', error: Issues<unknown> }, children?: Readonly<Record<PropertyKey, Step<never, unknown, Issues<unknown>, Mode>>> }
 type VArgs<F extends VSpec, M extends Mode> = keyof Children<F> extends never ? F extends { readonly evidence: unknown } ? [options: { execute: Run<F, M, 'success', false> } & EvidenceOption<F>] : [execute: Run<F, M, 'success', false>] : [options: Omit<BuildArgs<F, M, 'success', false>[0], 'projectOwn'>]
 type VBuild<F extends VSpec, M extends Mode> = F extends ArgumentsDependent ? <const A extends F['params']>(...args: VArgs<AtArgs<F, A>, M>) => Configured<AtArgs<F, A>, M> : F extends Generic<infer G> ? <B extends G>(...args: VArgs<Bound<F, B>, M>) => Configured<Bound<F, B>, M> : (...args: VArgs<F, M>) => Configured<F, M>
-interface VImpl<F extends VSpec, M extends Mode> { implement: (fn: (ctx: { step: VBuild<F, M> }) => Factory<F, M, 'success', false>) => CompleteAuthor<RegisteredFactory<F, M, 'success', false>, M, Configured<F, M>> }
+interface VImpl<F extends VSpec, M extends Mode> { implement: (fn: (ctx: { step: VBuild<F, M> }) => ImplementationFactory<F, M, 'success', false>) => CompleteAuthor<RegisteredFactory<F, M, 'success', false>, M, Configured<F, M>> }
 type VDependent<F extends VSpec, M extends Mode> = F extends Dependent ? { dependent: () => VImpl<F, M> } : VImpl<F, M>
-type VPhase<F extends VSpec, M extends Mode> = keyof Failures<F> extends never ? VDependent<F, M> : { failures: <D extends Docs<F>>(docs: D & Record<Exclude<keyof D, keyof Failures<F>>, never>) => VDependent<F, M> }
+type VPhase<F extends VSpec, M extends Mode> = keyof Failures<F> extends never ? VDependent<F, M> : { failureDocs: <D extends Docs<F>>(docs: D & Record<Exclude<keyof D, keyof Failures<F>>, never>) => VDependent<F, M> }
 // Domain adapter delegates to exact same factory builder; only adapts author configuration.
-export function createValidationStepFactory<M extends Mode>(operation: string, options: { mode: M }) {
+export function defineValidationStepFactory<M extends Mode>(operation: string, options: { mode: M }) {
 	return { description(description: string) {
-		return { interfaces<F extends VSpec>(..._check: [F['failureOutput']] extends [IssueOutput<F>] ? [IssueOutput<F>] extends [F['failureOutput']] ? [] : [never] : [never]): VPhase<F, M> {
-			const phase = createStepFactory(operation, options)
+		return { contract<F extends VSpec>(..._check: [F['failureOutput']] extends [IssueOutput<F>] ? [IssueOutput<F>] extends [F['failureOutput']] ? [] : [never] : [never]): VPhase<F, M> {
+			const phase = defineStepFactory(operation, options)
 				.description(description)
-				.interfaces<F>() as any
+				.contract<F>() as any
 			function projected(p: any) {
 				const configured = p.failureOutput('project')
 				function adapt(q: any) {
@@ -44,7 +45,7 @@ export function createValidationStepFactory<M extends Mode>(operation: string, o
 				}
 				return { ...adapt(configured), dependent: () => adapt(configured.dependent()) }
 			}
-			return { ...projected(phase), failures: (docs: any) => projected(phase.failures(docs)) } as unknown as VPhase<F, M>
+			return { ...projected(phase), failureDocs: (docs: any) => projected(phase.failureDocs(docs)) } as unknown as VPhase<F, M>
 		} }
 	} }
 }

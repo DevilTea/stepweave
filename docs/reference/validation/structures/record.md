@@ -29,7 +29,7 @@ const result = pipeline.execute({ A: 1, B: 2 })
 ## Factory signature
 
 ```ts
-<const S extends RecordShape>(shape: S & Witness<S>, policy?: Policy | undefined): Step<unknown, RecordOutput<Extract<Output<ChildStep<S["key"]>>, PropertyKey>, Output<ChildStep<S["value"]>>>, Issues<Causes<Bound<RecordContract, { K: Extract<Output<ChildStep<S["key"]>>, PropertyKey>; V: Output<ChildStep<S["value"]>>; C: IssueCause<ErrorOf<ChildStep<S["key"]>>> | IssueCause<ErrorOf<ChildStep<S["value"]>>>; }>>>, "sync", { readonly kind: "local"; readonly terminal: RecordEvidence; }, unknown>
+<const A extends [shape: RecordShape, policy?: Policy | undefined]>(...params: A & (0 extends 1 & ([Witness<Extract<(readonly unknown[] & A)[0], RecordShape>>] extends [never] ? false : true) ? never : [[Witness<Extract<(readonly unknown[] & A)[0], RecordShape>>] extends [never] ? false : true] extends [never] ? never : [[Witness<Extract<(readonly unknown[] & A)[0], RecordShape>>] extends [never] ? false : true] extends [true] ? unknown : never)): Step<unknown, ShapeOutput<Extract<(readonly unknown[] & A)[0], RecordShape>>, Issues<Causes<AtArgs<RecordContract, A>>>, "sync", { readonly kind: "local"; readonly terminal: RecordEvidence; }, unknown>
 ```
 
 ## Own failures

@@ -2,26 +2,27 @@ import type { StandardSchemaV1 } from '@standard-schema/spec'
 import type { ValidationContract } from './validation'
 import assert from 'node:assert/strict'
 import { it } from 'vitest'
-import { createPipeline, createStepFactory } from './index'
+import { defineStepFactory } from './index'
+import { createPipeline } from './internal/pipeline'
 import { toStandardSchema } from './standard-schema'
-import { createValidationStepFactory, prependPath } from './validation'
+import { defineValidationStepFactory, prependPath } from './validation'
 
 it('standard-test contracts', async () => {
 	type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
 	type Check<T extends true> = T
 	interface NotText { notText: { value: unknown } }
 	interface Text extends ValidationContract { input: unknown, output: string, failures: NotText }
-	const text = createValidationStepFactory('text', { mode: 'sync' })
+	const text = defineValidationStepFactory('text', { mode: 'sync' })
 		.description('Text')
-		.interfaces<Text>()
-		.failures({ notText: { description: 'Not text' } })
+		.contract<Text>()
+		.failureDocs({ notText: { description: 'Not text' } })
 		.implement(({ step }) => () => step(({ value, success, fail }) => typeof value === 'string' ? success(value) : fail('notText', { value })))
-		.done()
-	const trim = createStepFactory('trim', { mode: 'sync' })
+		.build()
+	const trim = defineStepFactory('trim', { mode: 'sync' })
 		.description('Trim')
-		.interfaces<{ input: string, output: string }>()
+		.contract<{ input: string, output: string }>()
 		.implement(({ step }) => () => step(({ value, success }) => success(value.trim())))
-		.done()
+		.build()
 	const p = createPipeline({ mode: 'sync', steps: [text(), trim()] })
 	const schema = toStandardSchema(p, (issue, options) => String(options?.libraryOptions?.message ?? issue.cause.code))
 	const check: StandardSchemaV1<unknown, string> = schema
@@ -44,30 +45,30 @@ it('standard-test contracts', async () => {
 	const pathKey = Symbol('secret')
 	interface NotObject { notObject: void }
 	interface Obj extends ValidationContract { input: unknown, output: string, children: { item: ReturnType<typeof text> }, failures: NotObject }
-	const obj = createValidationStepFactory('object', { mode: 'sync' })
+	const obj = defineValidationStepFactory('object', { mode: 'sync' })
 		.description('Object')
-		.interfaces<Obj>()
-		.failures({ notObject: { description: 'Not object' } })
+		.contract<Obj>()
+		.failureDocs({ notObject: { description: 'Not object' } })
 		.implement(({ step }) => () => step({ children: { item: text() }, execute: ({ value, children, fail, success, failWith }) => {
 			if (typeof value !== 'object' || value === null)
 				return fail('notObject')
 			const child = children.item(Reflect.get(value, pathKey))
 			return child.ok ? success(child.value) : failWith(prependPath(pathKey, child.error))
 		} }))
-		.done()
+		.build()
 	const nested = toStandardSchema(createPipeline({ mode: 'sync', steps: [obj(), trim()] }), i => i.cause.code)
 	assert.deepEqual(nested['~standard'].validate({ [pathKey]: 1 }), { issues: [{ message: 'notText', path: [pathKey] }] })
-	const aText = createValidationStepFactory('asyncText', { mode: 'async' })
+	const aText = defineValidationStepFactory('asyncText', { mode: 'async' })
 		.description('Async text')
-		.interfaces<Text>()
-		.failures({ notText: { description: 'Not text' } })
+		.contract<Text>()
+		.failureDocs({ notText: { description: 'Not text' } })
 		.implement(({ step }) => () => step(async ({ value, success, fail }) => {
 			await Promise.resolve()
 			if (value === 'throw')
 				throw new Error('async error')
 			return typeof value === 'string' ? success(value) : fail('notText', { value })
 		}))
-		.done()
+		.build()
 	const asyncSchema = toStandardSchema(createPipeline({ mode: 'async', steps: [aText(), trim()] }), i => i.cause.code)
 	const result = asyncSchema['~standard'].validate(' b ')
 	type _D = Check<Eq<typeof result, Promise<StandardSchemaV1.Result<string>>>>

@@ -12,11 +12,12 @@ A literal length can narrow an array to a fixed-length type. A dense array estab
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { length } from 'stepweave/validation'
 
-const step = length(3)
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ length })
+const pipeline = v.input<string>()
+	.length(3)
 const value = 'aaa'
 const result = pipeline.execute(value)
 ```

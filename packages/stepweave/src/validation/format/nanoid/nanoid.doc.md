@@ -1,0 +1,1 @@
+Nonempty string using the default Nano ID alphabet. No fixed length; compose length(21) for the default size. Does not guarantee randomness, uniqueness, origin or custom alphabet compatibility. Preserves the original string and its input type. Compose string() at an unknown-input boundary.

@@ -1,0 +1,54 @@
+// Research only. Copy into packages/stepweave/test/*.mts and compile against built exports.
+import type { ArgumentsDependent, Dependent, Output, ErrorOf, Own } from 'stepweave'
+import type { ValidationContract } from 'stepweave/validation'
+import { createBuilder } from 'stepweave'
+import { defineValidationStepFactory, number, string, bigint } from 'stepweave/validation'
+interface Failure<V> { conversionFailed: { value: V, error: unknown } }
+interface Contract extends ValidationContract, ArgumentsDependent, Dependent {
+ params: [] | [radix: number]
+ input: this['args'] extends [number] ? number | bigint : unknown
+ output: string
+ failures: Failure<this['currentInput']>
+}
+const toString = defineValidationStepFactory('toString', { mode: 'sync' })
+ .description('Probe')
+ .contract<Contract>()
+ .failureDocs({ conversionFailed: { description: 'Failed' } })
+ .dependent()
+ .implement(({ step }) => <const A extends Contract['params']>(...args: A) =>
+  step<A>(({ value, success, fail }) => {
+   try {
+    return success(args.length ? (value as number | bigint).toString(args[0]) : String(value))
+   }
+   catch (error) {
+    return fail('conversionFailed', { value, error })
+   }
+  }))
+ .build()
+const v = createBuilder({ toString, number, string, bigint })
+const a = v.toString()
+const b = v.number().toString(16)
+const c = v.bigint().toString(16)
+const d = v.string().toString()
+type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+type Check<T extends true> = T
+type A = Check<Eq<Output<typeof a>, string>>
+type B = Check<Eq<Output<typeof b>, string>>
+type C = Check<Eq<Output<typeof c>, string>>
+console.log(a.execute(null), b.execute(255), c.execute(255n), d.execute('abc'))
+console.log(createBuilder({ coerceString: toString }).coerceString().execute(Symbol('x')))
+console.log(createBuilder().register({ toString }).toString().execute(undefined))
+const typed = v.input<42>().toString()
+type TypedFailure = Check<Eq<ErrorOf<typeof typed>[number]['cause'], Own<Failure<42>>>>
+if (false) {
+ // @ts-expect-error unknown root cannot use radix
+ v.toString(16)
+ // @ts-expect-error string cannot use radix
+ v.string().toString(16)
+}
+// Existing object-prototype typing discrepancy: absent registration, TS exposes
+// Object.toString while both runtime receivers have null-prototype ancestry.
+const empty = createBuilder()
+const absentRoot: () => string = empty.toString
+const absentPipeline: () => string = empty.input().toString
+console.log(typeof absentRoot, typeof absentPipeline)

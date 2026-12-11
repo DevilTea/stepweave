@@ -4,7 +4,8 @@ import type { Issues } from '../../../validation-authoring'
 import type { MeasurementKey } from '../shared'
 import assert from 'node:assert/strict'
 import { it } from 'vitest'
-import { createBuilder, createPipeline, failure, success } from '../../../index'
+import { createBuilder, failure, success } from '../../../index'
+import { createPipeline } from '../../../internal/pipeline'
 import { empty } from './empty'
 
 type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false

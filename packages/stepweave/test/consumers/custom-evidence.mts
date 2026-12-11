@@ -1,30 +1,30 @@
 /* eslint-disable unused-imports/no-unused-vars -- Standalone compile-time assertions deliberately use types without runtime references. */
 import type { Dependent, Pipeline } from 'stepweave'
-import { createBuilder, createPipeline, createStepFactory, success } from 'stepweave'
+import { createBuilder, defineStepFactory, success } from 'stepweave'
 
 type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
 type Check<T extends true> = T
 type Out<P extends { execute: (...a: any[]) => any }> = Extract<Awaited<ReturnType<P['execute']>>, { ok: true }>['value']
-const nonempty = createStepFactory('customNonempty', { mode: 'sync' })
+const nonempty = defineStepFactory('customNonempty', { mode: 'sync' })
 	.description('Create a fresh nonempty collection')
-	.interfaces<{ input: unknown, output: number[], readonly evidence: { readonly outputFact: 'example/nonempty' } }>()
+	.contract<{ input: unknown, output: number[], readonly evidence: { readonly outputFact: 'example/nonempty' } }>()
 	.implement(({ step }) => () => step({ evidence: { outputFact: 'example/nonempty' }, execute: ({ success }) => success([42]) }))
-	.done()
-const clone = createStepFactory('customClone', { mode: 'sync' })
+	.build()
+const clone = defineStepFactory('customClone', { mode: 'sync' })
 	.description('Copy collection without changing its extent')
-	.interfaces<{ input: number[], output: number[], readonly evidence: { readonly preservesOutput: 'example/nonempty' } }>()
+	.contract<{ input: number[], output: number[], readonly evidence: { readonly preservesOutput: 'example/nonempty' } }>()
 	.implement(({ step }) => () => step({ evidence: { preservesOutput: 'example/nonempty' }, execute: ({ value, success }) => success([...value]) }))
-	.done()
+	.build()
 interface Head extends Dependent {
 	input: number[]
 	output: [this['currentEvidence']] extends ['example/nonempty'] ? number : number | undefined
 }
-const head = createStepFactory('customHead', { mode: 'sync' })
+const head = defineStepFactory('customHead', { mode: 'sync' })
 	.description('Get the first element if present')
-	.interfaces<Head>()
+	.contract<Head>()
 	.dependent()
 	.implement(({ step }) => () => step(({ value, success }) => success(value[0] as Parameters<typeof success>[0])))
-	.done()
+	.build()
 const v = createBuilder({ nonempty, clone, head })
 const a = v.nonempty()
 const p = a.clone()
@@ -33,7 +33,9 @@ type P = Check<Eq<Out<typeof p>, number>>
 const used = a.use(clone())
 	.use(head())
 type U = Check<Eq<Out<typeof used>, number>>
-const direct = createPipeline({ mode: 'sync', steps: [nonempty(), clone(), head()] })
+const direct = v.use(nonempty())
+	.use(clone())
+	.use(head())
 type D = Check<Eq<Out<typeof direct>, number>>
 const nested = v.use(a.clone()
 	.asStep())
@@ -69,7 +71,8 @@ const maybe = Math.random() > 0.5
 	? nonempty()
 	: v.transform(() => [] as number[])
 			.asStep()
-const union = createPipeline({ mode: 'sync', steps: [maybe, head()] })
+const union = v.use(maybe)
+	.use(head())
 type Union = Check<Eq<Out<typeof union>, number | undefined>>
 for (const x of [p, used, direct, nested]) {
 	const r = x.execute(null)

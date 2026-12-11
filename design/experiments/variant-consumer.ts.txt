@@ -1,0 +1,107 @@
+import type { ArgumentsDependent, Dependent, ErrorOf, Output, Step } from '../../src/index.js'
+import type { Issues, ValidationContract } from '../../src/validation-authoring.js'
+import type { Primitive } from '../../src/validation/primitives/shared.js'
+import type { Cause, ChildStep, ValidationChild } from '../../src/validation/shared.js'
+import assert from 'node:assert/strict'
+import { createBuilder } from '../../src/index.js'
+import { literal, number, object, string } from '../../src/validation.js'
+import { defineValidationStepFactory, prependPath } from '../../src/validation-authoring.js'
+import { normalizeValidationChild } from '../../src/validation/shared.js'
+
+type Row = readonly [Primitive, ValidationChild]
+type Rows<A> = Extract<A, Row>
+type Tag<R> = R extends Row ? R[0] : never
+type Branch<R> = R extends Row ? R[1] : never
+type VariantChildren<R> = Readonly<Record<string, Step<unknown, unknown, Issues<Cause<Branch<R>>>>>>
+type Received<T, D> = T extends unknown ? D extends keyof T ? T[D] : unknown : never
+type Select<R, V> = R extends Row ? [R[0] & V] extends [never] ? never : Output<ChildStep<R[1]>> : never
+interface Failures<K> {
+	notObject: { value: unknown }
+	missingKey: { key: string | symbol }
+	invalidDiscriminator: { value: object, discriminator: string | symbol, received: unknown, expected: readonly K[] }
+}
+interface VariantContract extends ValidationContract, ArgumentsDependent, Dependent {
+	params: [discriminator: PropertyKey, first: Row, ...rest: Row[]]
+	input: unknown
+	output: Select<Rows<this['args'][number]>, Received<this['currentInput'], this['args'][0]>>
+	failures: Failures<Tag<Rows<this['args'][number]>>>
+	children: VariantChildren<Rows<this['args'][number]>>
+}
+const variant = defineValidationStepFactory('variant', { mode: 'sync' })
+	.description('Select a tagged branch')
+	.contract<VariantContract>()
+	.failureDocs({ notObject: { description: 'Object' }, missingKey: { description: 'Missing' }, invalidDiscriminator: { description: 'Invalid' } })
+	.dependent()
+	.implement(({ step }) => <const A extends VariantContract['params']>(...args: A) => {
+		const [discriminator, ...rows] = args
+		const key = typeof discriminator === 'symbol' ? discriminator : String(discriminator)
+		const negativeZero = Symbol('negative zero')
+		const token = (value: unknown) => Object.is(value, -0) ? negativeZero : value
+		const index = new Map<unknown, string>()
+		const expected = Object.freeze(rows.map(row => row[0])) as readonly Tag<Rows<A[number]>>[]
+		type C = Cause<Branch<Rows<A[number]>>>
+		const children: Record<string, Step<unknown, unknown, Issues<C>>> = {}
+		for (const [i, [tag, branch]] of rows.entries()) {
+			if (index.has(token(tag)))
+				throw new TypeError('duplicate tag')
+			index.set(token(tag), String(i))
+			children[String(i)] = normalizeValidationChild(branch) as Step<unknown, unknown, Issues<C>>
+		}
+		return step<A>({ children, execute: ({ value, success, fail, failWith, children }) => {
+			if (typeof value !== 'object' || value === null || Array.isArray(value))
+				return fail('notObject', { value })
+			if (!Object.hasOwn(value, key))
+				return failWith(prependPath(key, fail('missingKey', { key }).error))
+			const received: unknown = Reflect.get(value, key)
+			const role = index.get(token(received))
+			if (role === undefined)
+				return failWith(prependPath(key, fail('invalidDiscriminator', { value, discriminator: key, received, expected }).error))
+			const r = children[role]!(value)
+			return r.ok ? success(r.value as Parameters<typeof success>[0]) : failWith(r.error)
+		} })
+	})
+	.build()
+const v = createBuilder({ variant, string, number, object, literal })
+const a = v.object({ kind: v.literal('a'), name: v.string() })
+const b = v.object({ kind: v.literal('b'), count: v.number() })
+const root = v.variant('kind', ['a', a], ['b', b])
+const contextual = v.input<{ kind: 'a' }>().variant('kind', ['a', a], ['b', b])
+const omitted = v.input<{}>().variant('kind', ['a', a], ['b', b])
+const mixed = v.input<{ kind: 'a' } | { other: number }>().variant('kind', ['a', a], ['b', b])
+const impossible = v.input<{ kind: 'c' }>().variant('kind', ['a', a], ['b', b])
+type Eq<A,B> = (<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2)?true:false
+type Check<T extends true> = T
+type _Root = Check<Eq<Output<typeof root>, { kind: 'a', name: string } | { kind: 'b', count: number }>>
+type _Context = Check<Eq<Output<typeof contextual>, { kind: 'a', name: string }>>
+type _Omitted = Check<Eq<Output<typeof omitted>, Output<typeof root>>>
+type _Mixed = Check<Eq<Output<typeof mixed>, Output<typeof root>>>
+type _Impossible = Check<Eq<Output<typeof impossible>, never>>
+type _Expected = Check<Eq<Extract<ErrorOf<typeof root>[number]['cause'], {code:'invalidDiscriminator'}>['payload']['expected'], readonly ('a'|'b')[]>>
+const effects: string[] = []
+const branch = (label: string) => createBuilder().transform(() => { effects.push(label); return label })
+const tags = v.variant('tag', [1, branch('number')], ['1', branch('string')], [false, branch('boolean')], [undefined, branch('undefined')], [-0, branch('negative')], [0, branch('positive')], [NaN, branch('nan')])
+for (const [tag, label] of [[1, 'number'], ['1', 'string'], [false, 'boolean'], [undefined, 'undefined'], [-0, 'negative'], [0, 'positive'], [NaN, 'nan']] as const) {
+	assert.deepEqual(tags.execute({ tag }), {ok:true, value:label})
+}
+assert.deepEqual(effects, ['number','string','boolean','undefined','negative','positive','nan'])
+assert.equal(tags.execute({}).ok, false)
+assert.equal(tags.execute(Object.create({ tag: 1 })).ok, false)
+assert.equal(root.execute({kind:'a',name:1}).ok,false)
+if (false) {
+	// @ts-expect-error nonempty
+	v.variant('kind')
+	// @ts-expect-error primitive discriminator tag
+	v.variant('kind', [{}, a])
+}
+const valueResult = v.variant('kind', ['a', createBuilder().transform(() => 42 as const)])
+type _ArbitraryBranch = Check<Eq<Output<typeof valueResult>, 42>>
+assert.deepEqual(valueResult.execute({ kind: 'a' }), { ok: true, value: 42 })
+assert.throws(() => v.variant('tag', [NaN, a], [NaN, b]), /duplicate tag/)
+assert.deepEqual(tags.execute({}), {ok:false,error:[{path:['tag'],cause:{code:'missingKey',payload:{key:'tag'}}}]})
+const symbol = Symbol('tag')
+const sym = v.variant(symbol, [symbol, branch('symbol')])
+assert.deepEqual(sym.execute({ [symbol]: symbol }), {ok:true,value:'symbol'})
+let getterReads = 0
+const getter = { get tag() { getterReads++; return 1 } }
+assert.deepEqual(tags.execute(getter), {ok:true,value:'number'})
+assert.equal(getterReads, 1)

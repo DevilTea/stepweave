@@ -9,11 +9,12 @@ Checks whether the explicitly selected numeric property (`length` or `size`) is 
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { notEmpty } from 'stepweave/validation'
 
-const step = notEmpty('size')
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ notEmpty })
+const pipeline = v.input<Set<number>>()
+	.notEmpty('size')
 const value = new Set<number>([1])
 const result = pipeline.execute(value)
 ```

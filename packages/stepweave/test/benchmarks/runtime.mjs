@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { arch, cpus, platform } from 'node:os'
 import { performance } from 'node:perf_hooks'
 import process from 'node:process'
-import { createBuilder, createPipeline, success, transform, transformAsync } from 'stepweave'
+import { createBuilder, success } from 'stepweave'
 import { trim } from 'stepweave/steps'
 import { array, literal, minLength, object, string, union } from 'stepweave/validation'
 import { writeReport } from '../consumer-env.mjs'
@@ -46,7 +46,9 @@ async function bench(name, fn, asynchronous = false) {
 }
 const inc = x => x + 1
 for (const n of [1, 10, 50, 100]) {
-	const p = createPipeline({ mode: 'sync', steps: Array.from({ length: n }, () => transform(inc)) })
+	let p = createBuilder()
+		.input()
+	for (let j = 0; j < n; j++) p = p.transform(inc)
 	assert.deepEqual(p.execute(2), success(2 + n))
 	await bench(`direct-${n}`, (i) => {
 		let value = i
@@ -56,7 +58,10 @@ for (const n of [1, 10, 50, 100]) {
 	})
 	await bench(`execute-${n}`, i => p.execute(i).value)
 }
-const p = createPipeline({ mode: 'sync', steps: [string(), trim(), minLength(3)] })
+const p = createBuilder({ string, trim, minLength })
+	.string()
+	.trim()
+	.minLength(3)
 assert.equal(p.execute(' abc ').ok, true)
 assert.equal(p.execute(' x ').ok, false)
 await bench('validation-success', i => p.execute(` abc ${i % 2}`).value.length)
@@ -70,9 +75,14 @@ assert.equal(s.run(success(bad)).error.length, 5)
 await bench('nested-success', () => s.run(success(good)).value.tags.length)
 await bench('nested-collect-failure', () => s.run(success(bad)).error.length)
 for (const n of [10, 50, 100, 200]) {
-	const steps = Array.from({ length: n }, () => transform(inc))
+	const steps = Array.from({ length: n }, () => createBuilder()
+		.transform(inc))
 	const builder = createBuilder()
-	await bench(`tuple-build-${n}`, () => createPipeline({ mode: 'sync', steps }).definition.steps.length)
+	await bench(`builder-transform-${n}`, () => {
+		let b = builder.input()
+		for (let j = 0; j < n; j++) b = b.transform(inc)
+		return b.definition.steps.length
+	})
 	await bench(`builder-append-${n}`, () => {
 		let b = builder.input()
 		for (const st of steps)
@@ -81,7 +91,10 @@ for (const n of [10, 50, 100, 200]) {
 	})
 }
 for (const n of [1, 10, 50]) {
-	const p = createPipeline({ mode: 'async', steps: Array.from({ length: n }, () => transformAsync(inc)) })
+	let p = createBuilder()
+		.async()
+		.input()
+	for (let j = 0; j < n; j++) p = p.transformAsync(inc)
 	assert.deepEqual(await p.execute(2), success(2 + n))
 	await bench(`async-execute-${n}`, async i => (await p.execute(i)).value, true)
 }

@@ -9,11 +9,12 @@ Checks `value.size >= minimum` using native numeric comparison. Requires an alre
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { minSize } from 'stepweave/validation'
 
-const step = minSize(3)
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ minSize })
+const pipeline = v.input<Set<number>>()
+	.minSize(3)
 const value = new Set([1, 2, 3])
 const result = pipeline.execute(value)
 ```

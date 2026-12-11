@@ -9,11 +9,11 @@ Rejects every successful input with a declared failure, rather than throwing. Ea
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { never } from 'stepweave/validation'
 
-const step = never()
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ never })
+const pipeline = v.never()
 const input = 'anything'
 const result = pipeline.execute(input)
 ```

@@ -35,7 +35,7 @@ const result = pipeline.execute([1, 2, true, 3, 4, 'x'])
 ## Factory signature
 
 ```ts
-<const S extends Elements>(config: S, ...policy: Policies<S>): Step<unknown, TupleOutput<S>, Issues<Causes<Bound<TupleContract, { O: TupleOutput<S>; C: IssueCause<ErrorOf<ChildStep<Kids<S[number]>>>>; W: Width<S>; }>>>, "sync", { readonly kind: "local"; readonly terminal: TupleEvidence<(number | "rest") & Width<S>>; }, { initial: { readonly kind: "stepweave.validation/segment-width"; readonly take: (number | "rest") & Width<S>; }; refined: unknown; relation: unknown; clean: true; }>
+<const A extends [config: Elements, policy?: Policy | undefined]>(...params: A & (0 extends 1 & ValidSegments<Extract<(readonly unknown[] & A)[0], Elements>> ? never : [ValidSegments<Extract<(readonly unknown[] & A)[0], Elements>>] extends [never] ? never : [ValidSegments<Extract<(readonly unknown[] & A)[0], Elements>>] extends [true] ? unknown : never)): Step<unknown, TupleOutput<Extract<(readonly unknown[] & A)[0], Elements>>, Issues<Causes<AtArgs<TupleContract, A>>>, "sync", { readonly kind: "local"; readonly terminal: TupleEvidence<Width<Extract<(readonly unknown[] & A)[0], Elements>>>; }, { initial: { readonly kind: "stepweave.validation/segment-width"; readonly take: Width<Extract<(readonly unknown[] & A)[0], Elements>>; }; refined: unknown; relation: unknown; clean: true; }>
 ```
 
 ## Own failures

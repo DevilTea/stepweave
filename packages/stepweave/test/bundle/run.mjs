@@ -13,11 +13,11 @@ const require = createRequire(import.meta.url)
 const viteVersion = JSON.parse(readFileSync(require.resolve('vite/package.json'), 'utf8')).version
 const baseline = JSON.parse(readFileSync(new URL('../engineering-baseline.json', import.meta.url), 'utf8'))
 const cases = {
-	'inline-one': 'import {createPipeline,transform} from \'stepweave\'; export const p=createPipeline({mode:\'sync\',steps:[transform(x=>x+1)]})',
-	'string-only': 'import {createPipeline} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createPipeline({mode:\'sync\',steps:[string()]})',
-	'validation-three': 'import {createPipeline} from \'stepweave\'; import {string,minLength} from \'stepweave/validation\'; import {trim} from \'stepweave/steps\'; export const p=createPipeline({mode:\'sync\',steps:[string(),trim(),minLength(3)]})',
+	'inline-one': 'import {createBuilder} from \'stepweave\'; export const p=createBuilder().input().transform(x=>x+1)',
+	'string-only': 'import {createBuilder} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createBuilder({string}).string()',
+	'validation-three': 'import {createBuilder} from \'stepweave\'; import {string,minLength} from \'stepweave/validation\'; import {trim} from \'stepweave/steps\'; export const p=createBuilder({string,trim,minLength}).string().trim().minLength(3)',
 	'fluent-three': 'import {createBuilder} from \'stepweave\'; import {string,minLength} from \'stepweave/validation\'; import {trim} from \'stepweave/steps\'; export const p=createBuilder({string,trim,minLength}).input().string().trim().minLength(3)',
-	'nested-structure': 'import {object,string,array,literal,union} from \'stepweave/validation\'; export const p=object({name:string(),kind:union([literal(\'a\'),literal(\'b\')]),tags:array(string())},\'collect-all\')',
+	'nested-structure': 'import {createBuilder} from \'stepweave\'; import {object,string,array,literal,union} from \'stepweave/validation\'; const v=createBuilder({object,string,array,literal,union}); export const p=v.object({name:v.string(),kind:v.union([v.literal(\'a\'),v.literal(\'b\')]),tags:v.array(v.string())},\'collect-all\')',
 	'all-validation': 'export * from \'stepweave/validation\'',
 	'all-core': 'export * from \'stepweave\'',
 	'all-public': 'export * from \'stepweave\'; export * from \'stepweave/steps\'; export * from \'stepweave/validation\'; export * from \'stepweave/standard-schema\'',
@@ -38,6 +38,11 @@ await withConsumer(async (directory) => {
 		assert.equal(chunks.length, 1, `Expected one self-contained chunk for ${name}`)
 		assert.deepEqual(chunks[0].imports, [], `Unexpected external imports for ${name}`)
 		const code = Buffer.from(chunks[0].code)
+		// An unused format factory must not initialize or retain its grammar/decoder.
+		if (name === 'string-only') {
+			for (const marker of ['Emoji_Presentation', 'RGI_Emoji', 'JWT format decoding platform'])
+				assert(!code.includes(marker), `Unused format implementation retained: ${marker}`)
+		}
 		const gzip = gzipSync(code).length
 		const previous = baseline.bundle.find(row => row.name === name)
 		assert(previous, `Missing baseline for ${name}`)

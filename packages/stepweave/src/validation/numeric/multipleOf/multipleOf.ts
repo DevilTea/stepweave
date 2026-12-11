@@ -1,17 +1,15 @@
-import type { Bound, Configured, Dependent, FluentOverride, Generic, Next, Own } from '../../../index'
-import type { Issues, ValidationContract } from '../../../validation-authoring'
-import type { CompatibleNumericKind, Numeric, NumericKind, SingleNumericKind } from '../shared'
-import { createValidationStepFactory } from '../../../validation-authoring'
+import type { ArgumentsDependent, Dependent } from '../../../index'
+import type { ValidationContract } from '../../../validation-authoring'
+import type { Numeric, NumericArgsValid, NumericInput } from '../shared'
+import { defineValidationStepFactory } from '../../../validation-authoring'
 
 interface MultipleOfFailure<V, N> { notMultipleOf: { value: V, divisor: N } }
-interface MultipleOfContract extends ValidationContract, Generic<{ N: Numeric }>, Dependent {
-	input: NumericKind<this['generics']['N']>
+interface MultipleOfContract extends ValidationContract, ArgumentsDependent, Dependent {
+	params: [divisor: number] | [divisor: bigint]
+	readonly argsValid: NumericArgsValid<this['args']>
+	input: NumericInput<this['args']>
 	output: this['currentInput']
-	failures: MultipleOfFailure<this['currentInput'], this['generics']['N']>
-	factory: <const N extends Numeric>(divisor: N & SingleNumericKind<N>) => Configured<Bound<MultipleOfContract, { N: N }>, 'sync'>
-}
-interface MultipleOfFluent extends FluentOverride {
-	method: <const N extends Numeric>(divisor: N & SingleNumericKind<N> & CompatibleNumericKind<this['value'], N>) => Next<this, this['value'], Issues<Own<MultipleOfFailure<this['value'], N>>>>
+	failures: MultipleOfFailure<this['currentInput'], this['args'][0]>
 }
 
 // A finite Number's canonical decimal representation is coefficient * 10^exponent.
@@ -51,14 +49,13 @@ function createMatches(divisor: Numeric): (value: Numeric) => boolean {
 	}
 }
 
-export const multipleOf = /* @__PURE__ */ createValidationStepFactory('multipleOf', { mode: 'sync' })
+export const multipleOf = /* @__PURE__ */ defineValidationStepFactory('multipleOf', { mode: 'sync' })
 	.description('Exact multiple of the divisor')
-	.interfaces<MultipleOfContract>()
-	.failures({ notMultipleOf: { description: 'Expected an exact multiple of the divisor' } })
+	.contract<MultipleOfContract>()
+	.failureDocs({ notMultipleOf: { description: 'Expected an exact multiple of the divisor' } })
 	.dependent()
-	.implement(({ step }) => <const N extends Numeric>(divisor: N & SingleNumericKind<N>) => {
-		const matches = createMatches(divisor)
-		return step<{ N: N }>(({ value, success, fail }) => matches(value) ? success(value) : fail('notMultipleOf', { value, divisor }))
+	.implement(({ step }) => <const A extends MultipleOfContract['params']>(...args: A) => {
+		const matches = createMatches(args[0])
+		return step<A>(({ value, success, fail }) => matches(value) ? success(value) : fail('notMultipleOf', { value, divisor: args[0] }))
 	})
-	.fluent<MultipleOfFluent>()
-	.done()
+	.build()

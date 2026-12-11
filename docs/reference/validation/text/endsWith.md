@@ -9,11 +9,12 @@ Uses native String.endsWith with the configured suffix and optional numeric endP
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { endsWith } from 'stepweave/validation'
 
-const step = endsWith('lo')
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ endsWith })
+const pipeline = v.input<string>()
+	.endsWith('lo')
 const value = 'hello'
 const result = pipeline.execute(value)
 ```

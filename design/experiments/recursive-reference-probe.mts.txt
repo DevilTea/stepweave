@@ -1,0 +1,140 @@
+import type { Definition, ErrorOf, Output, Pipeline, PipelineDefinition, Result, Step } from 'stepweave'
+import type { Issues } from 'stepweave/validation'
+import assert from 'node:assert/strict'
+import { createBuilder, defineStepFactory, success } from 'stepweave'
+import { array, number, object, string } from 'stepweave/validation'
+
+// Research-only: argument token plus structural body graph. Not a production API.
+function recursive<O, E>(make: (self: Step<unknown, O, E>) => Pipeline<unknown, O, E, 'sync'>) {
+ const id = Symbol('recursive')
+ type Run = (value: unknown) => Result<O, E>
+ const contexts: Run[] = []
+ const ref = defineStepFactory('probe/reference', { mode: 'sync' })
+  .description('Reference to enclosing recursive binding')
+  .contract<{ input: unknown, output: O, failureOutput: { kind: 'project', error: E }, params: [id: symbol] }>()
+  .failureOutput('project')
+  .implement(({ step }) => (_id: symbol) => step({ execute: ({ value, failWith }) => {
+    const run = contexts.at(-1)
+    if (!run) throw new TypeError('Unbound recursive reference')
+    const result = run(value)
+    return result.ok ? result : failWith(result.error)
+  }})).build()(id)
+
+ const body = make(ref)
+ // The private wrapper owns the already-configured body; token is its only argument.
+ return defineStepFactory('probe/recursive', { mode: 'sync' })
+  .description('Bind recursive reference')
+  .contract<{ input: unknown, output: O, children: { body: Step<unknown, O, E> }, failureOutput: { kind: 'forward' }, params: [id: symbol] }>()
+  .failureOutput('forward')
+  .implement(({ step }) => (_id: symbol) => step({ children: { body }, execute: ({ value, children }) => {
+   const active = new Set<unknown>()
+   const run = (input: unknown): Result<O, E> => {
+    if (active.has(input)) throw new TypeError('Non-progressing recursive input')
+    active.add(input)
+    try { return children.body(input) }
+    finally { active.delete(input) }
+   }
+   contexts.push(run)
+   try { return run(value) }
+   finally { contexts.pop() }
+  }})).build()(id)
+}
+type Tree = { name: string, children: Tree[] }
+type Cause = { readonly code: 'notObject' | 'notArray' | 'notText', readonly payload: { value: unknown } } | { readonly code: 'missingKey', readonly payload: { key: PropertyKey } }
+type Err = Issues<Cause>
+type Eq<A,B> = (<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2) ? true : false
+type Check<T extends true> = T
+const v = createBuilder({ array, object, string, number })
+let builds = 0
+let leaked!: Step<unknown, Tree, Err>
+const tree = recursive<Tree, Err>(self => {
+ builds++
+ leaked = self
+ return v.object({ name: v.string(), children: v.array(self) })
+})
+const p = v.use(tree)
+type _Value = Check<Eq<Output<typeof p>, Tree>>
+type _Failure = Check<Eq<ErrorOf<typeof p>, Err>>
+const leaf = { name: 'leaf', children: [] }
+const shared = { name: 'parent', children: [leaf, leaf] }
+assert.deepEqual(p.execute(shared), success(shared))
+assert.equal(builds, 1)
+assert.deepEqual(p.execute({ name: 'parent', children: [{ name: 1, children: [] }] }), { ok:false, error:[{ path:['children',0,'name'], cause:{code:'notText',payload:{value:1}} }] })
+const cyclic: Tree = { name:'cycle', children:[] }
+cyclic.children.push(cyclic)
+assert.throws(()=>p.execute(cyclic), /Non-progressing/)
+assert.deepEqual(p.execute(leaf), success(leaf))
+assert.throws(()=>leaked.run(success(leaf)), /Unbound/)
+const tokens = new Map<symbol, number>()
+function encode(d: Definition | PipelineDefinition): unknown {
+ if ('steps' in d) return { mode:d.mode, steps:d.steps.map(encode) }
+ const params = d.params.map(p=> {
+   if (typeof p !== 'symbol') return typeof p
+   if (!tokens.has(p)) tokens.set(p,tokens.size)
+   return { reference:tokens.get(p) }
+ })
+ return { operation:d.operation, params, children:d.children.map(({role,definition})=>({role:String(role), definition:encode(definition)})) }
+}
+const graph = JSON.stringify(encode(p.definition))
+assert.equal(tokens.size,1)
+assert.match(graph, /probe\/recursive/)
+assert.match(graph, /probe\/reference/)
+assert.equal(graph.match(/"reference":0/g)?.length,2)
+if (false) {
+ // @ts-expect-error body must satisfy recursive output
+ recursive<Tree,Err>(self=>v.string())
+ // @ts-expect-error missing child failure in declared recursive contract
+ recursive<Tree,never>(self=>v.object({name:v.string(),children:v.array(self)}))
+ // @ts-expect-error async body rejected
+ recursive<Tree,Err>(self=>v.async().use(self))
+}
+console.log('Recursive probe: typed output and declared errors, nested paths, repeated alias, cycle rejection, context cleanup, finite reference graph, build-once')
+console.log(graph)
+
+// An inference-only self error of never is unsound when callbacks inspect errors.
+// The cast simulates a hypothetical compiler trick, not a proposed public escape hatch.
+const unsafeInference = recursive<Tree, Err>(self => {
+ const pretendNoFailure = self as Step<unknown, Tree, never>
+ return v.object({ name:v.string(), children:v.array(v.use(pretendNoFailure).recover(error => error)) })
+})
+const wrong = v.use(unsafeInference).execute({name:'root',children:[{name:7,children:[]}]})
+assert.ok(wrong.ok)
+assert.ok(Array.isArray(wrong.value.children[0])) // Error array masquerades as Tree.
+const depth = Array.from({length:64}).reduce<Tree>((child,_,i)=>({name:String(i),children:[child]}),leaf)
+assert.deepEqual(p.execute(depth),success(depth))
+
+// A shared async stack cannot identify an execution across overlapping awaits.
+const stack: string[]=[]
+let releaseA!:()=>void
+let releaseB!:()=>void
+const gateA = new Promise<void>(r=>{releaseA=r})
+const gateB = new Promise<void>(r=>{releaseB=r})
+async function naiveAsync(id:string,gate:Promise<void>){
+ stack.push(id)
+ try { await gate; return stack.at(-1) }
+ finally { stack.pop() }
+}
+const a=naiveAsync('A',gateA)
+const b=naiveAsync('B',gateB)
+releaseA()
+assert.equal(await a,'B') // A references B's active execution!
+releaseB()
+assert.equal(await b,'A')
+console.log('Counterexamples verified: never-error inference and shared async stack; depth 64 valid')
+
+// Model of the internal context protocol, not integrated into Core.
+// Persistent ancestry avoids concurrent sibling false positives.
+interface Frame { readonly input: Tree, readonly parent?: Frame }
+async function model(input: Tree, parent?: Frame): Promise<Tree> {
+ for(let frame=parent;frame;frame=frame.parent)
+  if(frame.input===input) throw new TypeError('Cycle')
+ const frame: Frame = parent ? {input,parent} : {input}
+ await Promise.resolve()
+ const children = await Promise.all(input.children.map(child=>model(child,frame)))
+ return {name:input.name,children}
+}
+const [left,right]=await Promise.all([model(shared),model(shared)])
+assert.deepEqual(left,shared)
+assert.deepEqual(right,shared)
+await assert.rejects(model(cyclic), /Cycle/)
+console.log('Explicit immutable ancestry model: concurrent roots and sibling aliases isolated')

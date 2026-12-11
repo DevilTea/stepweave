@@ -1,0 +1,96 @@
+// Research only: observable plain-object graph constraints across all outputs.
+// Run: node --input-type=module < design/experiments/intersection-graph.mjs.txt
+import assert from 'node:assert/strict'
+const plain = v => typeof v === 'object' && v !== null && !Array.isArray(v) &&
+	[null,Object.prototype].includes(Object.getPrototypeOf(v))
+function merge(outputs) {
+	if (outputs.every(v => Object.is(v, outputs[0]))) return outputs[0]
+	const nodes = new Map()
+	const isNode = v => plain(v)
+	function visit(value, branch) {
+		if (!isNode(value)) return
+		let n = nodes.get(value)
+		if (!n) {
+			n = { original: value, proto: Object.getPrototypeOf(value), branches: new Set(), fields: new Map() }
+			n.parent = n
+			nodes.set(value,n)
+			for (const key of Reflect.ownKeys(value)) {
+				const d = Object.getOwnPropertyDescriptor(value,key)
+				if (d) n.fields.set(key,{value: Reflect.get(value,key), enumerable: d.enumerable, branch})
+			}
+		}
+		if (n.branches.has(branch)) return
+		n.branches.add(branch)
+		for (const field of n.fields.values()) visit(field.value,branch)
+	}
+	outputs.forEach(visit)
+	function root(n) {
+		if (n.parent !== n) n.parent = root(n.parent)
+		return n.parent
+	}
+	const tasks = outputs.slice(1).map((v,i)=>[{value:outputs[0],branch:0},{value:v,branch:i+1},[]])
+	for (let i=0;i<tasks.length;i++) {
+		const [l,r,path] = tasks[i]
+		if (Object.is(l.value,r.value)) continue
+		const a0=nodes.get(l.value), b0=nodes.get(r.value)
+		if (!a0 || !b0) throw {path,reason:'incompatibleValue',left:l,right:r}
+		const a=root(a0), b=root(b0)
+		if (a===b) continue
+		if (a.proto!==b.proto) throw {path,reason:'incompatiblePrototype',left:l,right:r}
+		if ([...a.branches].some(branch=>b.branches.has(branch)))
+			throw {path,reason:'incompatibleGraph',branches:[...new Set([...a.branches,...b.branches])]}
+		b.parent=a
+		for (const branch of b.branches) a.branches.add(branch)
+		for (const [key,right] of b.fields) {
+			const left=a.fields.get(key)
+			if (left) {
+				left.enumerable ||= right.enumerable
+				tasks.push([left,right,[...path,key]])
+			}
+			else a.fields.set(key,right)
+		}
+	}
+	const copies=new Map()
+	function materialize(v) {
+		if (!nodes.has(v)) return v
+		const n=root(nodes.get(v))
+		if (copies.has(n)) return copies.get(n)
+		const result=Object.create(n.proto)
+		copies.set(n,result)
+		for (const [key,field] of n.fields)
+			Object.defineProperty(result,key,{value:materialize(field.value),enumerable:field.enumerable,writable:true,configurable:true})
+		return result
+	}
+	return materialize(outputs[0])
+}
+assert.deepEqual(merge([{a:{x:1}},{a:{y:2}}]),{a:{x:1,y:2}})
+const one={x:1}, two={y:2}
+const result=merge([{a:one},{a:two},{alias:one}])
+assert.equal(result.a,result.alias)
+assert.deepEqual(result.a,{x:1,y:2})
+const cycleA={a:1}, cycleB={b:2}
+cycleA.self=cycleA
+cycleB.self=cycleB
+const cycle=merge([cycleA,cycleB])
+assert.equal(cycle.self,cycle)
+const shared={}
+assert.throws(()=>merge([{a:shared,b:shared},{a:{},b:{}}]),e=>e.reason==='incompatibleGraph')
+const hidden=Object.defineProperty({},'required',{value:1,enumerable:false})
+assert.equal(merge([hidden,{other:true}]).required,1)
+assert.throws(()=>merge([hidden,{required:2}]),e=>e.reason==='incompatibleValue'&&e.path[0]==='required')
+const a=[], b=[]
+assert.equal(merge([a,a]),a)
+assert.throws(()=>merge([a,b]),e=>e.reason==='incompatibleValue')
+assert.throws(()=>merge([0,-0]),e=>e.reason==='incompatibleValue')
+assert(Object.is(merge([NaN,NaN]),NaN))
+let reads=0
+const getter={get x(){reads++;return 1}}
+const sym=Symbol()
+const protoKey={['__proto__']:1,[sym]:true}
+const safe=merge([{getter},{other:getter},protoKey])
+assert.equal(reads,1)
+assert.equal(safe.getter,safe.other)
+assert.equal(safe.__proto__,1)
+assert.equal(safe[sym],true)
+assert.equal(Object.getPrototypeOf(safe),Object.prototype)
+console.log('Plain graph prototype assertions passed.')

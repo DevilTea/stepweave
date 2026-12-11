@@ -1,6 +1,6 @@
-# Native Set and Map integration candidate
+# Native Set and Map integration
 
-Status: implementation candidate on feat/set-map-collections; public contract acceptance pending. Builds on CC1, CC3 and CC4 from [collection contracts research](collection-contract.md), with CE1–CE5 Record superseding CC2. No change to accepted Core or Record semantics.
+Status: NC1–NC4 accepted 2026-12-11; implemented and merged in PR #11. Builds on CC1, CC3 and CC4 from [collection contracts research](collection-contract.md), with CE1–CE5 Record superseding CC2. No change to accepted Core or Record semantics.
 
 ## NC1: native output and configured children
 

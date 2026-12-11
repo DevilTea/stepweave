@@ -1,0 +1,68 @@
+import type { ArgumentsDependent, Dependent, ErrorOf, Output } from '../index'
+import type { FactoryMeta } from '../internal/core'
+import type { ValidationContract } from '../validation-authoring'
+import { createBuilder } from '../index'
+import { factoryMode, getOperationIdentity, registerOperationFactory } from '../internal/core'
+import { defineValidationStepFactory } from '../validation-authoring'
+
+type Mode = 'structural' | 'rgi'
+type ModeOf<A extends readonly unknown[]> = A extends readonly [] ? 'structural' : Exclude<A[0], undefined> | (undefined extends A[0] ? 'structural' : never)
+interface EmojiFailure<V, M> { notEmoji: { value: V, mode: M } }
+interface EmojiContract extends ValidationContract, ArgumentsDependent, Dependent {
+ params: [mode?: Mode]
+ input: string
+ output: this['currentInput']
+ failures: EmojiFailure<this['currentInput'], ModeOf<this['args']>>
+}
+const emoji = defineValidationStepFactory('emoji', { mode: 'sync' })
+ .description('Probe')
+ .contract<EmojiContract>()
+ .failureDocs({ notEmoji: { description: 'Probe' } })
+ .dependent()
+ .implement(({ step }) => <const A extends EmojiContract['params']>(...args: A) => {
+  const mode = (args[0] ?? 'structural') as ModeOf<A> & Mode
+  return step<A>(({ value, fail }) => fail('notEmoji', { value, mode }))
+ })
+ .build()
+interface MimeFailure<V> { notMimeType: { value: V, actual: string, expected: readonly string[] } }
+interface MimeContract extends ValidationContract, Dependent {
+ params: [string, ...string[]]
+ input: { type: string }
+ output: this['currentInput']
+ failures: MimeFailure<this['currentInput']>
+}
+const normalized = defineValidationStepFactory('mimeType', { mode: 'sync' })
+ .description('Probe')
+ .contract<MimeContract>()
+ .failureDocs({ notMimeType: { description: 'Probe' } })
+ .dependent()
+ .implement(({ step }) => (...args) => {
+  const expected = Object.freeze(args)
+  return step(({ value, fail }) => fail('notMimeType', { value, actual: value.type, expected }))
+ })
+ .build()
+const configure = (...patterns: [string, ...string[]]) => normalized(patterns[0].toLowerCase(), ...patterns.slice(1).map(p => p.toLowerCase()))
+const mimeType = registerOperationFactory(Object.defineProperty(configure, factoryMode, { value: normalized[factoryMode] }) as typeof configure & FactoryMeta<'sync'>, getOperationIdentity(normalized)!)
+type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+type Check<T extends true> = T
+const v = createBuilder({ emoji, mimeType })
+const a = v.input<'😀'>().emoji()
+const b = v.input<'😀'>().emoji('rgi')
+const mode: [mode?: Mode] = []
+const d = v.input<'😀'>().emoji(...mode)
+type _A = Check<Eq<ErrorOf<typeof a>[number]['cause']['payload'], { value: '😀', mode: 'structural' }>>
+type _B = Check<Eq<ErrorOf<typeof b>[number]['cause']['payload'], { value: '😀', mode: 'rgi' }>>
+type _D = Check<Eq<ErrorOf<typeof d>[number]['cause']['payload']['mode'], Mode>>
+type FileLike = { readonly type: 'image/png', name: string, id: 7 }
+const m = v.input<FileLike>().mimeType('image/*', 'application/pdf')
+type _M = Check<Eq<Output<typeof m>, FileLike>>
+type _ME = Check<Eq<ErrorOf<typeof m>[number]['cause']['payload'], { value: FileLike, actual: string, expected: readonly string[] }>>
+if (false) {
+ // @ts-expect-error nonempty list
+ mimeType()
+ // @ts-expect-error only supported modes
+ emoji('registered')
+ v.input<number>()
+ // @ts-expect-error receiver needs type
+  .mimeType('image/png')
+}

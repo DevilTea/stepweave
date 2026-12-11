@@ -1,0 +1,1 @@
+Six case-insensitive hexadecimal octets separated consistently by colons or hyphens. Mixed separators, compact/dotted spellings and EUI-64 are rejected. Does not verify OUI registration or address scope. Preserves the original string and its input type. Compose string() at an unknown-input boundary.

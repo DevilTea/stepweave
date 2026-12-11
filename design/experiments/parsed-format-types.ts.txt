@@ -1,0 +1,69 @@
+import type { ArgumentsDependent, Dependent, ErrorOf, Result } from '../../src/index.js'
+import type { FactoryMeta } from '../../src/internal/core.js'
+import type { Issues, ValidationContract } from '../../src/validation-authoring.js'
+import { createBuilder, success } from '../../src/index.js'
+import { factoryMode, getOperationIdentity, registerOperationFactory } from '../../src/internal/core.js'
+import { defineValidationStepFactory } from '../../src/validation-authoring.js'
+
+type Version<A extends readonly unknown[]> = A extends readonly [] ? undefined : A[0]
+interface IpFailure<V, N> { notIp: { value: V, version: N } }
+interface IpContract extends ValidationContract, ArgumentsDependent, Dependent {
+	params: [version?: 4 | 6]
+	input: string
+	output: this['currentInput']
+	failures: IpFailure<this['currentInput'], Version<this['args']>>
+}
+const ip = defineValidationStepFactory('ip', { mode: 'sync' })
+	.description('Probe')
+	.contract<IpContract>()
+	.failureDocs({ notIp: { description: 'Expected IP' } })
+	.dependent()
+	.implement(({ step }) => <const A extends IpContract['params']>(...args: A) => {
+		const version = args[0] as Version<A> & (4 | 6 | undefined)
+		return step<A>(({ value, fail }) => fail('notIp', { value, version }))
+	})
+	.build()
+
+interface UrlFailure<V> { notUrl: { value: V, protocols: readonly string[] } }
+interface UrlContract extends ValidationContract, Dependent {
+	params: string[]
+	input: string
+	output: this['currentInput']
+	failures: UrlFailure<this['currentInput']>
+}
+const normalized = defineValidationStepFactory('url', { mode: 'sync' })
+	.description('Probe')
+	.contract<UrlContract>()
+	.failureDocs({ notUrl: { description: 'Expected URL' } })
+	.dependent()
+	.implement(({ step }) => (...args) => {
+		const protocols = Object.freeze(args)
+		return step(({ value, fail }) => fail('notUrl', { value, protocols }))
+	})
+	.build()
+const identity = getOperationIdentity(normalized)!
+const configure = (...protocols: string[]) => normalized(...(protocols.length ? protocols.map(p => p.toLowerCase()) : ['http', 'https']))
+const url = registerOperationFactory(Object.defineProperty(configure, factoryMode, { value: normalized[factoryMode] }) as typeof configure & FactoryMeta<'sync'>, identity)
+
+type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+type Check<T extends true> = T
+const v = createBuilder({ ip, url })
+const p0 = v.input<'::1'>().ip()
+const p4 = v.input<'::1'>().ip(4)
+const p6 = ip(6).run(success('::1' as const))
+const u = v.input<'ftp://example.com'>().url('HTTPS', 'FTP')
+const optional: [version?: 4 | 6] = []
+const dynamic = v.input<'::1'>().ip(...optional)
+type _P0 = Check<Eq<ErrorOf<typeof p0>[number]['cause']['payload']['version'], undefined>>
+type _P4 = Check<Eq<ErrorOf<typeof p4>[number]['cause']['payload']['version'], 4>>
+type _P6 = Check<Eq<typeof p6, Result<'::1', Issues<{ readonly code: 'notIp', readonly payload: { value: '::1', version: 6 } }>>>>
+type _Dyn = Check<Eq<ErrorOf<typeof dynamic>[number]['cause']['payload']['version'], 4 | 6 | undefined>>
+type _URL = Check<Eq<ErrorOf<typeof u>[number]['cause']['payload'], { value: 'ftp://example.com', protocols: readonly string[] }>>
+if (false) {
+	// @ts-expect-error IP version is restricted
+	ip(5)
+	// @ts-expect-error URL protocol must be string
+	url(1)
+	// @ts-expect-error input is not a string
+	v.input<number>().url()
+}

@@ -2,8 +2,9 @@
 import type { ErrorOf, Output, Own, Result } from './index'
 import type { Issues } from './validation'
 import { expect, it } from 'vitest'
-import { createBuilder, createPipeline, failure, success } from './index'
+import { createBuilder, failure, success } from './index'
 import { getOperationIdentity } from './internal/core'
+import { createPipeline } from './internal/pipeline'
 import { trim } from './steps'
 import { array, literal, minLength, number, object, string, union } from './validation'
 

@@ -1,7 +1,7 @@
-import { createStepFactory } from '../../../index'
+import { defineStepFactory } from '../../../index'
 
-export const trim = /* @__PURE__ */ createStepFactory('trim', { mode: 'sync' })
+export const trim = /* @__PURE__ */ defineStepFactory('trim', { mode: 'sync' })
 	.description('Trim surrounding whitespace.')
-	.interfaces<{ input: string, output: string }>()
+	.contract<{ input: string, output: string }>()
 	.implement(({ step }) => () => step(({ value, success }) => success(value.trim())))
-	.done()
+	.build()

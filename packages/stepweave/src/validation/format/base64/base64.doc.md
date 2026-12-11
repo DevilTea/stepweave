@@ -1,0 +1,1 @@
+Standard RFC 4648 alphabet with exactly the required padding, zero unused terminal bits and no whitespace. Empty string is valid. Rejects decodable but noncanonical text. Does not decode the input. Preserves the original string and its input type. Compose string() at an unknown-input boundary.

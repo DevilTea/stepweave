@@ -2,7 +2,8 @@
 import type { Bound, Builder, Configured, Context, Dependent, Generic, Mode, Own, Registry, Result } from './index'
 import assert from 'node:assert/strict'
 import { it } from 'vitest'
-import { createBuilder, createPipeline, createStepFactory, failure, requires, success } from './index'
+import { createBuilder, defineStepFactory, failure, requires, success } from './index'
+import { createPipeline } from './internal/pipeline'
 
 it('dependent-test contracts', async () => {
 	type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
@@ -14,13 +15,13 @@ it('dependent-test contracts', async () => {
 		output: this['currentInput']
 		failures: MinFailures<this['currentInput']>
 	}
-	const minPhase = createStepFactory('minLength', { mode: 'sync' })
+	const minPhase = defineStepFactory('minLength', { mode: 'sync' })
 		.description('Minimum length')
-		.interfaces<Min>()
-		.failures({ tooShort: { description: 'Too short' } })
+		.contract<Min>()
+		.failureDocs({ tooShort: { description: 'Too short' } })
 	const minimum = minPhase.dependent()
 		.implement(({ step }) => minimum => step(({ value, success, fail }) => value.length >= minimum ? success(value) : fail('tooShort', { value, minimum })))
-		.done()
+		.build()
 	const a = minimum(3)
 		.run(success([1, 2] as const))
 	type _A = Check<Eq<typeof a, Result<readonly [1, 2], Own<MinFailures<readonly [1, 2]>>>>>
@@ -34,11 +35,11 @@ it('dependent-test contracts', async () => {
 	const p = createPipeline({ mode: 'sync', steps: [fixed] })
 	type _C = Check<Eq<ReturnType<typeof p.execute>, Result<readonly [1, 2], Own<MinFailures<readonly [1, 2]>>>>>
 	assert.deepEqual(p.execute([1, 2]), success([1, 2]))
-	const literal = createStepFactory('literal', { mode: 'sync' })
+	const literal = defineStepFactory('literal', { mode: 'sync' })
 		.description('Literal')
-		.interfaces<{ input: unknown, output: 'foo' }>()
+		.contract<{ input: unknown, output: 'foo' }>()
 		.implement(({ step }) => () => step(({ success }) => success('foo')))
-		.done()
+		.build()
 	const composed = createPipeline({ mode: 'sync', steps: [literal(), minimum(2)] })
 	type _D = Check<Eq<ReturnType<typeof composed.execute>, Result<'foo', Own<MinFailures<'foo'>>>>>
 	assert.deepEqual(composed.execute(1), success('foo'))
@@ -65,7 +66,7 @@ it('dependent-test contracts', async () => {
 		// @ts-expect-error invalid specialization
 		minimum(2).forInput<number>()
 		// @ts-expect-error incompatible downstream dependent input
-		createPipeline({ mode: 'sync', steps: [createStepFactory('n', { mode: 'sync' }).description('n').interfaces<{ input: unknown, output: number }>().implement(({ step }) => () => step(({ success }) => success(1))).done()(), minimum(3)] })
+		createPipeline({ mode: 'sync', steps: [defineStepFactory('n', { mode: 'sync' }).description('n').contract<{ input: unknown, output: number }>().implement(({ step }) => () => step(({ success }) => success(1))).build()(), minimum(3)] })
 		// @ts-expect-error fluent use incompatible
 		createBuilder().input<number>().use(minimum(2))
 		// @ts-expect-error method unavailable
@@ -80,13 +81,13 @@ it('dependent-test contracts', async () => {
 		failures: ContainsFailure<this['currentInput'], this['generics']['Item']>
 		factory: <const N>(expected: N) => Configured<Bound<Contains, { Item: N }>, 'sync'>
 	}
-	const contains = createStepFactory('contains', { mode: 'sync' })
+	const contains = defineStepFactory('contains', { mode: 'sync' })
 		.description('Contains')
-		.interfaces<Contains>()
-		.failures({ missing: { description: 'Missing' } })
+		.contract<Contains>()
+		.failureDocs({ missing: { description: 'Missing' } })
 		.dependent()
 		.implement(({ step }) => <const N>(expected: N) => step<{ Item: N }>(({ value, success, fail }) => value.includes(expected) ? success(value) : fail('missing', { value, expected })))
-		.done()
+		.build()
 	const c = contains(2)
 		.run(success([1, 2, 3] as const))
 	type _G = Check<Eq<typeof c, Result<readonly [1, 2, 3], Own<ContainsFailure<readonly [1, 2, 3], 2>>>>>
@@ -100,8 +101,8 @@ it('dependent-test contracts', async () => {
 	type _I = Check<Eq<Parameters<typeof _upstream.execute>[0], { length: number }>>
 	if (false) {
 		// @ts-expect-error dependent failure-channel contract is not integrated in prototype
-		createStepFactory('bad', { mode: 'sync', channel: 'failure' }).description('bad').interfaces<Dependent & { error: string, output: string }>()
+		defineStepFactory('bad', { mode: 'sync', channel: 'failure' }).description('bad').contract<Dependent & { error: string, output: string }>()
 		// @ts-expect-error case-specific projection is not integrated in prototype
-		createStepFactory('bad', { mode: 'sync' }).description('bad').interfaces<{ cases: { a: { input: string, output: string, failureOutput: { kind: 'project', error: string } } } }>()
+		defineStepFactory('bad', { mode: 'sync' }).description('bad').contract<{ cases: { a: { input: string, output: string, failureOutput: { kind: 'project', error: string } } } }>()
 	}
 })

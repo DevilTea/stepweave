@@ -9,11 +9,11 @@ Accepts primitive string values, without coercion.
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { string } from 'stepweave/validation'
 
-const step = string()
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ string })
+const pipeline = v.string()
 const result = pipeline.execute('hi')
 ```
 

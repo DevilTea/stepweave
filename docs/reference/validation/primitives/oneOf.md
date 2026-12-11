@@ -9,11 +9,11 @@ Accepts a nonempty list of primitive expectations using Object.is. Narrows the c
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { oneOf } from 'stepweave/validation'
 
-const step = oneOf('a', 2)
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ oneOf })
+const pipeline = v.oneOf('a', 2)
 const result = pipeline.execute('a')
 ```
 

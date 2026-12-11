@@ -9,11 +9,12 @@ Checks `value.size === expected` using native numeric comparison. Requires an al
 ## Usage
 
 ```ts
-import { createPipeline } from 'stepweave'
+import { createBuilder } from 'stepweave'
 import { size } from 'stepweave/validation'
 
-const step = size(3)
-const pipeline = createPipeline({ mode: 'sync', steps: [step] })
+const v = createBuilder({ size })
+const pipeline = v.input<Set<number>>()
+	.size(3)
 const value = new Set([1, 2, 3])
 const result = pipeline.execute(value)
 ```
