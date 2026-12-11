@@ -73,6 +73,8 @@ failures, and interpreted/generated-code views; adopt paired base/candidate
 measurement with confidence intervals and independent confirmation for
 blocking regressions. See [Valchecker benchmark methodology](https://github.com/DevilTea/valchecker/blob/38a71630495b4a0f23bcc04d501810cfcd9e7b6c/benchmarks/README.md).
 
+Follow-up: [source-level transfer notes and round sequence](valchecker-transfer-notes.md).
+
 ## Stepweave profile and next experiment
 
 A 4.5-second sampled CPU profile of a ten-field valid object on the previous

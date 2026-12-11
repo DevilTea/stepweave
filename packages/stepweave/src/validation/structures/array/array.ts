@@ -4,6 +4,7 @@ import type { Policy } from '../../../internal/visit'
 import type { Issues, ValidationContract } from '../../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
 import { failure, success } from '../../../index'
+import { reuseInternalChildHandles } from '../../../internal/core'
 import { registerLowering } from '../../../internal/lowering'
 import { requirePolicy, visitIndexed } from '../../../internal/visit'
 import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
@@ -44,7 +45,7 @@ function evaluate<O, E, S, F1, F2>(
 	}, policy)
 	return r.ok ? accept(out) : rejectWith(flattenIssues(r.error))
 }
-export const array = /* @__PURE__ */ defineValidationStepFactory('array', { mode: 'sync' })
+const arrayFactory = /* @__PURE__ */ defineValidationStepFactory('array', { mode: 'sync' })
 	.description('Array')
 	.contract<ArrayContract>()
 	.failureDocs({ notArray: { description: 'Expected array' } })
@@ -65,3 +66,4 @@ export const array = /* @__PURE__ */ defineValidationStepFactory('array', { mode
 	})
 	.fluentOverride<ArrayFluent>()
 	.build()
+export const array = /* @__PURE__ */ reuseInternalChildHandles(arrayFactory)
