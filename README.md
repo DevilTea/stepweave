@@ -4,7 +4,7 @@ Typed, inspectable Result pipelines for TypeScript.
 
 Stepweave is a general-purpose extensible pipeline library. Validation is one application of its core, not a requirement for using it.
 
-**Development status:** R3-based standalone baseline. Not yet released on npm. Public API and compatibility remain subject to review before the first release.
+**Development status:** First built-in migration pass complete. Stepweave is not yet released on npm; release readiness and the supported compatibility contract are under review.
 
 ## Usage
 
@@ -22,7 +22,7 @@ const pipeline = createBuilder({ string, trim, minLength, toUppercase })
 pipeline.execute(' hello ') // { ok: true, value: 'HELLO' }
 ```
 
-See the [package README](packages/stepweave/README.md) for authoring, registration, Definition ownership and adapter examples.
+See the [package README](packages/stepweave/README.md) for authoring, registration, Definition ownership and adapter examples. See the [migration roadmap](design/migration.md) for intentional differences from Valchecker.
 
 ## Development
 
@@ -45,7 +45,7 @@ pnpm docs:generate
 pnpm check
 ```
 
-The source inventory generates static named exports, Markdown reference pages, sidebar and machine-readable catalog. Documentation examples compile and run against the built public API and the exact packed package. See [AGENTS.md](AGENTS.md) for development instructions.
+The source inventory generates static named exports, Markdown reference pages, sidebar and machine-readable catalog. Step examples and handwritten TypeScript examples in the README and guide compile and run against the exact packed package. See [AGENTS.md](AGENTS.md) for development instructions.
 
 Engineering checks: `pnpm test:coverage`, `pnpm test:scalability`, `pnpm test:bundle` (build first for the public package checks). Run `pnpm bench:runtime` separately on a quiet machine after building. See [engineering baselines](design/engineering-baseline.md) for scenarios, reports and their limitations.
 
