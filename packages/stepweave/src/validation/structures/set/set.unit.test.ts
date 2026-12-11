@@ -200,3 +200,15 @@ it('snapshots normalized options and rejects invalid configuration', () => {
 			.toThrow(TypeError)
 	}
 })
+
+it('recovers an undefined first owner at index zero from the original snapshot', () => {
+	const source = new Set([undefined, 'a'])
+	const item = v.unknown()
+		.transform(() => {
+			source.delete(undefined)
+			return 0
+		})
+	expect(v.set(item)
+		.execute(source))
+		.toEqual(failure([{ path: [1], cause: { code: 'duplicateTransformedItem', payload: { value: source, firstItem: undefined, item: 'a', transformedItem: 0, firstIndex: 0, index: 1 } } }]))
+})

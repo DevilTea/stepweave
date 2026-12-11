@@ -2,12 +2,11 @@ import type { ArgumentsDependent, Output, Result, Step } from '../../../index'
 import type { Policy } from '../../../internal/visit'
 import type { Issues, ValidationContract } from '../../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
-import type { Marker } from '../shared'
 import { failure } from '../../../index'
 import { requirePolicy, visitIndexed } from '../../../internal/visit'
 import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
-import { claim, pair } from '../shared'
+import { claimIndex, pair } from '../shared'
 
 type ChildOutput<S> = Output<ChildStep<S>>
 function snapshotMap(value: unknown): [unknown, unknown][] | undefined {
@@ -50,16 +49,16 @@ export const map = /* @__PURE__ */ defineValidationStepFactory('map', { mode: 's
 			if (!items)
 				return fail('notMap', { value })
 			const out = new Map<K, V>()
-			const seen = new Map<K, Marker<unknown>>()
+			const seen = new Map<K, number>()
 			const visited = visitIndexed(items.length, (index) => {
 				const [key, v] = items[index]!
 				const p = pair(() => project(index, 'key', children.key(key)), () => project(index, 'value', children.value(v)), policy)
 				if (!p.ok)
 					return p
 				const [k, next] = p.value
-				const first = claim(seen, k, key, index)
-				if (first)
-					return failure(prependPath(index, prependPath('key', fail('duplicateTransformedKey', { value: value as Map<unknown, unknown>, firstKey: first.source, key, transformedKey: k, firstIndex: first.index, index }).error)))
+				const first = claimIndex(seen, k, index)
+				if (first !== undefined)
+					return failure(prependPath(index, prependPath('key', fail('duplicateTransformedKey', { value: value as Map<unknown, unknown>, firstKey: items[first]![0], key, transformedKey: k, firstIndex: first, index }).error)))
 				out.set(k, next)
 				return { ok: true, value: undefined } as const
 			}, policy)

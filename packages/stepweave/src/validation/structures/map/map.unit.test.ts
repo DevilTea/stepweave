@@ -109,3 +109,15 @@ it('snapshots entry values and ignores iterator overrides', () => {
 		.execute(source))
 		.toEqual(success(new Map([['a', 1], ['b', 2]])))
 })
+
+it('reports collision ownership from the initial entry snapshot after input mutation', () => {
+	const source = new Map([['A', 1], ['a', 2]])
+	const key = v.string()
+		.transform((s) => {
+			source.delete('A')
+			return s.toLowerCase()
+		})
+	expect(v.map({ key, value: number() })
+		.execute(source))
+		.toEqual(failure([{ path: [1, 'key'], cause: { code: 'duplicateTransformedKey', payload: { value: source, firstKey: 'A', key: 'a', transformedKey: 'a', firstIndex: 0, index: 1 } } }]))
+})
