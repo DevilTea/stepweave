@@ -1,4 +1,4 @@
-# Template literal grammar (TL1–TL3 candidate; not accepted)
+# Template literal grammar (TL1–TL3 revised candidate)
 
 Reference: Valchecker revision 38a7163, templateLiteral and template-literal-part.
 Legacy accepts interpolatable primitives and bare schema factories by means of
@@ -43,14 +43,20 @@ v.input<'12px' | 'bad'>()
   parseNumber rejects blank text; a bigint placeholder accepts negative radix
   syntax but rejects +1 and leading-zero decimal syntax, unlike native BigInt.
   Use leftmost literal delimiters, with no backtracking.
-- TL3: initially limit grammars to at most one open string/number/bigint
-  placeholder per region between nonempty literal delimiters (including every
-  alternative). Boolean placeholders are finite literal choices. Reject
-  unsupported adjacent open placeholders rather than silently promising parity.
-  This is a deliberate initial subset, not the full legacy surface. Keep a
-  construction-time expansion budget and require differential compiler tests;
-  exact limit and internal representation remain implementation details.
-  Revisit unrestricted adjacency only after resolving normalization consistency.
+- TL3 (revised after user feedback): support adjacent open placeholders.
+  Model a flat TypeScript template expression, not successive nested template
+  expressions. Expand primitive unions before interpolation; preserve the
+  individual combinations through type-level construction, and normalize at the
+  final boundary. Runtime uses the same flat grammar without backtracking
+  (adjacent placeholders consume one UTF-16 code unit except the last).
+  A bounded expansion budget remains necessary for cross-product complexity;
+  no special rejection of adjacent placeholders.
+- Type precision boundary: a literal variable holding an unknown concrete
+  value is not a placeholder. When a tuple or individual atom cannot be inferred
+  as one specific grammar choice, conservatively infer string (intersected with
+  the current input). The concrete snapshot still determines runtime matches.
+  This avoids unsoundness caused by TS nonmonotonic adjacent-slot matching under
+  widening; it is not a restriction on configuring the grammar.
 
 ## Experiments
 
@@ -80,6 +86,49 @@ v.input<'12px' | 'bad'>()
   rules. No dependency on TypeScript is required at runtime. Version drift
   remains a compatibility risk; compiler differential testing should guard it.
 
-The prototype does not implement configuration validation, freezing, rendering,
-expansion limits or a production matching algorithm. TL1–TL3 require user
-acceptance before expanding production behavior.
+## Flat expansion follow-up
+
+The user preferred parity with TS expansion rather than deferring adjacency.
+A type-only marker allows exact flat construction without recursive
+normalization. Use a leading NUL sentinel, carry each interpolation
+combination in a Box through a left-to-right tail-recursive accumulator,
+and remove the first sentinel using template inference at the final boundary.
+Boxing prevents early literal union reduction; the sentinel prevents all-string
+collapse. The marker has no runtime representation and is not reserved in
+user strings. No new Core API is required.
+
+A concrete example previously unsupported:
+
+```ts
+v.templateLiteral([templatePart.number, templatePart.string, templatePart.string])
+// Output: `${number}${string}${string}`
+```
+
+Run `node design/experiments/template-literal-expansion.mjs` for the
+reproducible comparison. 1,890 grammars, 33 inputs per grammar, three
+variants (recursive expansion control, flat compiler syntax and marker-based
+flat construction), 187,110 membership comparisons total; all matched their
+corresponding runtime prototype. The direct and marker-based flat variants
+both matched the same flat runtime algorithm (62,370 comparisons each).
+No syntactic or file-level semantic diagnostics. This is finite differential
+evidence on TS 6.0.3, not proof against all inputs or future compiler releases.
+
+Copy `design/experiments/template-literal-flat-type.ts.txt` into the same
+scratch consumer path and run the typecheck above. The revised Contract-first
+Fluent probe verifies exact inferred flat adjacency, literal/union expansion,
+contextual narrowing, actual NUL-containing literal, dynamic arrays, widened
+primitive/union/pattern/brand inputs and 200 consecutive placeholders.
+It intentionally has no working runtime implementation.
+
+The dynamic-literal issue is independent of marker construction:
+TS checks that "-42px" belongs to the number-plus-literal-px template, but
+rejects it from the adjacent number-plus-open-string template. A parameter
+typed string can contain "px" at configuration time; using its broad type
+as an open slot would be unsound. The conservative string output for
+widened grammar choices avoids that issue without refusing runtime use.
+
+Production work remains: configuration validation, immutable snapshot,
+failure rendering, bounded expansion before materializing the product,
+contract tests including packed consumers, and compatibility/scale
+verification. The revised TL3 direction supersedes the original adjacency
+restriction; the public factory is not yet implemented.
