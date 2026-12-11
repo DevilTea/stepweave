@@ -1,0 +1,10 @@
+import { spawnSync } from 'node:child_process'
+import { cpus } from 'node:os'
+const scenarios=['string','string-failure','trim-min','trim-min-failure','flat-10','flat-10-failure','nested-array','nested-array-failure']
+const rows=[]
+for(let batch=0;batch<2;batch++)for(const [i,scenario] of scenarios.entries())for(const impl of (i+batch)%2?['valchecker','stepweave']:['stepweave','valchecker']){
+ const r=spawnSync(process.execPath,['legacy-cell.mjs',impl,scenario],{encoding:'utf8'})
+ if(r.status!==0){console.error(r.stderr,r.stdout);process.exit(1)}
+ rows.push({batch,...JSON.parse(r.stdout)})
+}
+console.log(JSON.stringify({node:process.version,cpu:cpus()[0]?.model,rows},null,2))

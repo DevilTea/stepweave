@@ -129,3 +129,5 @@ generated DX fixtures are checked by TypeScript.
 
 References: https://zod.dev/ , https://zod.dev/packages/mini ,
 https://zod.dev/compilation , https://valibot.dev/guides/introduction/ .
+
+Follow-up: [Valchecker performance retrospective](valchecker-performance-retrospective.md) adds an isolated-process legacy baseline.
