@@ -1,0 +1,18 @@
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { build } from 'vite'
+
+const root = process.cwd()
+const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'stepweave-jit-'))
+try {
+ const source = await fs.readFile('design/experiments/jit-dispatch-probe.ts.txt', 'utf8')
+ const entry = path.join(temp, 'probe.ts')
+ await fs.writeFile(entry, source.replaceAll('__REPO_ROOT__', root))
+ await build({configFile:false,build:{ssr:entry,outDir:path.join(temp,'out'),target:'node24',minify:false,emptyOutDir:true,rollupOptions:{output:{entryFileNames:'probe.mjs'}}}})
+ const result = spawnSync(process.execPath,[path.join(temp,'out/probe.mjs')],{stdio:'inherit'})
+ if(result.status!==0)process.exitCode=result.status??1
+} finally {
+ await fs.rm(temp,{recursive:true,force:true})
+}

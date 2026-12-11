@@ -1,0 +1,23 @@
+import { build } from '__REPO_ROOT__/node_modules/vite/dist/node/index.js'
+import { writeFile, mkdir } from 'node:fs/promises'
+import { gzipSync, brotliCompressSync } from 'node:zlib'
+import path from 'node:path'
+const root=process.cwd(), dest=path.join(root,'entries')
+await mkdir(dest,{recursive:true})
+const scripts={
+ stepweave: (s)=>`import {createBuilder} from 'stepweave';import {${s==='string'?'string':s==='text'?'string,minLength':'string,array,object,minLength'}} from 'stepweave/validation';${s==='string'?'':"import {trim} from 'stepweave/steps';"}const b=createBuilder({${s==='string'?'string':s==='text'?'string,minLength,trim':'string,array,object,minLength,trim'}});const schema=${s==='string'?'b.string()':s==='text'?'b.string().trim().minLength(3)':"b.object({name:b.string().trim().minLength(3),items:b.array(b.object({id:b.string(),label:b.string().trim().minLength(3)},'collect-all'),'collect-all')},'collect-all')"};export const parse=x=>schema.execute(x);`,
+ zod: s=>`import * as z from 'zod';const schema=${s==='string'?'z.string()':s==='text'?'z.string().trim().min(3)':'z.object({name:z.string().trim().min(3),items:z.array(z.object({id:z.string(),label:z.string().trim().min(3)}))})'};export const parse=x=>schema.safeParse(x);`,
+ compiled: s=>`import * as z from 'zod';const schema=z.compile(${s==='string'?'z.string()':s==='text'?'z.string().trim().min(3)':'z.object({name:z.string().trim().min(3),items:z.array(z.object({id:z.string(),label:z.string().trim().min(3)}))})'});export const parse=x=>schema.safeParse(x);`,
+ mini: s=>`import * as z from 'zod/mini';const schema=${s==='string'?'z.string()':s==='text'?'z.string().check(z.trim(),z.minLength(3))':'z.object({name:z.string().check(z.trim(),z.minLength(3)),items:z.array(z.object({id:z.string(),label:z.string().check(z.trim(),z.minLength(3))}))})'};export const parse=x=>schema.safeParse(x);`,
+ valibot: s=>`import * as v from 'valibot';const schema=${s==='string'?'v.string()':s==='text'?'v.pipe(v.string(),v.trim(),v.minLength(3))':'v.object({name:v.pipe(v.string(),v.trim(),v.minLength(3)),items:v.array(v.object({id:v.string(),label:v.pipe(v.string(),v.trim(),v.minLength(3))}))})'};export const parse=x=>v.safeParse(schema,x);`,
+}
+const rows=[]
+for (const scenario of ['string','text','nested']) for(const [name,source] of Object.entries(scripts)){
+ const entry=path.join(dest,name+'-'+scenario+'.mjs');await writeFile(entry,source(scenario))
+ const out=await build({configFile:false,root,logLevel:'silent',build:{lib:{entry,formats:['es'],fileName:'bundle'},write:false,minify:true,target:'es2022'}})
+ const files=(Array.isArray(out)?out:[out]).flatMap(o=>o.output)
+ if(files.length!==1||files[0].type!=='chunk')throw Error('Unexpected output chunks')
+ const code=files[0].code
+ rows.push({name,scenario,raw:Buffer.byteLength(code),gzip:gzipSync(code).length,brotli:brotliCompressSync(code).length})
+}
+console.log(JSON.stringify(rows,null,2))

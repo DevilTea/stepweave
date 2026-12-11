@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict'
+import { performance } from 'node:perf_hooks'
+import { cpus } from 'node:os'
+import { createBuilder } from 'stepweave'
+import { string, array, object, minLength } from 'stepweave/validation'
+import { trim } from 'stepweave/steps'
+import * as z from 'zod'
+import * as m from 'zod/mini'
+import * as v from 'valibot'
+
+const b = createBuilder({string,array,object,minLength,trim})
+const engines = {
+ stepweave: { s:()=>b.string(), t:()=>b.string().trim().minLength(3), a:s=>b.array(s,'collect-all'), o:s=>b.object(s,'collect-all'), run:s=>x=>s.execute(x), ok:r=>r.ok, value:r=>r.value, issues:r=>r.error },
+ zod: { s:()=>z.string(),t:()=>z.string().trim().min(3),a:s=>z.array(s),o:s=>z.object(s),run:s=>x=>s.safeParse(x),ok:r=>r.success,value:r=>r.data,issues:r=>r.error.issues },
+ compiled: { s:()=>z.string(),t:()=>z.string().trim().min(3),a:s=>z.array(s),o:s=>z.object(s),run:s=>{const c=z.compile(s);return x=>c.safeParse(x)},ok:r=>r.success,value:r=>r.data,issues:r=>r.error.issues },
+ mini: { s:()=>m.string(),t:()=>m.string().check(m.trim(),m.minLength(3)),a:s=>m.array(s),o:s=>m.object(s),run:s=>x=>s.safeParse(x),ok:r=>r.success,value:r=>r.data,issues:r=>r.error.issues },
+ valibot: { s:()=>v.string(),t:()=>v.pipe(v.string(),v.trim(),v.minLength(3)),a:s=>v.array(s),o:s=>v.object(s),run:s=>x=>v.safeParse(s,x),ok:r=>r.success,value:r=>r.output,issues:r=>r.issues },
+}
+const flat = e=>e.o(Object.fromEntries(Array.from({length:10},(_,i)=>['f'+i,e.s()])))
+const nested=e=>e.o({name:e.t(),items:e.a(e.o({id:e.s(),label:e.t()}))})
+const flatInput=i=>Object.fromEntries([...Array.from({length:10},(_,k)=>['f'+k,'val'+i+k]),['extra',1]])
+const nestedInput=i=>({name:' name'+i+' ',extra:1,items:[{id:'one',label:' abc ',extra:1},{id:'two',label:' def '}]})
+const scenarios = [
+ ['string',e=>e.s(),i=>'value'+i,i=>'value'+i,0],
+ ['string-failure',e=>e.s(),i=>i,()=>null,1],
+ ['trim-min',e=>e.t(),i=>' abc'+i+' ',i=>'abc'+i,0],
+ ['trim-min-failure',e=>e.t(),i=>i%2?' x ':' y ',()=>null,1],
+ ['flat-10',flat,flatInput,i=>Object.fromEntries(Object.entries(flatInput(i)).filter(([k])=>k!=='extra')),0],
+ ['flat-10-failure',flat,i=>({...flatInput(i),f0:1,f9:null}),()=>null,2],
+ ['nested-array',nested,nestedInput,i=>({name:'name'+i,items:[{id:'one',label:'abc'},{id:'two',label:'def'}]}),0],
+ ['nested-array-failure',nested,i=>({...nestedInput(i),items:[{id:1,label:' x '},{id:'two',label:' def '}]}),()=>null,2],
+]
+let sink=0
+function read(value){return typeof value==='string'?value.length:Object.keys(value).length}
+function sample(fn, ms){const st=performance.now();let n=0;do{for(let j=0;j<64;j++)sink^=fn(n+j);n+=64}while(performance.now()-st<ms);return (performance.now()-st)*1e6/n}
+let rows=[]
+for(const [name,make,input,expected,issueCount] of scenarios){
+ const inputs=Array.from({length:64},(_,i)=>input(i)), funcs=[]
+ for(const [key,e] of Object.entries(engines)){
+  const exec=e.run(make(e))
+  for(let i=0;i<inputs.length;i++){
+   const r=exec(inputs[i]);assert.equal(e.ok(r),!issueCount,key+' '+name); if(issueCount)assert.equal(e.issues(r).length,issueCount,key+' '+name);else assert.deepEqual(e.value(r),expected(i),key+' '+name)
+  }
+  funcs.push({key,exec:i=>{const r=exec(inputs[i&63]);return issueCount?e.issues(r).length:read(e.value(r))},samples:[]})
+ }
+ for(const f of funcs)sample(f.exec,150)
+ for(let round=0;round<7;round++)for(let i=0;i<funcs.length;i++){const f=funcs[(i+round)%funcs.length];f.samples.push(sample(f.exec,100))}
+ rows.push({name,ns:Object.fromEntries(funcs.map(f=>[f.key,Math.round([...f.samples].sort((a,b)=>a-b)[3])])),samples:Object.fromEntries(funcs.map(f=>[f.key,f.samples]))})
+}
+const construction=[]
+for(const [name,make] of [['trim-min',e=>e.t()],['flat-10',flat],['nested-array',nested]]){
+ const cases=Object.entries(engines).map(([key,e])=>({key,run:()=>typeof e.run(make(e))==='function'?1:0,samples:[]}))
+ for(const c of cases)sample(c.run,60)
+ for(let r=0;r<5;r++)for(let i=0;i<cases.length;i++){const c=cases[(i+r)%cases.length];c.samples.push(sample(c.run,60))}
+ construction.push({name,ns:Object.fromEntries(cases.map(c=>[c.key,Math.round([...c.samples].sort((a,b)=>a-b)[2])]))})
+}
+console.log(JSON.stringify({node:process.version,cpu:cpus()[0]?.model,rows,construction,sink},null,2))
