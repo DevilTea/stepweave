@@ -4,6 +4,7 @@ import type { Issues } from '../../../validation-authoring'
 import type { Cause } from '../../shared'
 import type { ObjectContract, ObjectFailures, ShapeOutput } from '../object-fields'
 import { failure, success } from '../../../index'
+import { reuseInternalChildHandles } from '../../../internal/core'
 import { registerLowering } from '../../../internal/lowering'
 import { requirePolicy } from '../../../internal/visit'
 import { defineValidationStepFactory } from '../../../validation-authoring'
@@ -29,7 +30,7 @@ function evaluate<O, C, S, F extends Failure<Issues<C | OwnCause>>>(
 	const r = validateDeclaredFields<C | OwnCause>(value, keys, children, key => reject('missingKey', { key }).error, policy)
 	return r.ok ? accept(r.value as O) : rejectWith(r.error)
 }
-export const object = /* @__PURE__ */ defineValidationStepFactory('object', { mode: 'sync' })
+const objectFactory = /* @__PURE__ */ defineValidationStepFactory('object', { mode: 'sync' })
 	.description('Validate declared own properties')
 	.contract<ObjectContract>()
 	.failureDocs({ notObject: { description: 'Expected a non-array object' }, missingKey: { description: 'Missing required own property' } })
@@ -53,3 +54,4 @@ export const object = /* @__PURE__ */ defineValidationStepFactory('object', { mo
 		})
 	})
 	.build()
+export const object = /* @__PURE__ */ reuseInternalChildHandles(objectFactory)

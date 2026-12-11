@@ -129,10 +129,27 @@ function createSyncLeafExecutor(definition: Definition, codes: readonly string[]
 		return result
 	}
 }
-// The multi-child projected path preserves invocation-local child handles and
-// provenance, while removing general channel/case dispatch and per-call child
-// collection closures. Leaf and single-child executors retain their paths.
-function createSyncProjectChildrenExecutor(definition: Definition, codes: readonly string[], execute: (ctx: any) => any, projectOwn: (error: unknown) => unknown, roles: readonly PropertyKey[], kids: Readonly<Record<PropertyKey, RuntimeStep>>): Execution {
+let reusableChildOperations: Set<symbol> | undefined
+
+// Only trusted built-in factories that never expose their handles opt in.
+export function reuseInternalChildHandles<F extends (...params: never[]) => unknown>(factory: F): F {
+	const identity = getOperationIdentity(factory)
+	if (!identity) {
+		throw new TypeError('unregistered factory')
+	}
+	reusableChildOperations ??= new Set()
+	reusableChildOperations.add(identity)
+	return factory
+}
+
+function makeProjectChildHandles(roles: readonly PropertyKey[], kids: Readonly<Record<PropertyKey, RuntimeStep>>, context?: ExecutionContext) {
+	return Object.freeze(Object.fromEntries(roles.map((role) => {
+		const child = kids[role]!
+		return [role, (value: unknown) => verifyResult(child.run(success(value), context))]
+	})))
+}
+function createSyncProjectChildrenExecutor(definition: Definition, codes: readonly string[], execute: (ctx: any) => any, projectOwn: (error: unknown) => unknown, roles: readonly PropertyKey[], kids: Readonly<Record<PropertyKey, RuntimeStep>>, reuse: boolean): Execution {
+	let contextFreeChildren: ReturnType<typeof makeProjectChildHandles> | undefined
 	return (r, context) => {
 		requireExecutionReference(definition, context)
 		if (!r.ok)
@@ -144,10 +161,11 @@ function createSyncProjectChildrenExecutor(definition: Definition, codes: readon
 			return result
 		}
 		const fail = (...args: [string, unknown?]) => failWith(projectOwn(declaredError(codes, args)))
-		const children = Object.freeze(Object.fromEntries(roles.map((role) => {
-			const child = kids[role]!
-			return [role, (value: unknown) => verifyResult(child.run(success(value), context))]
-		})))
+		// Only built-in kernels that keep child handles internal opt in.
+		// Recursive calls still get handles bound to the current context.
+		const children = reuse && context === undefined
+			? contextFreeChildren ??= makeProjectChildHandles(roles, kids)
+			: makeProjectChildHandles(roles, kids, context)
 		const result = verifyResult(execute({ success, fail, children, value: r.ok ? r.value : undefined, failWith }))
 		if (!result.ok && !observed?.has(result))
 			throw new TypeError('unrecognized failure result')
@@ -315,11 +333,12 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 								const definition = Object.freeze({ ...(caseMeta || channel !== 'success' || arg.evidence === undefined ? {} : { evidence: Object.freeze(arg.evidence) }), operation, description, mode, channel, retainFailure: keep, failureInventory: 'declared' as const, failures: codes, failureDocs: declaredDocs, failurePolicy: policy, ...(dependent ? { dependent: true as const } : {}), params, ...(caseMeta ? { cases: caseCodes, caseFailureDocs: caseDocs } : {}), children: Object.freeze(roles.map(role => Object.freeze({ role, definition: kids[role]!.definition }))) })
 								const verify = verifyResult
 								const leaf = mode === 'sync' && channel === 'success' && !caseMeta && roles.length === 0 && (policy === 'own' || policy === 'project')
-								const multiProject = mode === 'sync' && channel === 'success' && !caseMeta && roles.length > 1 && policy === 'project'
+								const reuse = roles.length > 0 && reusableChildOperations?.has(operationIdentity) === true
+								const multiProject = mode === 'sync' && channel === 'success' && !caseMeta && (roles.length > 1 || (roles.length === 1 && reuse)) && policy === 'project'
 								const run: (r: Result<unknown, unknown>, context?: ExecutionContext, selected?: string) => ReturnType<Execution> = leaf
 									? createSyncLeafExecutor(definition, codes, policy, execute, projectOwn)
 									: multiProject
-										? createSyncProjectChildrenExecutor(definition, codes, execute, projectOwn, roles, kids)
+										? createSyncProjectChildrenExecutor(definition, codes, execute, projectOwn, roles, kids, reuse)
 										: (r, context, selected) => {
 												requireExecutionReference(definition, context)
 												return runChannel(mode, channel, r, () => {
