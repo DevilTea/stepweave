@@ -1,0 +1,107 @@
+import type { ArgumentsDependent, Dependent, Output } from '../../src/index.js'
+import assert from 'node:assert/strict'
+import { createBuilder, defineStepFactory, success } from '../../src/index.js'
+import { array, length, number } from '../../src/validation.js'
+
+type Eq<A,B> = (<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2) ? true : false
+type Check<T extends true> = T
+type Keys = 'length' | 'size'
+type Measure<T,K extends Keys> = T extends Record<K,infer V extends number> ? V : number
+interface LengthContract extends Dependent { input:{length:number}, output:Measure<this['currentInput'],'length'> }
+interface SizeContract extends Dependent { input:{size:number}, output:Measure<this['currentInput'],'size'> }
+const toLength = defineStepFactory('toLength',{mode:'sync'}).description('Length').contract<LengthContract>().dependent().implement(({step})=>()=>step(({value,success})=>success(value.length as Parameters<typeof success>[0]))).build()
+const toSize = defineStepFactory('toSize',{mode:'sync'}).description('Size').contract<SizeContract>().dependent().implement(({step})=>()=>step(({value,success})=>success(value.size as Parameters<typeof success>[0]))).build()
+type ArrayOutput<T> = T extends Iterable<infer E> ? E[] : never
+interface ArrayContract extends Dependent {input:Iterable<unknown>,output:ArrayOutput<this['currentInput']>}
+const toArray = defineStepFactory('toArray',{mode:'sync'}).description('Array from iterable').contract<ArrayContract>().dependent().implement(({step})=>()=>step(({value,success})=>success([...value] as Parameters<typeof success>[0]))).build()
+type Collection = readonly unknown[] | ReadonlyMap<unknown,unknown> | ReadonlySet<unknown>
+type Entry<T> = T extends ReadonlyMap<infer K,infer V> ? [K,V] : T extends ReadonlySet<infer V> ? [V,V] : T extends readonly (infer V)[] ? [number,V] : never
+type Key<T> = T extends ReadonlyMap<infer K,unknown> ? K : T extends ReadonlySet<infer V> ? V : T extends readonly unknown[] ? number : never
+type Value<T> = T extends ReadonlyMap<unknown,infer V> ? V : T extends ReadonlySet<infer V> ? V : T extends readonly (infer V)[] ? V : never
+type Entries<T> = T extends Collection ? Entry<T>[] : never
+type KeysOf<T> = T extends Collection ? Key<T>[] : never
+type ValuesOf<T> = T extends Collection ? Value<T>[] : never
+interface EntriesContract extends Dependent { input:Collection, output:Entries<this['currentInput']> }
+interface KeysContract extends Dependent { input:Collection, output:KeysOf<this['currentInput']> }
+interface ValuesContract extends Dependent { input:Collection, output:ValuesOf<this['currentInput']> }
+const toEntries = defineStepFactory('toEntries',{mode:'sync'}).description('Entries').contract<EntriesContract>().dependent().implement(({step})=>()=>step(({value,success})=>success([...value.entries()] as Parameters<typeof success>[0]))).build()
+const toKeys = defineStepFactory('toKeys',{mode:'sync'}).description('Keys').contract<KeysContract>().dependent().implement(({step})=>()=>step(({value,success})=>success([...value.keys()] as Parameters<typeof success>[0]))).build()
+const toValues = defineStepFactory('toValues',{mode:'sync'}).description('Values').contract<ValuesContract>().dependent().implement(({step})=>()=>step(({value,success})=>success([...value.values()] as Parameters<typeof success>[0]))).build()
+type SliceOutput<T> = T extends string ? string : T extends readonly (infer E)[] ? E[] : never
+interface SliceContract extends Dependent,ArgumentsDependent {params:[start?:number,end?:number],input:string|readonly unknown[],output:SliceOutput<this['currentInput']>}
+const slice = defineStepFactory('slice',{mode:'sync'}).description('Slice').contract<SliceContract>().dependent().implement(({step})=><const A extends SliceContract['params']>(...args:A)=>step<A>(({value,success})=>success(value.slice(...args) as Parameters<typeof success>[0]))).build()
+const v=createBuilder({toLength,toSize,toArray,toEntries,toKeys,toValues,slice,array,length,number})
+const measurement=v.array(v.number()).length(3).toLength()
+type _Length=Check<Eq<Output<typeof measurement>,3>>
+const tupleLength=v.input<readonly [1,2]>().toLength()
+type _TupleLength=Check<Eq<Output<typeof tupleLength>,2>>
+const size=v.input<{size:7}>().toSize()
+type _Size=Check<Eq<Output<typeof size>,7>>
+const fromSet=v.input<ReadonlySet<'a'|'b'>>().toArray()
+type _SetArray=Check<Eq<Output<typeof fromSet>,('a'|'b')[]>>
+const fromString=v.input<string>().toArray()
+type _StringArray=Check<Eq<Output<typeof fromString>,string[]>>
+const fromMap=v.input<ReadonlyMap<string,number>>().toArray()
+type _MapArray=Check<Eq<Output<typeof fromMap>,[string,number][]>>
+const entries=v.input<ReadonlySet<1|2>>().toEntries()
+type _SetEntries=Check<Eq<Output<typeof entries>,[1|2,1|2][]>>
+const keys=v.input<ReadonlyMap<'a'|'b',number>>().toKeys()
+type _MapKeys=Check<Eq<Output<typeof keys>,('a'|'b')[]>>
+const values=v.input<readonly [1,2]>().toValues()
+type _ArrayValues=Check<Eq<Output<typeof values>,(1|2)[]>>
+const combined=v.input<ReadonlyMap<string,number>|ReadonlySet<boolean>>().toEntries()
+type _Combined=Check<Eq<Output<typeof combined>,[string,number][]|[boolean,boolean][]>>
+const str=v.input<'hello'>().slice(-2)
+type _SliceString=Check<Eq<Output<typeof str>,string>>
+const list=v.input<readonly [1,2,3]>().slice(1,2)
+type _SliceArray=Check<Eq<Output<typeof list>,(1|2|3)[]>>
+const both=v.input<string|readonly number[]>().slice()
+type _SliceUnion=Check<Eq<Output<typeof both>,string|number[]>>
+const direct=toLength().run(success([1,2] as const))
+type _Direct=Check<Eq<Extract<typeof direct,{ok:true}>['value'],2>>
+if(false) {
+	// @ts-expect-error number is not an iterable
+	v.input<number>().toArray()
+	// @ts-expect-error length is numeric
+	v.input<{length:string}>().toLength()
+	// @ts-expect-error no generic object key projection
+	v.input<{a:1}>().toKeys()
+	// @ts-expect-error slicing requires string or array
+	v.input<number>().slice()
+}
+assert.deepEqual(measurement.execute([1,2,3]),success(3))
+assert.deepEqual(tupleLength.execute([1,2]),success(2))
+assert.deepEqual(size.execute({size:7}),success(7))
+assert.deepEqual(fromSet.execute(new Set(['b','a'] as const)),success(['b','a']))
+assert.deepEqual(fromString.execute('🙂a'),success(['🙂','a']))
+assert.deepEqual(fromMap.execute(new Map([['a',1]])),success([['a',1]]))
+assert.deepEqual(entries.execute(new Set([1,2] as const)),success([[1,1],[2,2]]))
+assert.deepEqual(keys.execute(new Map([['b',2],['a',1]])),success(['b','a']))
+assert.deepEqual(values.execute([1,2]),success([1,2]))
+assert.deepEqual(combined.execute(new Set([true])),success([[true,true]]))
+assert.deepEqual(str.execute('hello'),success('lo'))
+assert.deepEqual(list.execute([1,2,3]),success([2]))
+assert.deepEqual(both.execute([1,2]),success([1,2]))
+assert.deepEqual(direct,success(2))
+// ReturnType on a custom overload observes only its last declaration, not
+// the return type of the actual zero-argument invocation.
+interface Overloaded { entries(): Iterable<[string,number]>; entries(reverse:true): Iterable<[number,string]> }
+type _OverloadTrap=Check<Eq<ReturnType<Overloaded['entries']>,Iterable<[number,string]>>>
+const sparse = Array<number>(2)
+sparse[1] = 7
+const spreadSparse = v.input<number[]>().toArray().execute(sparse)
+assert(spreadSparse.ok)
+assert.deepEqual(spreadSparse.value,[undefined,7])
+assert(Object.hasOwn(spreadSparse.value,0))
+const slicedSparse = v.input<number[]>().slice().execute(sparse)
+assert(slicedSparse.ok)
+assert.equal(Object.hasOwn(slicedSparse.value,0),false)
+assert.equal(slicedSparse.value[1],7)
+let lengthReads=0
+const lengthGetter = {get length(){lengthReads++;return 3 as const}}
+const measured = v.input<typeof lengthGetter>().toLength().execute(lengthGetter)
+assert.deepEqual(measured,success(3))
+assert.equal(lengthReads,1)
+function* generate(){yield 1;yield 2}
+const generated=v.input<Iterable<number>>().toArray().execute(generate())
+assert.deepEqual(generated,success([1,2]))
