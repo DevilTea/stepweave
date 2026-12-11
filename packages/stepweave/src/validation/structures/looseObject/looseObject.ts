@@ -1,4 +1,5 @@
 import type { ObjectContract, ObjectShape, ShapeOutput } from '../object-fields'
+import { requirePolicy } from '../../../internal/visit'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 import { isObjectValue, normalizeObjectShape, validateDeclaredFields, writeObjectField } from '../object-fields'
 
@@ -12,6 +13,7 @@ export const looseObject = /* @__PURE__ */ defineValidationStepFactory('looseObj
 	.failureDocs({ notObject: { description: 'Expected a non-array object' }, missingKey: { description: 'Missing required own property' } })
 	.implement(({ step }) => <const A extends LooseObjectContract['params']>(...args: A) => {
 		const [shape, policy = 'fail-fast'] = args
+		requirePolicy(policy)
 		const snapshot = normalizeObjectShape<A[0]>(shape)
 		const keys = Reflect.ownKeys(snapshot)
 		const known = new Set(keys)

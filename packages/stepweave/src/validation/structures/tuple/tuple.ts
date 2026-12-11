@@ -4,7 +4,7 @@ import type { Policy } from '../../../internal/visit'
 import type { Issue, Issues, ValidationContract } from '../../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
 import { failure } from '../../../index'
-import { visitIndexed } from '../../../internal/visit'
+import { requirePolicy, visitIndexed } from '../../../internal/visit'
 import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
 
@@ -65,6 +65,7 @@ export const tuple = /* @__PURE__ */ defineValidationStepFactory('tuple', { mode
 	.failureDocs({ notArray: { description: 'Expected array' }, notLength: { description: 'Expected exact tuple input length' }, notMinLength: { description: 'Expected minimum tuple input length' } })
 	.implement(({ step }) => <const A extends TupleContract['params']>(...args: A) => {
 		const [config, policy = 'fail-fast'] = args
+		requirePolicy(policy)
 		type S = ElementsOf<readonly unknown[] & A>
 		type C = Cause<Kids<S[number]>>
 		if (!Array.isArray(config))

@@ -5,7 +5,7 @@ import type { Issues, ValidationContract } from '../../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
 import type { Marker } from '../shared'
 import { failure } from '../../../index'
-import { visitIndexed } from '../../../internal/visit'
+import { requirePolicy, visitIndexed } from '../../../internal/visit'
 import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
 import { claim, pair } from '../shared'
@@ -55,6 +55,7 @@ export const record = /* @__PURE__ */ defineValidationStepFactory('record', { mo
 	.failureDocs({ notObject: { description: 'Expected a non-array object' }, missingKey: { description: 'Missing record key' }, duplicateTransformedKey: { description: 'Duplicate transformed record key' } })
 	.implement(({ step }) => <const A extends RecordContract['params']>(...args: A) => {
 		const [shape, policy = 'fail-fast'] = args
+		requirePolicy(policy)
 		type S = A[0]
 		type K = Extract<ChildOutput<S['key']>, PropertyKey>
 		type V = ChildOutput<S['value']>

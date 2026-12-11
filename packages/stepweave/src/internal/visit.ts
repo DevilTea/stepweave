@@ -3,6 +3,10 @@ import { failure, success } from './core'
 
 export type NonEmpty<T> = readonly [T, ...T[]]
 export type Policy = 'fail-fast' | 'collect-all'
+export function requirePolicy(policy: unknown): asserts policy is Policy {
+	if (policy !== 'fail-fast' && policy !== 'collect-all')
+		throw new TypeError('Invalid collection policy')
+}
 export type VisitResult<E> = Result<void, NonEmpty<E>>
 function finish<E>(errors: [E, ...E[]] | undefined): VisitResult<E> {
 	return errors ? failure(errors) : success(undefined)

@@ -1,4 +1,5 @@
 import type { ObjectContract, ObjectFailures, ShapeOutput } from '../object-fields'
+import { requirePolicy } from '../../../internal/visit'
 import { defineValidationStepFactory, flattenIssues } from '../../../validation-authoring'
 import { isObjectValue, normalizeObjectShape, validateDeclaredFields } from '../object-fields'
 
@@ -15,6 +16,7 @@ export const strictObject = /* @__PURE__ */ defineValidationStepFactory('strictO
 	.failureDocs({ notObject: { description: 'Expected a non-array object' }, missingKey: { description: 'Missing required own property' }, unexpectedKeys: { description: 'Undeclared own properties' } })
 	.implement(({ step }) => <const A extends StrictObjectContract['params']>(...args: A) => {
 		const [shape, policy = 'fail-fast'] = args
+		requirePolicy(policy)
 		const snapshot = normalizeObjectShape<A[0]>(shape)
 		const keys = Object.freeze(Reflect.ownKeys(snapshot))
 		const known = new Set(keys)

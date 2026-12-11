@@ -4,7 +4,7 @@ import type { Policy } from '../../../internal/visit'
 import type { Issues, ValidationContract } from '../../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
 import { failure } from '../../../index'
-import { visitIndexed } from '../../../internal/visit'
+import { requirePolicy, visitIndexed } from '../../../internal/visit'
 import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
 
@@ -27,6 +27,7 @@ export const array = /* @__PURE__ */ defineValidationStepFactory('array', { mode
 	.contract<ArrayContract>()
 	.failureDocs({ notArray: { description: 'Expected array' } })
 	.implement(({ step }) => <const S extends ValidationChild>(item: S, policy: Policy = 'fail-fast') => {
+		requirePolicy(policy)
 		type O = Output<ChildStep<S>>
 		type E = Cause<S>
 		return step<{ O: O, E: E }>({

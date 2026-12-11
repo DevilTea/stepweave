@@ -4,7 +4,7 @@ import type { Issues, ValidationContract } from '../../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
 import type { Marker } from '../shared'
 import { failure } from '../../../index'
-import { visitIndexed } from '../../../internal/visit'
+import { requirePolicy, visitIndexed } from '../../../internal/visit'
 import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
 import { claim, pair } from '../shared'
@@ -40,6 +40,7 @@ export const map = /* @__PURE__ */ defineValidationStepFactory('map', { mode: 's
 	.failureDocs({ notMap: { description: 'Expected Map' }, duplicateTransformedKey: { description: 'Duplicate transformed Map key' } })
 	.implement(({ step }) => <const A extends MapContract['params']>(...args: A) => {
 		const [shape, policy = 'fail-fast'] = args
+		requirePolicy(policy)
 		type S = A[0]
 		type K = ChildOutput<S['key']>
 		type V = ChildOutput<S['value']>

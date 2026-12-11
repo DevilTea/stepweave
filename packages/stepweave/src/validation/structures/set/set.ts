@@ -5,7 +5,7 @@ import type { Issues, ValidationContract } from '../../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
 import type { Marker } from '../shared'
 import { failure } from '../../../index'
-import { visitIndexed } from '../../../internal/visit'
+import { requirePolicy, visitIndexed } from '../../../internal/visit'
 import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
 import { claim } from '../shared'
@@ -31,8 +31,7 @@ function normalizeOptions(options: SetArgs[0]): SetEvidence {
 	if (options !== undefined && typeof options !== 'string' && (typeof options !== 'object' || options === null || Array.isArray(options)))
 		throw new TypeError('Invalid Set options')
 	const { policy = 'fail-fast', onDuplicate = 'reject' } = typeof options === 'string' ? { policy: options } : options ?? {}
-	if (policy !== 'fail-fast' && policy !== 'collect-all')
-		throw new TypeError('Invalid Set policy')
+	requirePolicy(policy)
 	if (onDuplicate !== 'reject' && onDuplicate !== 'dedupe')
 		throw new TypeError('Invalid Set duplicate policy')
 	return Object.freeze({ kind: 'stepweave.validation/set-options', policy, onDuplicate })
