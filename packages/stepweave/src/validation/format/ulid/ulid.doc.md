@@ -1,0 +1,1 @@
+Exactly 26 case-insensitive Crockford Base32 characters. First digit 0–7 prevents 128-bit overflow. Does not validate timestamp age or identifier origin. Preserves the original string and its input type. Compose string() at an unknown-input boundary.

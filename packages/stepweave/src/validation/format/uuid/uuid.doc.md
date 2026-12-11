@@ -1,0 +1,1 @@
+Case-insensitive hyphenated UUID with version nibble 1–8 and RFC variant nibble 8, 9, a or b, plus nil and max UUIDs. Version 2 is retained as a syntactic profile. Does not establish generation semantics or uniqueness. Preserves the original string and its input type. Compose string() at an unknown-input boundary.

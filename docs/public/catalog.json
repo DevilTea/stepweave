@@ -441,6 +441,150 @@
   },
   {
     "domain": "validation",
+    "group": "format",
+    "name": "base64",
+    "mode": "sync",
+    "description": "Canonical padded Base64 text",
+    "ownFailures": {
+      "notBase64": {
+        "description": "Expected canonical padded base64 text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<Base64Contract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "base64Url",
+    "mode": "sync",
+    "description": "Canonical unpadded Base64url text",
+    "ownFailures": {
+      "notBase64Url": {
+        "description": "Expected canonical unpadded base64url text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<Base64UrlContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "cuid2",
+    "mode": "sync",
+    "description": "Cuid2 bounded identifier text",
+    "ownFailures": {
+      "notCuid2": {
+        "description": "Expected cuid2 bounded identifier text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<Cuid2Contract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "hex",
+    "mode": "sync",
+    "description": "Hexadecimal digit text",
+    "ownFailures": {
+      "notHex": {
+        "description": "Expected hexadecimal digit text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<HexContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "hostname",
+    "mode": "sync",
+    "description": "ASCII hostname text",
+    "ownFailures": {
+      "notHostname": {
+        "description": "Expected ascii hostname text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<HostnameContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "mac",
+    "mode": "sync",
+    "description": "48-bit MAC address text",
+    "ownFailures": {
+      "notMac": {
+        "description": "Expected 48-bit mac address text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<MacContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "nanoid",
+    "mode": "sync",
+    "description": "Nano ID default alphabet text",
+    "ownFailures": {
+      "notNanoid": {
+        "description": "Expected nano id default alphabet text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<NanoidContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "ulid",
+    "mode": "sync",
+    "description": "ULID text",
+    "ownFailures": {
+      "notUlid": {
+        "description": "Expected ulid text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<UlidContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "uuid",
+    "mode": "sync",
+    "description": "UUID text",
+    "ownFailures": {
+      "notUuid": {
+        "description": "Expected uuid text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<UuidContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
     "group": "instances",
     "name": "blob",
     "mode": "sync",

@@ -1,0 +1,1 @@
+Nonempty ASCII hexadecimal digits, case insensitive. Does not require an even length or accept a 0x prefix; this is a digit-string check, not a byte decoder. Preserves the original string and its input type. Compose string() at an unknown-input boundary.

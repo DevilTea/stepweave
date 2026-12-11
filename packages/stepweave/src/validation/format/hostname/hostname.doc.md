@@ -1,0 +1,1 @@
+ASCII host-label profile with 1–63 characters per label, alphanumeric endpoints, interior hyphens, non-all-numeric final label and at most 253 characters excluding an optional final root dot. No DNS lookup, IDNA conversion or IP literal acceptance. Preserves the original string and its input type. Compose string() at an unknown-input boundary.

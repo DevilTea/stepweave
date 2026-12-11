@@ -82,7 +82,7 @@ try {
 	}
 	compile(...snippets)
 	// Contextual inference uses stricter consumer options to discriminate sparse array types.
-	for (const name of ['collection-evidence', 'custom-evidence', 'native-collections', 'fluent-only', 'argument-contract', 'text-transform', 'date-validation', 'instance-validation', 'json-validation', 'primitive-conversion', 'value-lookup', 'template-literal', 'object-policy', 'variant', 'intersection', 'collection-projection', 'callback-collection']) {
+	for (const name of ['collection-evidence', 'custom-evidence', 'native-collections', 'fluent-only', 'argument-contract', 'text-transform', 'date-validation', 'instance-validation', 'json-validation', 'primitive-conversion', 'value-lookup', 'template-literal', 'object-policy', 'variant', 'intersection', 'collection-projection', 'callback-collection', 'pattern-format']) {
 		const file = `${name}.mts`
 		copyFileSync(join(directory, 'test/consumers', file), join(work, file))
 		if (!runtimeOnly)
@@ -529,6 +529,13 @@ await assert.rejects(import('stepweave/internal/core'),{code:'ERR_PACKAGE_PATH_N
 		assert.doesNotMatch(intersectionBundle, /invalidDiscriminator|unmappedValue/)
 		assert.doesNotMatch(objectBundle, /conflictingOutputs/)
 		assert.doesNotMatch(variantBundle, /conflictingOutputs/)
+		const base64Bundle = await bundle('base64-bundle.mjs', 'import {base64} from \'stepweave/validation\'; export const step=base64()')
+		assert.match(base64Bundle, /notBase64/)
+		assert.doesNotMatch(base64Bundle, /notBase64Url|notHex|notUuid|notMac|notHostname|notCuid2|notUlid|notNanoid/)
+		const hostnameBundle = await bundle('hostname-bundle.mjs', 'import {hostname} from \'stepweave/validation\'; export const step=hostname()')
+		assert.match(hostnameBundle, /notHostname/)
+		assert.doesNotMatch(hostnameBundle, /notBase64|notHex|notUuid|notMac|notCuid2|notUlid|notNanoid/)
+		assert.doesNotMatch(validationBundle, /notBase64|notHex|notUuid|notMac|notHostname|notCuid2|notUlid|notNanoid/)
 		const projectionBundle = await bundle('projection-bundle.mjs', 'import {toKeys} from \'stepweave/steps\'; export const step=toKeys()')
 		assert.match(projectionBundle, /Collect native collection keys/)
 		assert.doesNotMatch(projectionBundle, /Collect native collection (entries|values)|Collect a finite synchronous iterable|Slice a string or array/)

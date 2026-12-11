@@ -1,4 +1,4 @@
-# Pattern format refinements (PF1–PF3 candidate; not accepted)
+# Pattern format refinements (PF1–PF3 accepted 2026-12-11)
 
 Reference: Valchecker 38a7163, formats/pattern: isBase64, isBase64Url, isHex,
 isCuid2, isNanoid, isUlid, isUuid, isMac and isHostname. These are syntax
@@ -81,7 +81,6 @@ encodings plus mutations. 572,516 comparisons agree on Node 24.20.0.
 The remaining seven candidates passed 48 focused boundary vectors.
 These are research predicates, not production Steps or exhaustive
 standards-conformance tests. The Buffer reference is a test-only oracle;
-no Node runtime dependency is proposed. Need production contracts,
-exact packed inference, property tests, docs and tree-shaking checks
-after acceptance. Defer parsed formats, MIME and strict JSON until
+no Node runtime dependency is proposed. For production contracts, packed inference, property tests, docs and
+tree-shaking checks, see the Step units and migration record. Defer parsed formats, MIME and strict JSON until
 separate design review.

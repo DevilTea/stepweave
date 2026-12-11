@@ -171,6 +171,47 @@
         ]
       },
       {
+        "text": "format",
+        "items": [
+          {
+            "text": "base64",
+            "link": "/reference/validation/format/base64"
+          },
+          {
+            "text": "base64Url",
+            "link": "/reference/validation/format/base64Url"
+          },
+          {
+            "text": "cuid2",
+            "link": "/reference/validation/format/cuid2"
+          },
+          {
+            "text": "hex",
+            "link": "/reference/validation/format/hex"
+          },
+          {
+            "text": "hostname",
+            "link": "/reference/validation/format/hostname"
+          },
+          {
+            "text": "mac",
+            "link": "/reference/validation/format/mac"
+          },
+          {
+            "text": "nanoid",
+            "link": "/reference/validation/format/nanoid"
+          },
+          {
+            "text": "ulid",
+            "link": "/reference/validation/format/ulid"
+          },
+          {
+            "text": "uuid",
+            "link": "/reference/validation/format/uuid"
+          }
+        ]
+      },
+      {
         "text": "instances",
         "items": [
           {
