@@ -1,4 +1,4 @@
-# Finite value lookup (pending VL1–VL3)
+# Finite value lookup (VL1–VL3 accepted 2026-12-11)
 
 Legacy reference: Valchecker 38a7163 toMappedBoolean, which snapshots two
 arrays of string/number/bigint values, rejects overlap and uses SameValueZero
@@ -53,4 +53,4 @@ root output, literal narrowing, exclusion of disjoint typed input, numeric
 signed-zero and NaN dispatch, impossible-success output never, nested object
 composition and typed failure payload. The probe does not yet implement
 configuration rejection or Definition pair snapshots. These are required
-before any production factory is completed. A separate 200-row literal table also inferred the exact output 199 and executed successfully. No new public API accepted.
+before any production factory is completed. A separate 200-row literal table also inferred the exact output 199 and executed successfully. VL1–VL3 subsequently accepted; see decisions.md for the canonical contract.

@@ -110,6 +110,22 @@
   {
     "domain": "validation",
     "group": "conversion",
+    "name": "lookup",
+    "mode": "sync",
+    "description": "Look up a primitive value in a finite mapping.",
+    "ownFailures": {
+      "unmappedValue": {
+        "description": "No configured key matches the input"
+      }
+    },
+    "signatures": [
+      "<const A extends [first: Pair, ...rest: Pair[]]>(...params: A): DependentStep<AtArgs<LookupContract, A>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "conversion",
     "name": "parseBigint",
     "mode": "sync",
     "description": "Parse nonblank text with native BigInt grammar.",

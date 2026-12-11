@@ -12,7 +12,7 @@ const compiler = require.resolve('typescript/bin/tsc')
 const compilerVersion = JSON.parse(readFileSync(require.resolve('typescript/package.json'), 'utf8')).version
 const prelude = `
 import {createBuilder,defineStepFactory,type Output} from 'stepweave'
-import {string,minLength,length,literal,object,array,union,tuple,number,record,oneOf} from 'stepweave/validation'
+import {string,minLength,length,literal,object,array,union,tuple,number,record,oneOf,lookup} from 'stepweave/validation'
 import {trim} from 'stepweave/steps'
 type Eq<A,B>=(<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2)?true:false
 type Check<T extends true>=T
@@ -83,6 +83,11 @@ for (const [name, source] of Object.entries(lengthCases)) {
 }
 const keys = repeat(80, i => JSON.stringify(`k${i}`))
 cases.set('record-finite-80', `const p=record({key:oneOf(${keys.join(',')}),value:number()})\ntype Assert=Check<Eq<Output<typeof p>,Record<${keys.join('|')},number>>>`)
+const lookupRows = repeat(200, i => `['key${i}',${i}]`)
+	.join(',')
+cases.set('lookup-root-200', `const p=createBuilder({lookup}).lookup(${lookupRows})\ntype Assert=Check<Eq<Output<typeof p>,${repeat(200, i => i)
+	.join('|')}>>`)
+cases.set('lookup-context-200', `const p=createBuilder({lookup}).input<'key199'>().lookup(${lookupRows})\ntype Assert=Check<Eq<Output<typeof p>,199>>`)
 const metrics = []
 function metric(output, name, suffix = '') {
 	const match = output.match(new RegExp(`^${name}:\\s+([\\d.]+)${suffix}\\s*$`, 'm'))

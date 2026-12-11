@@ -160,3 +160,9 @@ See [collection evidence research](collection-evidence-boundaries.md) and [recor
 - PCV2: toDate accepts string or number, returns native Date including Invalid Date, and has no own failures on its supported primitive input. Compose date for genuine valid Date. No implicit calendar, timezone or parsing-policy guarantee.
 - PCV3: parseNumber/parseBigint accept string, reject blank text, and use native Number/BigInt grammar; parseNumber requires finite output. parseBoolean accepts exactly true/false text. All project invalidNumberText, invalidBigintText or invalidBooleanText respectively with original input. Template literal grammar remains a separate concern.
 - PCV4: toSafeNumber accepts bigint and checks inclusive safe integer bounds, projecting outOfSafeIntegerRange with original value and bigint minimum/maximum. Do not add loose aliases; compose union and parsing. General value mapping remains research.
+
+## Finite value lookup (VL1–VL3; accepted 2026-12-11)
+
+- VL1: lookup(...pairs) is a sync validation factory accepting unknown input and a nonempty sequence of readonly primitive key/output tuples. Return the corresponding primitive, including undefined; arbitrary object targets and fallback arguments are deferred.
+- VL2: use Object.is key equality, including distinct signed zeros and equal NaN; duplicate keys, malformed or empty configuration throw TypeError. Copy and freeze pairs before creating Definition, use their values for execution, and project unmappedValue with original input and frozen expectedValues. Repeated output values are allowed.
+- VL3: use contextual overlap of input and row key types to infer possible success output, conservatively allowing representational ambiguity and retaining failure. No exhaustiveness promise and no Core API change.
