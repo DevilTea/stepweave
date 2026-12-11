@@ -144,7 +144,7 @@ function verify(){
   return {result,reads}
  }finally{restore()}}
  assert.deepEqual(mutate(compile(getterPipeline).execute),mutate(getterPipeline.execute))
- // Residual counterexample: a hostile inherited accessor can mutate the
+ // Regression case: an inherited accessor can mutate the
  // native Result itself. The interpreter checks provenance after verification.
  function forge(run){try{
   Object.defineProperty(Object.prototype,'then',{configurable:true,get(){
@@ -155,8 +155,8 @@ function verify(){
  }finally{restore()}}
  const forgedInterpreter=forge(primitive.execute),forgedPlan=forge(compile(primitive).execute)
  assert.deepEqual(forgedInterpreter,{name:'TypeError',message:'unrecognized failure result'})
- assert.deepEqual(forgedPlan,{result:{ok:false,value:'ok',error:'forged'}})
- console.log(JSON.stringify({residualProvenanceMismatch:true,verified:cases.length,fixtureInputs:cases.reduce((n,c)=>n+c.inputs.length,0),seededGraphs:64,seededInputs:valid+invalid,seededSuccessful:valid,seededFailed:invalid,seededComparisons:checks,checks:'full Results, policy, sparse, mutation, getters, exceptions, symbols, __proto__, name spoof, fallback, CSP, bounds, numeric setter, inherited then entry and mid-execution'}))
+ assert.deepEqual(forgedPlan,forgedInterpreter)
+ console.log(JSON.stringify({provenanceRegressionPassed:true,verified:cases.length,fixtureInputs:cases.reduce((n,c)=>n+c.inputs.length,0),seededGraphs:64,seededInputs:valid+invalid,seededSuccessful:valid,seededFailed:invalid,seededComparisons:checks,checks:'full Results, policy, sparse, mutation, getters, exceptions, symbols, __proto__, name spoof, fallback, CSP, bounds, numeric setter, inherited then entry and mid-execution'}))
 }
 const [impl,scenario]=process.argv.slice(2)
 if(impl==='verify')verify()

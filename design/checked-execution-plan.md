@@ -47,7 +47,8 @@ prepared plan does not need Function construction. This does not establish
 equivalence under arbitrary intrinsic monkey-patching, for example mutation
 of an iterator or Object.fromEntries. A hostile inherited then accessor
 that mutates the native Result itself can still change provenance behavior;
-the probe records this residual counterexample. No runtime compatibility contract is
+the initial probe recorded this counterexample. The [follow-up](checked-plan-followup.md)
+fixes the reproduced Step-boundary mismatch and measures the cost of preparation. No runtime compatibility contract is
 changed by this private candidate. A future optimization must communicate
 any narrower assumptions explicitly.
 
@@ -135,10 +136,9 @@ footprint.
 
 ## Remaining gates
 
-Do not activate the plan in the public interpreter. Resolve or explicitly
-decide supported intrinsic-mutation assumptions and native Result provenance
-parity, measure preparation/lifecycle costs in the actual checked path,
-then consider additional operators and generated-code specialization.
+Do not activate the plan in the public interpreter. The [follow-up](checked-plan-followup.md) records provenance regression coverage,
+preparation and lifecycle timings, and the remaining boundary behavior
+that a single-final-Result backend would need to preserve.
 A public API or default tier switch requires a separate accepted decision.
 Keep competitor claims tied to exact packed public behavior.
 

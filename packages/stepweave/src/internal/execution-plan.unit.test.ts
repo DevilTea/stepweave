@@ -95,3 +95,42 @@ it('keeps the configured recipe input, output and failure types', () => {
 		registerLowering(string(), () => (value: string) => success(value))
 	}
 })
+
+it('checks failure provenance after a Result is rewritten during then lookup', () => {
+	const original = Object.getOwnPropertyDescriptor(Object.prototype, 'then')
+	function executeRewritten(execute: (value: string) => unknown) {
+		let thrown: unknown
+		try {
+			Object.defineProperty(Object.prototype, 'then', {
+				configurable: true,
+				get(this: { ok?: boolean, error?: unknown }) {
+					if (this.ok === true) {
+						this.ok = false
+						this.error = 'forged'
+					}
+				},
+			})
+			execute('good')
+		}
+		catch (error) {
+			thrown = error
+		}
+		finally {
+			if (original)
+				Object.defineProperty(Object.prototype, 'then', original)
+			else Reflect.deleteProperty(Object.prototype, 'then')
+		}
+		assert(thrown instanceof TypeError)
+		return thrown.message
+	}
+	for (const [pipeline, message] of [
+		[b.string(), 'unrecognized failure result'],
+		[b.input<string>()
+			.trim(), 'undeclared own failure'],
+	] as const) {
+		const prepared = prepareExecutionPlan(pipeline)
+		assert.equal(prepared.kind, 'plan')
+		assert.equal(executeRewritten(pipeline.execute), message)
+		assert.equal(executeRewritten(prepared.execute), message)
+	}
+})

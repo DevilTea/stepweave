@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs/promises'
+import { cpus } from 'node:os'
+import path from 'node:path'
+
+const root = process.cwd()
+const temp = path.resolve(process.argv[2])
+const { build } = await import(path.join(root, 'node_modules/vite/dist/node/index.js'))
+const sources = path.join(root, 'design/experiments')
+await fs.mkdir(temp, { recursive: true })
+const exposed = new Set([
+	'steps/text/trim/trim.ts',
+	'validation/length/minLength/minLength.ts',
+	'validation/primitives/string/string.ts',
+].map(file => path.join(root, 'packages/stepweave/src', file)))
+
+async function bundle(source, name, plugins = []) {
+	const target = path.join(temp, name + '.ts')
+	const outDir = path.join(temp, name)
+	const text = await fs.readFile(path.join(sources, source), 'utf8')
+	await fs.writeFile(target, text.replaceAll('__REPO_ROOT__', root))
+	await build({
+		configFile: false,
+		logLevel: 'warn',
+		plugins,
+		build: { ssr: target, outDir, target: 'node24', minify: false, emptyOutDir: true, rollupOptions: { output: { entryFileNames: 'probe.mjs' } } },
+	})
+	return path.join(outDir, 'probe.mjs')
+}
+
+const checked = await bundle('checked-plan-probe.ts.txt', 'checked')
+const leaf = await bundle('single-result-leaf-probe.ts.txt', 'leaf', [{
+	name: 'expose-experiment-kernels',
+	enforce: 'pre',
+	transform(code, id) {
+		if (exposed.has(id))
+			return code + '\nexport { evaluate }\n'
+	},
+}])
+
+function run(probe, ...args) {
+	const result = spawnSync(process.execPath, [probe, ...args], { encoding: 'utf8', timeout: 10000 })
+	assert.equal(result.status, 0, result.stderr || String(result.error))
+	return JSON.parse(result.stdout)
+}
+
+const report = {
+	node: process.version,
+	cpu: cpus()[0]?.model,
+	verification: run(checked, 'verify'),
+	leafVerification: run(leaf, 'verify'),
+	cold: [],
+	lifecycle: [],
+	leaf: [],
+}
+for (let batch = 0; batch < 7; batch++) {
+	for (const scenario of ['string', 'text', 'flat', 'nested'])
+		report.cold.push({ batch, ...run(checked, 'cold', scenario, 'plan') })
+	for (const [index, scenario] of ['text', 'flat', 'nested'].entries()) {
+		for (const count of [1, 10, 100, 1000, 10000]) {
+			const variants = (batch + index) % 2 ? ['plan', 'interpreter'] : ['interpreter', 'plan']
+			for (const variant of variants)
+				report.lifecycle.push({ batch, ...run(checked, 'lifecycle', scenario, variant, String(count)) })
+		}
+	}
+}
+const variants = ['plan', 'boxed', 'single']
+for (let batch = 0; batch < 3; batch++) {
+	for (const [index, scenario] of ['string', 'string-failure', 'text', 'text-failure', 'text-early-failure'].entries()) {
+		const offset = (batch + index) % variants.length
+		for (const variant of [...variants.slice(offset), ...variants.slice(0, offset)])
+			report.leaf.push({ batch, ...run(leaf, variant, scenario) })
+	}
+}
+await fs.writeFile(path.join(temp, 'followup.json'), JSON.stringify(report, null, '\t') + '\n')

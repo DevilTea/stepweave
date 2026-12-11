@@ -90,7 +90,7 @@ export function runChannel(mode: Mode, channel: Channel, r: Result<unknown, unkn
 // case selection. Keep callbacks/context invocation-local, including the
 // provenance set for projected failures (escaped or reentrant callbacks cannot
 // authorize another invocation's failure).
-function requireDeclaredCode(codes: readonly string[], error: any): void {
+export function requireDeclaredCode(codes: readonly string[], error: any): void {
 	if (!error || !codes.includes(error.code))
 		throw new TypeError('undeclared own failure')
 }
