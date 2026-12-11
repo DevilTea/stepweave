@@ -19,6 +19,7 @@
 		"test:examples": "node scripts/docs.mjs --examples",
 		"test:contracts": "pnpm --filter stepweave test:contracts",
 		"bench:runtime": "node packages/stepweave/test/benchmarks/runtime.mjs",
+		"bench:validators": "node packages/stepweave/test/benchmarks/validators/run.mjs",
 		"docs:generate": "node scripts/docs.mjs",
 		"docs:check": "node scripts/docs.mjs --check",
 		"docs:build": "pnpm --filter stepweave-docs build",

@@ -50,7 +50,15 @@ Same original fixtures, TypeScript 6.0.3 strict noEmit NodeNext ES2022 skipLibCh
 
 The fluent/registry and selective-import assessment in the original comparison still applies. Stepweave preserves more precise declared failure causes than the input/output-only fixture captures. It is meaningfully smaller than classic Zod, but not Valibot or Zod Mini in these cases. Current packed warm structural runtime and construction remain substantially slower than Valchecker and Valibot. Do not mix these timings with the older shared-process results to estimate improvement; optimization waves have separate paired confirmations. The working [structural plan/JIT prototype](structural-jit-research.md) is not the packed product and is excluded from this table.
 
-## Reproduce
+## Reuse the comparison suite
+
+Run `pnpm bench:validators --verify-only` for semantic checks or
+`pnpm bench:validators` for isolated runtime and schema construction timings.
+See the [suite guide](../packages/stepweave/test/benchmarks/validators/README.md)
+for pinned dependencies, archived artifacts and selectable fixtures.
+The first complete run is recorded in [the suite baseline](experiments/validator-suite-baseline.json).
+
+## Reproduce the historical run
 
 Pack Stepweave at the revision above. In a fresh directory create the isolated consumer as in validator-comparison.md with exact dependency versions and copied pnpm policy files. Build Valchecker at the specified commit with its locked workspace dependencies. Copy experiments/validator-isolated-cell.mjs.txt to cell.mjs and experiments/validator-isolated-run.mjs.txt to run.mjs, substituting the absolute Valchecker checkout for __VALCHECKER_ROOT__. On an idle host:
 
