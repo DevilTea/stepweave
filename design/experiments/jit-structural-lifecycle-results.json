@@ -1,0 +1,1806 @@
+{
+	"node": "v24.20.0",
+	"cpu": "AMD Ryzen 5 3600 6-Core Processor",
+	"rows": [
+		{
+			"round": 0,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 1,
+			"elapsedNs": 241473,
+			"sink": 4
+		},
+		{
+			"round": 0,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 1,
+			"elapsedNs": 325934,
+			"sink": 4
+		},
+		{
+			"round": 0,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 1,
+			"elapsedNs": 562506,
+			"sink": 4
+		},
+		{
+			"round": 0,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 10,
+			"elapsedNs": 310124,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 10,
+			"elapsedNs": 353454,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 10,
+			"elapsedNs": 585897,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 100,
+			"elapsedNs": 636437,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 100,
+			"elapsedNs": 457806,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 100,
+			"elapsedNs": 584827,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 1000,
+			"elapsedNs": 3512241,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 1000,
+			"elapsedNs": 4728801,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 1000,
+			"elapsedNs": 1172003,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 10000,
+			"elapsedNs": 10844107,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 10000,
+			"elapsedNs": 4779986,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 10000,
+			"elapsedNs": 3527122,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 1,
+			"elapsedNs": 722339,
+			"sink": 10
+		},
+		{
+			"round": 0,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 1,
+			"elapsedNs": 1221895,
+			"sink": 10
+		},
+		{
+			"round": 0,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 1,
+			"elapsedNs": 490096,
+			"sink": 10
+		},
+		{
+			"round": 0,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 10,
+			"elapsedNs": 821090,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 10,
+			"elapsedNs": 1338546,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 10,
+			"elapsedNs": 760339,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 100,
+			"elapsedNs": 2299857,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 100,
+			"elapsedNs": 1563518,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 100,
+			"elapsedNs": 3338865,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 1000,
+			"elapsedNs": 5924920,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 1000,
+			"elapsedNs": 5632070,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 1000,
+			"elapsedNs": 12924412,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 10000,
+			"elapsedNs": 24731170,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 10000,
+			"elapsedNs": 25230265,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 10000,
+			"elapsedNs": 52908659,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 1,
+			"elapsedNs": 1051833,
+			"sink": 2
+		},
+		{
+			"round": 0,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 1,
+			"elapsedNs": 922000,
+			"sink": 2
+		},
+		{
+			"round": 0,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 1,
+			"elapsedNs": 624717,
+			"sink": 2
+		},
+		{
+			"round": 0,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 10,
+			"elapsedNs": 1124143,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 10,
+			"elapsedNs": 1467087,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 10,
+			"elapsedNs": 797839,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 100,
+			"elapsedNs": 1440117,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 100,
+			"elapsedNs": 4537693,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 100,
+			"elapsedNs": 5471704,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 1000,
+			"elapsedNs": 7917788,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 1000,
+			"elapsedNs": 13949443,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 1000,
+			"elapsedNs": 9521152,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 10000,
+			"elapsedNs": 19189854,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 10000,
+			"elapsedNs": 70754648,
+			"sink": 0
+		},
+		{
+			"round": 0,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 10000,
+			"elapsedNs": 28224386,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 1,
+			"elapsedNs": 361495,
+			"sink": 4
+		},
+		{
+			"round": 1,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 1,
+			"elapsedNs": 581807,
+			"sink": 4
+		},
+		{
+			"round": 1,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 1,
+			"elapsedNs": 180702,
+			"sink": 4
+		},
+		{
+			"round": 1,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 10,
+			"elapsedNs": 346975,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 10,
+			"elapsedNs": 558687,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 10,
+			"elapsedNs": 298824,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 100,
+			"elapsedNs": 428535,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 100,
+			"elapsedNs": 565056,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 100,
+			"elapsedNs": 667598,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 1000,
+			"elapsedNs": 4916722,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 1000,
+			"elapsedNs": 1207055,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 1000,
+			"elapsedNs": 3831155,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 10000,
+			"elapsedNs": 7740730,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 10000,
+			"elapsedNs": 3458490,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 10000,
+			"elapsedNs": 11021909,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 1,
+			"elapsedNs": 1214714,
+			"sink": 10
+		},
+		{
+			"round": 1,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 1,
+			"elapsedNs": 473145,
+			"sink": 10
+		},
+		{
+			"round": 1,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 1,
+			"elapsedNs": 652708,
+			"sink": 10
+		},
+		{
+			"round": 1,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 10,
+			"elapsedNs": 1261475,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 10,
+			"elapsedNs": 706678,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 10,
+			"elapsedNs": 808889,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 100,
+			"elapsedNs": 1621529,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 100,
+			"elapsedNs": 6568717,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 100,
+			"elapsedNs": 2364208,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 1000,
+			"elapsedNs": 5443703,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 1000,
+			"elapsedNs": 10701155,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 1000,
+			"elapsedNs": 6171532,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 10000,
+			"elapsedNs": 25314016,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 10000,
+			"elapsedNs": 53019101,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 10000,
+			"elapsedNs": 25921623,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 1,
+			"elapsedNs": 836400,
+			"sink": 2
+		},
+		{
+			"round": 1,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 1,
+			"elapsedNs": 689298,
+			"sink": 2
+		},
+		{
+			"round": 1,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 1,
+			"elapsedNs": 973552,
+			"sink": 2
+		},
+		{
+			"round": 1,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 10,
+			"elapsedNs": 1447188,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 10,
+			"elapsedNs": 804050,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 10,
+			"elapsedNs": 1102303,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 100,
+			"elapsedNs": 4485622,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 100,
+			"elapsedNs": 2432689,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 100,
+			"elapsedNs": 1382966,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 1000,
+			"elapsedNs": 16916858,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 1000,
+			"elapsedNs": 6578050,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 1000,
+			"elapsedNs": 4611964,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 10000,
+			"elapsedNs": 76138431,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 10000,
+			"elapsedNs": 27832476,
+			"sink": 0
+		},
+		{
+			"round": 1,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 10000,
+			"elapsedNs": 18805031,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 1,
+			"elapsedNs": 560737,
+			"sink": 4
+		},
+		{
+			"round": 2,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 1,
+			"elapsedNs": 198512,
+			"sink": 4
+		},
+		{
+			"round": 2,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 1,
+			"elapsedNs": 321404,
+			"sink": 4
+		},
+		{
+			"round": 2,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 10,
+			"elapsedNs": 564007,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 10,
+			"elapsedNs": 297503,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 10,
+			"elapsedNs": 344994,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 100,
+			"elapsedNs": 601487,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 100,
+			"elapsedNs": 692808,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 100,
+			"elapsedNs": 443505,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 1000,
+			"elapsedNs": 1193474,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 1000,
+			"elapsedNs": 3746463,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 1000,
+			"elapsedNs": 4875173,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 10000,
+			"elapsedNs": 3578782,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 10000,
+			"elapsedNs": 11320173,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 10000,
+			"elapsedNs": 8414944,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 1,
+			"elapsedNs": 445585,
+			"sink": 10
+		},
+		{
+			"round": 2,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 1,
+			"elapsedNs": 723339,
+			"sink": 10
+		},
+		{
+			"round": 2,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 1,
+			"elapsedNs": 1171914,
+			"sink": 10
+		},
+		{
+			"round": 2,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 10,
+			"elapsedNs": 749679,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 10,
+			"elapsedNs": 778419,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 10,
+			"elapsedNs": 1288506,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 100,
+			"elapsedNs": 3446380,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 100,
+			"elapsedNs": 2278366,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 100,
+			"elapsedNs": 1702151,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 1000,
+			"elapsedNs": 10019347,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 1000,
+			"elapsedNs": 6182202,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 1000,
+			"elapsedNs": 5342302,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 10000,
+			"elapsedNs": 55782403,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 10000,
+			"elapsedNs": 25427208,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 10000,
+			"elapsedNs": 22239510,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 1,
+			"elapsedNs": 650557,
+			"sink": 2
+		},
+		{
+			"round": 2,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 1,
+			"elapsedNs": 1032432,
+			"sink": 2
+		},
+		{
+			"round": 2,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 1,
+			"elapsedNs": 888201,
+			"sink": 2
+		},
+		{
+			"round": 2,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 10,
+			"elapsedNs": 731149,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 10,
+			"elapsedNs": 1088183,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 10,
+			"elapsedNs": 1341696,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 100,
+			"elapsedNs": 2434238,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 100,
+			"elapsedNs": 1445367,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 100,
+			"elapsedNs": 4554883,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 1000,
+			"elapsedNs": 9409760,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 1000,
+			"elapsedNs": 7591449,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 1000,
+			"elapsedNs": 16863508,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 10000,
+			"elapsedNs": 27889837,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 10000,
+			"elapsedNs": 19550959,
+			"sink": 0
+		},
+		{
+			"round": 2,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 10000,
+			"elapsedNs": 70457025,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 1,
+			"elapsedNs": 240453,
+			"sink": 4
+		},
+		{
+			"round": 3,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 1,
+			"elapsedNs": 321654,
+			"sink": 4
+		},
+		{
+			"round": 3,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 1,
+			"elapsedNs": 561186,
+			"sink": 4
+		},
+		{
+			"round": 3,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 10,
+			"elapsedNs": 310064,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 10,
+			"elapsedNs": 402585,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 10,
+			"elapsedNs": 547437,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 100,
+			"elapsedNs": 629117,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 100,
+			"elapsedNs": 428185,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 100,
+			"elapsedNs": 566297,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 1000,
+			"elapsedNs": 6549937,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 1000,
+			"elapsedNs": 5613592,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 1000,
+			"elapsedNs": 1191104,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 10000,
+			"elapsedNs": 10232579,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 10000,
+			"elapsedNs": 8310242,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 10000,
+			"elapsedNs": 3507971,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 1,
+			"elapsedNs": 731669,
+			"sink": 10
+		},
+		{
+			"round": 3,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 1,
+			"elapsedNs": 1175483,
+			"sink": 10
+		},
+		{
+			"round": 3,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 1,
+			"elapsedNs": 530846,
+			"sink": 10
+		},
+		{
+			"round": 3,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 10,
+			"elapsedNs": 809560,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 10,
+			"elapsedNs": 1311195,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 10,
+			"elapsedNs": 768749,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 100,
+			"elapsedNs": 2349037,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 100,
+			"elapsedNs": 1630599,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 100,
+			"elapsedNs": 6909080,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 1000,
+			"elapsedNs": 6272624,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 1000,
+			"elapsedNs": 8636821,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 1000,
+			"elapsedNs": 13035918,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 10000,
+			"elapsedNs": 25933664,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 10000,
+			"elapsedNs": 22904388,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 10000,
+			"elapsedNs": 52671047,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 1,
+			"elapsedNs": 985842,
+			"sink": 2
+		},
+		{
+			"round": 3,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 1,
+			"elapsedNs": 862740,
+			"sink": 2
+		},
+		{
+			"round": 3,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 1,
+			"elapsedNs": 607427,
+			"sink": 2
+		},
+		{
+			"round": 3,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 10,
+			"elapsedNs": 1147664,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 10,
+			"elapsedNs": 1372006,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 10,
+			"elapsedNs": 817039,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 100,
+			"elapsedNs": 1439756,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 100,
+			"elapsedNs": 4532073,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 100,
+			"elapsedNs": 5385503,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 1000,
+			"elapsedNs": 4556944,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 1000,
+			"elapsedNs": 17367783,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 1000,
+			"elapsedNs": 6486016,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 10000,
+			"elapsedNs": 19567149,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 10000,
+			"elapsedNs": 74256089,
+			"sink": 0
+		},
+		{
+			"round": 3,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 10000,
+			"elapsedNs": 29160772,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 1,
+			"elapsedNs": 324264,
+			"sink": 4
+		},
+		{
+			"round": 4,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 1,
+			"elapsedNs": 551087,
+			"sink": 4
+		},
+		{
+			"round": 4,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 1,
+			"elapsedNs": 177852,
+			"sink": 4
+		},
+		{
+			"round": 4,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 10,
+			"elapsedNs": 384515,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 10,
+			"elapsedNs": 504276,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 10,
+			"elapsedNs": 296774,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 100,
+			"elapsedNs": 449435,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 100,
+			"elapsedNs": 613307,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 100,
+			"elapsedNs": 657397,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 1000,
+			"elapsedNs": 1278005,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 1000,
+			"elapsedNs": 1175284,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 1000,
+			"elapsedNs": 3767984,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "plan",
+			"scenario": "text",
+			"count": 10000,
+			"elapsedNs": 7551109,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "jit",
+			"scenario": "text",
+			"count": 10000,
+			"elapsedNs": 6363855,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "interpreter",
+			"scenario": "text",
+			"count": 10000,
+			"elapsedNs": 13601049,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 1,
+			"elapsedNs": 1134583,
+			"sink": 10
+		},
+		{
+			"round": 4,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 1,
+			"elapsedNs": 441525,
+			"sink": 10
+		},
+		{
+			"round": 4,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 1,
+			"elapsedNs": 684168,
+			"sink": 10
+		},
+		{
+			"round": 4,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 10,
+			"elapsedNs": 1243584,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 10,
+			"elapsedNs": 764829,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 10,
+			"elapsedNs": 783909,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 100,
+			"elapsedNs": 1666020,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 100,
+			"elapsedNs": 3346039,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 100,
+			"elapsedNs": 2411668,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 1000,
+			"elapsedNs": 5418224,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 1000,
+			"elapsedNs": 12900561,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 1000,
+			"elapsedNs": 6259073,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "jit",
+			"scenario": "flat",
+			"count": 10000,
+			"elapsedNs": 21680764,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "interpreter",
+			"scenario": "flat",
+			"count": 10000,
+			"elapsedNs": 52728688,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "plan",
+			"scenario": "flat",
+			"count": 10000,
+			"elapsedNs": 29442924,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 1,
+			"elapsedNs": 916931,
+			"sink": 2
+		},
+		{
+			"round": 4,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 1,
+			"elapsedNs": 589116,
+			"sink": 2
+		},
+		{
+			"round": 4,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 1,
+			"elapsedNs": 998071,
+			"sink": 2
+		},
+		{
+			"round": 4,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 10,
+			"elapsedNs": 1363097,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 10,
+			"elapsedNs": 760739,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 10,
+			"elapsedNs": 1117023,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 100,
+			"elapsedNs": 4624084,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 100,
+			"elapsedNs": 5321153,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 100,
+			"elapsedNs": 1438887,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 1000,
+			"elapsedNs": 16929989,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 1000,
+			"elapsedNs": 10613219,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 1000,
+			"elapsedNs": 8285587,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "interpreter",
+			"scenario": "nested",
+			"count": 10000,
+			"elapsedNs": 73593872,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "plan",
+			"scenario": "nested",
+			"count": 10000,
+			"elapsedNs": 24742700,
+			"sink": 0
+		},
+		{
+			"round": 4,
+			"impl": "jit",
+			"scenario": "nested",
+			"count": 10000,
+			"elapsedNs": 16386677,
+			"sink": 0
+		}
+	]
+}

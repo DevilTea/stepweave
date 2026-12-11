@@ -1,0 +1,9 @@
+import {spawnSync} from 'node:child_process'
+import {cpus} from 'node:os'
+const rows=[]
+for(let round=0;round<8;round++)for(const [i,scenario] of ['string','text','flat','nested','wide-first'].entries())for(const impl of (round+i)%2?['jit','plan']:['plan','jit']){
+ const p=spawnSync(process.execPath,['out/probe.mjs','cold',scenario,impl],{encoding:'utf8'})
+ if(p.status!==0){console.error(p.stderr,p.stdout);process.exit(1)}
+ rows.push({round,...JSON.parse(p.stdout)})
+}
+console.log(JSON.stringify({node:process.version,cpu:cpus()[0]?.model,rows},null,2))

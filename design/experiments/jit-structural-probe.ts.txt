@@ -1,0 +1,327 @@
+import assert from 'node:assert/strict'
+import { performance } from 'node:perf_hooks'
+import { createBuilder, defineStepFactory, success, failure } from '__REPO_ROOT__/packages/stepweave/src/index.ts'
+import { getOperationIdentity, getRuntime, isOwnedPipeline } from '__REPO_ROOT__/packages/stepweave/src/internal/core.ts'
+import { requireExecutionReference } from '__REPO_ROOT__/packages/stepweave/src/internal/references.ts'
+import { trim, recursive } from '__REPO_ROOT__/packages/stepweave/src/steps.ts'
+import { array, object, string, number, literal, minLength } from '__REPO_ROOT__/packages/stepweave/src/validation.ts'
+
+// Experimental private graph, authorized by registered factory identity, not names.
+const ids = new Map([[string,'string'],[number,'number'],[literal,'literal'],[trim,'trim'],[minLength,'minLength'],[array,'array'],[object,'object']].map(([factory,kind])=>[getOperationIdentity(factory),kind]))
+const nestedId=getOperationIdentity(createBuilder().input().asStep().definition)
+const BAD=Symbol('private failed slot')
+const unsupported=Symbol('unsupported graph')
+function graph(p) {
+ if(!isOwnedPipeline(p))throw new TypeError('Unowned Pipeline')
+ requireExecutionReference(p.definition)
+ if(p.mode!=='sync')throw unsupported
+ let count=0
+ function visit(d,depth=0,level=0) {
+  if(++count>256 || depth>16 || level>32 || d.mode!=='sync')throw unsupported
+  if(d.kind==='pipeline')return {kind:'pipeline',nodes:d.steps.map(n=>visit(n,depth,level+1))}
+  if(!getRuntime(d)||d.channel!=='success'||d.recursive||d.cases)throw unsupported
+  const id=getOperationIdentity(d)
+  if(id===nestedId && d.children.length===1 && d.children[0].role==='pipeline')return visit(d.children[0].definition,depth,level+1)
+  const kind=ids.get(id)
+  if(!kind)throw unsupported
+  if(kind==='string'||kind==='number'||kind==='trim')return {kind}
+  if(kind==='minLength'){if(typeof d.params[0]!=='number')throw unsupported;return {kind,minimum:d.params[0]}}
+  if(kind==='literal')return {kind,expected:d.params[0]}
+  const policy=d.params[1]??'fail-fast'
+  if(policy!=='fail-fast'&&policy!=='collect-all')throw unsupported
+  if(kind==='array'&&d.children.length===1&&d.children[0].role==='item')
+   return {kind,all:policy==='collect-all',item:visit(d.children[0].definition,depth+1,level+1)}
+  if(kind==='object'&&d.children.length<=64)return {kind,all:policy==='collect-all',fields:d.children.map(c=>[c.role,visit(c.definition,depth+1,level+1)])}
+  throw unsupported
+ }
+ return visit(p.definition)
+}
+// Own issue groups only; no user-authored Failure can enter the supported graph.
+function add(s,path,code,payload) {
+ const issue={path,cause:{code,payload}}
+ if(s.issues)s.issues.push(issue);else s.issues=[issue]
+ return BAD
+}
+function prefix(s,start,key) {
+ for(let i=start;i<s.issues.length;i++) {
+  const issue=s.issues[i]
+  s.issues[i]={...issue,path:[key,...issue.path]}
+ }
+}
+const objectValue=v=>typeof v==='object'&&v!==null&&!Array.isArray(v)
+function plan(n) {
+ switch(n.kind) {
+ case 'pipeline': {
+  const rs=n.nodes.map(plan)
+  return (v,s)=>{for(const run of rs){v=run(v,s);if(v===BAD)return BAD}return v}
+ }
+ case 'string':return (v,s)=>typeof v==='string'?v:add(s,[],'notText',{value:v})
+ case 'number':return (v,s)=>typeof v==='number'?v:add(s,[],'notNumber',{value:v})
+ case 'trim':return v=>v.trim()
+ case 'literal':return (v,s)=>Object.is(v,n.expected)?v:add(s,[],'notLiteral',{value:v,expected:n.expected})
+ case 'minLength':return (v,s)=>{const length=v.length;return length>=n.minimum?v:add(s,[],'notMinLength',{value:v,minimum:n.minimum,length})}
+ case 'array': {
+  const child=plan(n.item),all=n.all
+  return (v,s)=>{
+   if(!Array.isArray(v))return add(s,[],'notArray',{value:v})
+   const out=[],length=v.length
+   let failed=false
+   for(let i=0;i<length;i++){
+    const start=s.issues?.length??0,r=child(v[i],s)
+    if(r===BAD){prefix(s,start,i);if(!all)return BAD;failed=true}
+    else out.push(r)
+   }
+   return failed?BAD:out
+  }
+ }
+ case 'object':{
+  const fields=n.fields.map(([key,node])=>[key,plan(node)]),all=n.all
+  return (v,s)=>{
+   if(!objectValue(v))return add(s,[],'notObject',{value:v})
+   let entries,failed=false
+   for(let i=0;i<fields.length;i++){
+    const [key,child]=fields[i]
+    if(!Object.hasOwn(v,key)){
+     add(s,[key],'missingKey',{key})
+     if(!all)return BAD
+     failed=true;continue
+    }
+    const start=s.issues?.length??0,r=child(v[key],s)
+    if(r===BAD){prefix(s,start,key);if(!all)return BAD;failed=true}
+    else if(!failed){entries??=fields.map(([k])=>[k,undefined]);entries[i][1]=r}
+   }
+   return failed?BAD:entries?Object.fromEntries(entries):{}
+  }
+ }
+ default:throw Error('unknown node')
+ }
+}
+function generate(root) {
+ const constants=[],functions=[]
+ const fixed=value=>{const i=constants.length;constants.push(value);return 'k['+i+']'}
+ // Every interpolated source fragment comes from a fixed template, a bounded
+ // integer, or a generated variable name. User keys/values stay in k.
+ function emit(n,depth=0){
+  const name='f'+functions.length
+  const index=functions.length
+  functions.push('')
+  const paths=Array.from({length:depth},(_,i)=>'p'+i)
+  const args=paths.length?','+paths.join(','):''
+  const path='['+paths.join(',')+']'
+  const issue=(code,payload,extra)=>'add(s,['+[...paths,...(extra===undefined?[]:[extra])].join(',')+'],'+JSON.stringify(code)+','+payload+')'
+  let body
+  switch(n.kind){
+   case 'pipeline':body=n.nodes.map(child=>`v=${emit(child,depth)}(v,s${args});if(v===BAD)return BAD;`).join('')+'return v;';break
+   case 'string':body=`return typeof v==='string'?v:${issue('notText','{value:v}')};`;break
+   case 'number':body=`return typeof v==='number'?v:${issue('notNumber','{value:v}')};`;break
+   case 'trim':body='return v.trim();';break
+   case 'literal':{const expected=fixed(n.expected);body=`return Object.is(v,${expected})?v:${issue('notLiteral','{value:v,expected:'+expected+'}')};`;break}
+   case 'minLength':{const minimum=fixed(n.minimum);body=`const length=v.length;return length>=${minimum}?v:${issue('notMinLength','{value:v,minimum:'+minimum+',length}')};`;break}
+   case 'array':{
+    const child=emit(n.item,depth+1)
+    body=`if(!Array.isArray(v))return ${issue('notArray','{value:v}')};const out=[],length=v.length;let failed=false;for(let i=0;i<length;i++){let r=${child}(v[i],s${args},i);if(r===BAD){${n.all?'failed=true;':'return BAD;'}}else out.push(r);}return failed?BAD:out;`
+    break
+   }
+   case 'object':{
+    const properties=[]
+    body=`if(!objectValue(v))return ${issue('notObject','{value:v}')};let failed=false;`
+    for(let i=0;i<n.fields.length;i++){
+     const [key,node]=n.fields[i], constant=fixed(key),child=emit(node,depth+1),out='o'+i
+     const stop=n.all?'failed=true;':'return BAD;'
+     body+=`let ${out};if(!Object.hasOwn(v,${constant})){${issue('missingKey','{key:'+constant+'}',constant)};${stop}}else{${out}=${child}(v[${constant}],s${args},${constant});if(${out}===BAD){${stop}}}`
+     properties.push(`[${constant}]:${out}`)
+    }
+    body+=`return failed?BAD:{${properties.join(',')}};`;break
+   }
+   default:throw Error('Unknown node')
+  }
+  functions[index]=`function ${name}(v,s${args}){${body}}`
+  return name
+ }
+ const name=emit(root)
+ const source=functions.join('\n')+'\nreturn '+name+';'
+ return {source,run:new Function('k','BAD','add','objectValue',source)(constants,BAD,add,objectValue)}
+}
+function compile(p,mode='jit'){
+ let root
+ try{root=graph(p)}catch(e){if(e!==unsupported)throw e;return {kind:'interpreter',execute:p.execute}}
+ let run,codeBytes=0
+ if(mode==='plan')run=plan(root)
+ else {
+  try {const g=generate(root);run=g.run;codeBytes=Buffer.byteLength(g.source)}
+  catch(e){if(!(e instanceof EvalError))throw e;return {kind:'interpreter',execute:p.execute}}
+ }
+ return {kind:mode,codeBytes,execute(input){
+  const state={issues:undefined}
+  const value=run(input,state)
+  return value===BAD?failure(state.issues):success(value)
+ }}
+}
+const b=createBuilder({string,number,literal,trim,minLength,array,object,recursive})
+const text=()=>b.string().trim().minLength(3)
+const flat=()=>b.object(Object.fromEntries(Array.from({length:10},(_,i)=>['f'+i,b.string()])),'collect-all')
+const nested=()=>b.object({name:text(),items:b.array(b.object({id:b.string(),label:text()},'collect-all'),'collect-all')},'collect-all')
+const flatInput=i=>Object.fromEntries([...Array.from({length:10},(_,k)=>['f'+k,'val'+i+k]),['extra',1]])
+const nestInput=i=>({name:' name'+i+' ',extra:1,items:[{id:'one',label:' abc ',extra:1},{id:'two',label:' def '}]})
+const wide=()=>b.object(Object.fromEntries(Array.from({length:64},(_,i)=>['f'+i,b.string()])))
+const wideInput=i=>Object.fromEntries(Array.from({length:64},(_,k)=>['f'+k,'value'+i+k]))
+const scenarios=[
+ ['string',()=>b.string(),i=>'value'+i],
+ ['string-failure',()=>b.string(),i=>i],
+ ['text',text,i=>' abc'+i+' '],['text-failure',text,i=>' x '],
+ ['flat',flat,flatInput],['flat-failure',flat,i=>({...flatInput(i),f0:1,f9:null})],
+ ['nested',nested,nestInput],['nested-failure',nested,i=>({...nestInput(i),items:[{id:1,label:' x '},{id:'two',label:' def '} ]})],
+ ['array',()=>b.array(b.string()),i=>Array.from({length:20},(_,k)=>'v'+i+k)],
+ ['array-failure',()=>b.array(b.string(),'collect-all'),i=>Array.from({length:20},(_,k)=>k%3?'v'+i+k:k)],
+ ['wide-first',wide,i=>({...wideInput(i),f0:1})],
+ ['wide-last',wide,i=>({...wideInput(i),f63:1})],
+]
+function verify(){
+ const symbol=Symbol('key')
+ const injection='x"]; throw Error("injected"); //'
+ const shape=Object.fromEntries([['__proto__',b.string()],[symbol,b.literal(NaN)],[injection,b.number()]])
+ const special=b.object(shape,'collect-all')
+ const nestedPolicies=b.object({name:b.string(),items:b.array(b.object({id:b.number(),label:text()},'collect-all'),'fail-fast')},'collect-all')
+ const cases=[...scenarios.map(([name,make,input])=>({name,p:make(),inputs:Array.from({length:64},(_,i)=>input(i))})),
+ {name:'special',p:special,inputs:[Object.fromEntries([['__proto__','a'],[symbol,NaN],[injection,Infinity]]),{},Object.fromEntries([['__proto__',0],[symbol,-0],[injection,'a']])]},
+ {name:'policy',p:nestedPolicies,inputs:[null,{},[],{name:1,items:[{id:'x',label:' a '},{}]},{name:'a',items:[{id:NaN,label:' abc '}]}]},
+ {name:'sparse',p:b.array(b.literal(undefined),'collect-all'),inputs:[new Array(3),[1,undefined,3]]},
+ {name:'signedzero',p:b.literal(-0),inputs:[0,-0,NaN,undefined]},
+ {name:'root-empty',p:b.input(),inputs:[null,undefined,0]},
+ {name:'empty-object',p:b.object({}),inputs:[{x:1},null,[]]}]
+ for(const {name,p,inputs} of cases)for(const mode of ['plan','jit']){
+  const j=compile(p,mode);assert.equal(j.kind,mode,name)
+  for(const input of inputs)assert.deepEqual(j.execute(input),p.execute(input),name)
+ }
+ // Each run sees fresh mutable input; verify exact getter/length/mutation trace.
+ const p=b.object({a:b.string(),b:b.array(b.string(),'collect-all'),c:b.string()},'collect-all')
+ function run(run){
+  const trace=[],items=['x','y']
+  const a=new Proxy(items,{get(t,k,r){trace.push('array:'+String(k));if(k==='0'){delete t[1];t.push('ignored')}return Reflect.get(t,k,r)}})
+  const input={get a(){trace.push('a');return 'yes'},get b(){trace.push('b');return a},get c(){trace.push('c');return 1}}
+  return {result:run(input),trace}
+ }
+ for(const mode of ['plan','jit'])assert.deepEqual(run(compile(p,mode).execute),run(p.execute))
+ const snap={a:b.string(),b:b.number()},captured=b.object(snap,'collect-all')
+ snap.a=b.number();delete snap.b
+ for(const mode of ['plan','jit'])assert.deepEqual(compile(captured,mode).execute({a:'ok',b:1}),captured.execute({a:'ok',b:1}))
+ const thrown=new Error('getter')
+ for(const mode of ['plan','jit'])assert.throws(()=>compile(b.object({a:b.string()}),mode).execute({get a(){throw thrown}}),e=>e===thrown)
+ const weird=defineStepFactory('string',{mode:'sync'}).description('not the real builtin').contract<{input:unknown,output:string}>().implement(({step})=>()=>step(({success})=>success('opaque'))).build()
+ const spoof=createBuilder({weird}).weird();assert.equal(compile(spoof).kind,'interpreter');assert.deepEqual(compile(spoof).execute(1),success('opaque'))
+ let calls=0
+ const opaque=b.string().transform(v=>{calls++;return v}).minLength(3)
+ assert.equal(compile(opaque).kind,'interpreter');assert.deepEqual(compile(opaque).execute('x'),opaque.execute('x'));assert.equal(calls,2)
+ const recovering=b.string().recover(()=> 'fallback');assert.equal(compile(recovering).kind,'interpreter')
+ const async=b.async().string();assert.equal(compile(async).kind,'interpreter')
+ const recursivePipeline=b.recursive(self=>b.object({name:b.string(),kids:b.array(self)}))
+ assert.equal(compile(recursivePipeline).kind,'interpreter')
+ assert.throws(()=>compile({...p}),/Unowned Pipeline/)
+ const big=b.object(Object.fromEntries(Array.from({length:65},(_,i)=>['k'+i,b.string()])))
+ assert.equal(compile(big).kind,'interpreter')
+ const native=globalThis.Function
+ try{globalThis.Function=function(){throw new EvalError('CSP')};assert.equal(compile(p).kind,'interpreter');assert.equal(compile(p).execute,p.execute)}finally{globalThis.Function=native}
+ // Test the object own-slot contract under inherited numeric setter.
+ const proto=b.object({a:b.string(),b:b.number()})
+ const runners=[proto.execute,compile(proto,'plan').execute,compile(proto,'jit').execute]
+ let hits=0,results
+ const descriptor=Object.getOwnPropertyDescriptor(Object.prototype,'0')
+ try {Object.defineProperty(Object.prototype,'0',{configurable:true,set(){hits++}});results=runners.map(run=>run({a:'a',b:2}))}
+ finally {if(descriptor)Object.defineProperty(Object.prototype,'0',descriptor);else delete Object.prototype['0']}
+ assert.equal(hits,0);for(const r of results)assert.deepEqual(r,success({a:'a',b:2}))
+
+ // Deterministic generated graphs and mixed valid/malformed input data.
+ // Do not silently turn a thrown getter/coercion into an Issue.
+ let seed=0x57e9f0a1,checks=0,valid=0,invalid=0
+ const rng=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return seed>>>0}
+ const pick=xs=>xs[rng()%xs.length]
+ const atoms=[null,undefined,false,true,0,-0,NaN,Infinity,1n,Symbol('atom'),'','x',' abc ',[],{}]
+ const names=['a','0','__proto__',injection,symbol]
+ function gen(depth){
+  const kind=depth===0?rng()%4:rng()%6
+  if(kind===0)return {p:b.string(),input:good=>good?pick(['','abc',' xyz ']):pick(atoms)}
+  if(kind===1)return {p:b.number(),input:good=>good?pick([0,-0,1,NaN,Infinity]):pick(atoms)}
+  if(kind===2){const expected=pick(atoms.slice(0,13));return {p:b.literal(expected),input:good=>good?expected:pick(atoms)}}
+  if(kind===3)return {p:text(),input:good=>good?' abc ':pick(atoms)}
+  const policy=pick(['fail-fast','collect-all'])
+  if(kind===4){
+   const child=gen(depth-1)
+   return {p:b.array(child.p,policy),input(good){
+    if(!good&&rng()%5===0)return pick(atoms)
+    const out=Array.from({length:rng()%6},()=>child.input(good||rng()%2===0))
+    if(!good&&out.length&&rng()%3===0)delete out[rng()%out.length]
+    return out
+   }}
+  }
+  const fields=names.slice(0,rng()%5).map(key=>[key,gen(depth-1)])
+  return {p:b.object(Object.fromEntries(fields.map(([k,n])=>[k,n.p])),policy),input(good){
+   if(!good&&rng()%5===0)return pick(atoms)
+   return Object.fromEntries(fields.filter(()=>good||rng()%4!==0).map(([k,n])=>[k,n.input(good||rng()%2===0)]))
+  }}
+ }
+ for(let i=0;i<64;i++){
+  const f=gen(3),executors=['plan','jit'].map(mode=>compile(f.p,mode))
+  for(const e of executors)assert.notEqual(e.kind,'interpreter')
+  for(let j=0;j<32;j++){
+   const input=f.input(j%3===0)
+   const expected=f.p.execute(input)
+   if(expected.ok)valid++;else invalid++
+   for(const e of executors){assert.deepEqual(e.execute(input),expected);checks++}
+  }
+ }
+ // Demonstrate the exact limitation of bypassing generic Result verification:
+ // unsupported user mutation of JS intrinsics can change interpreter behavior.
+ const primitive=b.string()
+ const nativeRun=primitive.execute,jitRun=compile(primitive).execute
+ let intrinsicMismatch=false
+ const oldThen=Object.getOwnPropertyDescriptor(Object.prototype,'then')
+ try{
+  Object.defineProperty(Object.prototype,'then',{configurable:true,value(){}})
+  let thrown=false;try{nativeRun('x')}catch(e){thrown=e instanceof TypeError}
+  intrinsicMismatch=thrown&&jitRun('x').ok
+ }finally{if(oldThen)Object.defineProperty(Object.prototype,'then',oldThen);else delete Object.prototype.then}
+ assert(intrinsicMismatch)
+ console.log(JSON.stringify({verified:cases.length,fixtureInputs:cases.reduce((n,c)=>n+c.inputs.length,0),seededGraphs:64,seededInputs:valid+invalid,seededSuccessful:valid,seededFailed:invalid,seededComparisons:checks,intrinsicMismatch,checks:'full Results, policy, sparse, mutation, getters, exceptions, symbols, __proto__, name spoof, fallback, CSP, bounds, numeric setter'}))
+}
+const [impl,scenario]=process.argv.slice(2)
+if(impl==='verify')verify()
+else if(impl==='lifecycle'){
+ const mode=process.argv[4],count=Number(process.argv[5]),[,make,input]=scenarios.find(row=>row[0]===scenario)
+ const p=make(),inputs=Array.from({length:64},(_,i)=>input(i)),ring=new Array(256)
+ let sink=0
+ const start=performance.now()
+ const c=mode==='interpreter'?{kind:mode,execute:p.execute}:compile(p,mode)
+ for(let i=0;i<count;i++){
+  const r=c.execute(inputs[i&63]);ring[i&255]=r
+  sink^=r.ok?typeof r.value==='string'?r.value.length:Object.keys(r.value).length:r.error.length
+ }
+ const elapsedNs=Math.round((performance.now()-start)*1e6)
+ assert.equal(c.kind,mode)
+ assert.deepEqual(ring[(count-1)&255],p.execute(inputs[(count-1)&63]))
+ console.log(JSON.stringify({impl:mode,scenario,count,elapsedNs,sink}))
+}
+else if(impl==='cold'){
+ const mode=process.argv[4], [,make,input]=scenarios.find(row=>row[0]===scenario)
+ const p=make(),value=input(0)
+ const start=performance.now(),c=compile(p,mode),compiledAt=performance.now()
+ const result=c.execute(value),end=performance.now()
+ assert.equal(c.kind,mode)
+ assert.deepEqual(result,p.execute(value))
+ console.log(JSON.stringify({impl:mode,scenario,compileNs:Math.round((compiledAt-start)*1e6),firstExecutionNs:Math.round((end-compiledAt)*1e6),codeBytes:c.codeBytes??0}))
+}
+else{
+ const isCompile=scenario.startsWith('compile-'),name=isCompile?scenario.slice(8):scenario
+ const [,make,input]=scenarios.find(row=>row[0]===name)
+ const p=make(),inputs=Array.from({length:64},(_,i)=>input(i))
+ const compiled=impl==='interpreter'?{kind:impl,execute:p.execute,codeBytes:0}:compile(p,impl)
+ assert.equal(compiled.kind,impl)
+ for(const i of inputs)assert.deepEqual(compiled.execute(i),p.execute(i))
+ let ring=new Array(256),sink=0
+ const invoke=isCompile?()=>compile(p,impl):i=>compiled.execute(inputs[i&63])
+ const read=isCompile?r=>r.codeBytes??0:r=>r.ok?typeof r.value==='string'?r.value.length:Array.isArray(r.value)?r.value.length:typeof r.value==='object'?Object.keys(r.value).length:1:r.error.length
+ function sample(ms){const st=performance.now();let n=0;do{for(let j=0;j<128;j++){const r=invoke(n+j);ring[(n+j)&255]=r;sink^=read(r)}n+=128}while(performance.now()-st<ms);return (performance.now()-st)*1e6/n}
+ sample(150)
+ const samples=Array.from({length:5},()=>sample(100))
+ assert.equal(ring.filter(x=>x!==undefined).length,256)
+ console.log(JSON.stringify({impl,scenario,ns:Math.round([...samples].sort((a,b)=>a-b)[2]),samples,codeBytes:compiled.codeBytes??0,sink}))
+}

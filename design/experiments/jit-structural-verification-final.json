@@ -1,0 +1,1 @@
+{ "verified": 18, "fixtureInputs": 788, "seededGraphs": 64, "seededInputs": 2048, "seededSuccessful": 913, "seededFailed": 1135, "seededComparisons": 4096, "intrinsicMismatch": true, "checks": "full Results, policy, sparse, mutation, getters, exceptions, symbols, __proto__, name spoof, fallback, CSP, bounds, numeric setter" }
