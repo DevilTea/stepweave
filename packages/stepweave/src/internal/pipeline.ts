@@ -36,6 +36,45 @@ function summarizeBoundary(steps: readonly Definition[]): RuntimeBoundary | Empt
 	}
 	return summary && Object.freeze(summary)
 }
+function createPipelineExecutor(mode: Mode, definition: PipelineDefinition, runs: readonly NonNullable<ReturnType<typeof getRuntime>>[]) {
+	if (mode === 'async') {
+		return (input: unknown, context?: ExecutionContext) => {
+			requireExecutionReference(definition, context)
+			return (async () => {
+				let r: Result<any, any> = success(input)
+				for (const run of runs)r = verifyResult(await run(r, context))
+				return r
+			})()
+		}
+	}
+	if (runs.length === 0) {
+		return (input: unknown, context?: ExecutionContext) => {
+			requireExecutionReference(definition, context)
+			return success(input)
+		}
+	}
+	const first = runs[0]!
+	if (runs.length === 1) {
+		return (input: unknown, context?: ExecutionContext) => {
+			requireExecutionReference(definition, context)
+			return verifyResult(first(success(input), context))
+		}
+	}
+	const second = runs[1]!
+	if (runs.length === 2) {
+		return (input: unknown, context?: ExecutionContext) => {
+			requireExecutionReference(definition, context)
+			return verifyResult(second(verifyResult(first(success(input), context)), context))
+		}
+	}
+	return (input: unknown, context?: ExecutionContext) => {
+		requireExecutionReference(definition, context)
+		let r: Result<any, any> = success(input)
+		for (const run of runs)
+			r = verifyResult(run(r, context))
+		return r
+	}
+}
 function makePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]): Pipeline<any, any, any, M> {
 	if (mode !== 'sync' && mode !== 'async')
 		throw new TypeError('invalid pipeline mode')
@@ -48,21 +87,7 @@ function makePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]): Pipel
 	const definition: PipelineDefinition = Object.freeze({ kind: 'pipeline', mode, steps: Object.freeze(snapshot.map(s => s.definition)) })
 	initializeReferences(definition)
 	const runs = Object.freeze(definition.steps.map(d => getRuntime(d)!))
-	const execute = (input: unknown, context?: ExecutionContext) => {
-		requireExecutionReference(definition, context)
-		if (mode === 'async') {
-			return (async () => {
-				let r: Result<any, any> = success(input)
-				for (const run of runs)r = verifyResult(await run(r, context))
-				return r
-			})()
-		}
-		let r: Result<any, any> = success(input)
-		for (const run of runs) {
-			r = verifyResult(run(r, context))
-		}
-		return r
-	}
+	const execute = createPipelineExecutor(mode, definition, runs)
 	const boundary = summarizeBoundary(definition.steps)
 	const asStep = () => rememberRuntime(Object.freeze({ mode, channel: 'success', definition: Object.freeze({ ...(definition.steps.at(-1)?.evidence === undefined ? {} : { evidence: definition.steps.at(-1)!.evidence }), boundary, operation: 'use', mode, channel: 'success' as const, retainFailure: false, failureInventory: 'declared' as const, failures: Object.freeze([]), failurePolicy: 'forward' as const, params: Object.freeze([]), children: Object.freeze([Object.freeze({ role: 'pipeline', definition })]) }), run: (r: Result<unknown, unknown>, context?: ExecutionContext) => {
 		requireExecutionReference(definition, context)

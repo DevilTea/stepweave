@@ -86,6 +86,49 @@ export function runChannel(mode: Mode, channel: Channel, r: Result<unknown, unkn
 	}
 	return mode === 'async' ? (async () => await execute())() : execute()
 }
+// A closed synchronous success-channel leaf needs neither child dispatch nor
+// case selection. Keep callbacks/context invocation-local, including the
+// provenance set for projected failures (escaped or reentrant callbacks cannot
+// authorize another invocation's failure).
+function requireDeclaredCode(codes: readonly string[], error: any): void {
+	if (!error || !codes.includes(error.code))
+		throw new TypeError('undeclared own failure')
+}
+function declaredError(codes: readonly string[], args: [string, unknown?]) {
+	const error = args.length === 1 ? { code: args[0] } : { code: args[0], payload: args[1] }
+	requireDeclaredCode(codes, error)
+	return error
+}
+function createSyncLeafExecutor(definition: Definition, codes: readonly string[], policy: 'own' | 'project', execute: (ctx: any) => any, projectOwn: (error: unknown) => unknown): Execution {
+	if (policy === 'own') {
+		return (r, context) => {
+			requireExecutionReference(definition, context)
+			if (!r.ok)
+				return r
+			const fail = (...args: [string, unknown?]) => failure(declaredError(codes, args))
+			const result = verifyResult(execute({ success, fail, children: Object.freeze({}), value: r.ok ? r.value : undefined }))
+			if (!result.ok)
+				requireDeclaredCode(codes, result.error)
+			return result
+		}
+	}
+	return (r, context) => {
+		requireExecutionReference(definition, context)
+		if (!r.ok)
+			return r
+		let observed: WeakSet<object> | undefined
+		const failWith = (error: unknown) => {
+			const result = failure(error)
+			;(observed ??= new WeakSet<object>()).add(result)
+			return result
+		}
+		const fail = (...args: [string, unknown?]) => failWith(projectOwn(declaredError(codes, args)))
+		const result = verifyResult(execute({ success, fail, children: Object.freeze({}), value: r.ok ? r.value : undefined, failWith }))
+		if (!result.ok && !observed?.has(result))
+			throw new TypeError('unrecognized failure result')
+		return result
+	}
+}
 // Required phantom contract rejects hand-written Steps; runtime ownership still guards spreads and JS.
 declare const contract: unique symbol
 export declare const stepEvidence: unique symbol
@@ -246,67 +289,72 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 								}
 								const definition = Object.freeze({ ...(caseMeta || channel !== 'success' || arg.evidence === undefined ? {} : { evidence: Object.freeze(arg.evidence) }), operation, description, mode, channel, retainFailure: keep, failureInventory: 'declared' as const, failures: codes, failureDocs: declaredDocs, failurePolicy: policy, ...(dependent ? { dependent: true as const } : {}), params, ...(caseMeta ? { cases: caseCodes, caseFailureDocs: caseDocs } : {}), children: Object.freeze(roles.map(role => Object.freeze({ role, definition: kids[role]!.definition }))) })
 								const verify = verifyResult
-								const run = (r: Result<unknown, unknown>, context?: ExecutionContext, selected?: string) => {
-									requireExecutionReference(definition, context)
-									return runChannel(mode, channel, r, () => {
-										const matches = caseMeta ? caseEntries.filter(c => c.match(r.ok ? r.value : undefined)) : []
-										if (caseMeta && (matches.length !== 1 || (selected !== undefined && matches[0]!.name !== selected)))
-											throw new TypeError('invalid case selection')
-										const chosen = matches[0]
-										const checkCode = (e: any) => {
-											if (!e || !(chosen?.codes ?? codes).includes(e.code))
-												throw new TypeError('undeclared own failure')
-										}
-										// Only special policy allocates an execution-local origin set.
-										let observed: WeakSet<object> | undefined
-										const mark = (r: any) => {
-											if (policy !== 'own')
-												(observed ??= new WeakSet<object>()).add(r)
-											return r
-										}
-										const failWith = (error: unknown) => mark(failure(error))
-										const fail = (...args: [string, unknown?]) => {
-											const error = args.length === 1 ? { code: args[0] } : { code: args[0], payload: args[1] }
-											checkCode(error)
-											return policy === 'project' ? failWith(projectOwn(error)) : mark(failure(error))
-										}
-										const handles = Object.freeze(Object.fromEntries(roles.map(role => [role, (value: unknown) => {
-											const collect = (result: any) => {
-												verify(result)
-												if (policy === 'forward' && !result.ok)
-													mark(result)
-												return result
-											}
-											const result = (kids[role]!.run as Execution)(success(value), context)
-											return mode === 'async'
-												? Promise.resolve(result)
-														.then(collect)
-												: collect(result)
-										}])))
-										const check = (result: any) => {
-											verify(result)
-											if (!result.ok) {
-												if (keep && !r.ok && result === r)
-													return result
-												if (policy === 'own')
-													checkCode(result.error)
-												else if (!observed?.has(result))
-													throw new TypeError('unrecognized failure result')
-											}
-											return result
-										}
-										const ctx = { success, fail, children: handles, ...(channel === 'success' ? { value: r.ok ? r.value : undefined } : channel === 'failure' ? { error: r.ok ? undefined : r.error, result: r } : { result: r }), ...(keep
-											? { retainFailure: (candidate: unknown) => {
-													if (r.ok || candidate !== r)
-														throw new TypeError('not incoming failure')
+								const leaf = mode === 'sync' && channel === 'success' && !caseMeta && roles.length === 0 && (policy === 'own' || policy === 'project')
+								const run: (r: Result<unknown, unknown>, context?: ExecutionContext, selected?: string) => ReturnType<Execution> = leaf
+									? createSyncLeafExecutor(definition, codes, policy, execute, projectOwn)
+									: (r, context, selected) => {
+											requireExecutionReference(definition, context)
+											return runChannel(mode, channel, r, () => {
+												const matches = caseMeta ? caseEntries.filter(c => c.match(r.ok ? r.value : undefined)) : []
+												if (caseMeta && (matches.length !== 1 || (selected !== undefined && matches[0]!.name !== selected)))
+													throw new TypeError('invalid case selection')
+												const chosen = matches[0]
+												const checkCode = (e: any) => {
+													if (!e || !(chosen?.codes ?? codes).includes(e.code))
+														throw new TypeError('undeclared own failure')
+												}
+												// Only special policy allocates an execution-local origin set.
+												let observed: WeakSet<object> | undefined
+												const mark = (r: any) => {
+													if (policy !== 'own')
+														(observed ??= new WeakSet<object>()).add(r)
 													return r
-												} }
-											: {}), ...(policy === 'project' ? { failWith } : {}) }
-										const result = caseMeta ? handlers[chosen!.name](ctx) : execute(ctx)
-										return completeResult(mode, result, check)
-									})
-								}
-								const base = { mode, channel, retainFailure: keep, definition, run: (r: Result<unknown, unknown>, context?: ExecutionContext) => run(r, context) }
+												}
+												const failWith = (error: unknown) => mark(failure(error))
+												const fail = (...args: [string, unknown?]) => {
+													const error = args.length === 1 ? { code: args[0] } : { code: args[0], payload: args[1] }
+													checkCode(error)
+													return policy === 'project' ? failWith(projectOwn(error)) : mark(failure(error))
+												}
+												const handles = roles.length === 0
+													? Object.freeze({})
+													: Object.freeze(Object.fromEntries(roles.map(role => [role, (value: unknown) => {
+															const collect = (result: any) => {
+																verify(result)
+																if (policy === 'forward' && !result.ok)
+																	mark(result)
+																return result
+															}
+															const result = (kids[role]!.run as Execution)(success(value), context)
+															return mode === 'async'
+																? Promise.resolve(result)
+																		.then(collect)
+																: collect(result)
+														}])))
+												const check = (result: any) => {
+													verify(result)
+													if (!result.ok) {
+														if (keep && !r.ok && result === r)
+															return result
+														if (policy === 'own')
+															checkCode(result.error)
+														else if (!observed?.has(result))
+															throw new TypeError('unrecognized failure result')
+													}
+													return result
+												}
+												const ctx = { success, fail, children: handles, ...(channel === 'success' ? { value: r.ok ? r.value : undefined } : channel === 'failure' ? { error: r.ok ? undefined : r.error, result: r } : { result: r }), ...(keep
+													? { retainFailure: (candidate: unknown) => {
+															if (r.ok || candidate !== r)
+																throw new TypeError('not incoming failure')
+															return r
+														} }
+													: {}), ...(policy === 'project' ? { failWith } : {}) }
+												const result = caseMeta ? handlers[chosen!.name](ctx) : execute(ctx)
+												return completeResult(mode, result, check)
+											})
+										}
+								const base = { mode, channel, retainFailure: keep, definition, run: leaf ? run : (r: Result<unknown, unknown>, context?: ExecutionContext) => run(r, context) }
 								const configured = Object.freeze(caseMeta
 									? { ...base, asUnion: () => rememberRuntime(Object.freeze(base), operationIdentity), case: (name: string) => {
 											if (!Object.hasOwn(caseCodes, name))
