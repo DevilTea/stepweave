@@ -1,10 +1,10 @@
 import type { Output } from 'stepweave'
 import { createBuilder } from 'stepweave'
-import { blob, file, number, url } from 'stepweave/validation'
+import { blob, file, jwtFormat, number, url } from 'stepweave/validation'
 
 type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
 type Check<T extends true> = T
-const v = createBuilder({ blob, file, number, url })
+const v = createBuilder({ blob, file, jwtFormat, number, url })
 const _b = v.blob()
 const _f = v.file()
 const _n = v.number()
@@ -15,3 +15,6 @@ type _Number = Check<Eq<Output<typeof _n>, number>>
 const _url = v.input<'https://example.com'>()
 	.url()
 type _URL = Check<Eq<Output<typeof _url>, 'https://example.com'>>
+const _jwt = v.input<'abc'>()
+	.jwtFormat()
+type _JWT = Check<Eq<Output<typeof _jwt>, 'abc'>>

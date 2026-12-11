@@ -38,6 +38,11 @@ await withConsumer(async (directory) => {
 		assert.equal(chunks.length, 1, `Expected one self-contained chunk for ${name}`)
 		assert.deepEqual(chunks[0].imports, [], `Unexpected external imports for ${name}`)
 		const code = Buffer.from(chunks[0].code)
+		// An unused format factory must not initialize or retain its grammar/decoder.
+		if (name === 'string-only') {
+			for (const marker of ['Emoji_Presentation', 'RGI_Emoji', 'JWT format decoding platform'])
+				assert(!code.includes(marker), `Unused format implementation retained: ${marker}`)
+		}
 		const gzip = gzipSync(code).length
 		const previous = baseline.bundle.find(row => row.name === name)
 		assert(previous, `Missing baseline for ${name}`)

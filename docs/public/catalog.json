@@ -506,6 +506,22 @@
   {
     "domain": "validation",
     "group": "format",
+    "name": "emoji",
+    "mode": "sync",
+    "description": "Emoji sequence text",
+    "ownFailures": {
+      "notEmoji": {
+        "description": "Expected emoji sequence text in configured mode"
+      }
+    },
+    "signatures": [
+      "<const A extends [mode?: Mode | undefined]>(...params: A): DependentStep<AtArgs<EmojiContract, A>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
     "name": "hex",
     "mode": "sync",
     "description": "Hexadecimal digit text",
@@ -602,6 +618,22 @@
   {
     "domain": "validation",
     "group": "format",
+    "name": "jwtFormat",
+    "mode": "sync",
+    "description": "Compact JWS JWT format only; not authentication",
+    "ownFailures": {
+      "notJwtFormat": {
+        "description": "Expected compact JWT format"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<JwtContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
     "name": "mac",
     "mode": "sync",
     "description": "48-bit MAC address text",
@@ -612,6 +644,22 @@
     },
     "signatures": [
       "(): DependentStep<MacContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "mimeType",
+    "mode": "sync",
+    "description": "MIME type/subtype essence matching",
+    "ownFailures": {
+      "notMimeType": {
+        "description": "Expected matching MIME type"
+      }
+    },
+    "signatures": [
+      "(patterns_0: string, ...patterns: string[]): DependentStep<MimeContract, \"sync\">"
     ],
     "representativeChildRoles": []
   },

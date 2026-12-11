@@ -33,6 +33,7 @@ Valchecker is the legacy behavioral reference, not a dependency. Research baseli
 - CCT1–CCT4 migrate five contextual callback collection transforms; retain explicit sync contracts, type guard narrowing, conditional Set collision failures and native sorted copy.
 - PF1–PF3 migrate nine dependent pattern-format refinements, canonical Base64 and explicit identifier/hostname profiles.
 - PAF1–PAF3 migrate six parsed calendar/network refinements, shared calendar/hostname rules and feature-detected native URL parsing.
+- RFM1–RFM3 migrate remaining emoji, JWT format and MIME essence refinements; RFM4 intentionally defers legacy strict JSON rather than claiming equivalence. First built-in migration pass complete, 103 factories and 109/115 covered or mapped legacy units, one intentionally deferred, five independent contracts remain to review.
 - Standalone Workspace, generated reference and catalog, verified example/packed consumer workflow.
 - Dependency configuration preserves minimum release age, trust no-downgrade and inherited resolutions; initial fresh resolution was blocked by a docsearch trust downgrade. Do not relax the policy.
 

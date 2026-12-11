@@ -190,6 +190,10 @@
             "link": "/reference/validation/format/email"
           },
           {
+            "text": "emoji",
+            "link": "/reference/validation/format/emoji"
+          },
+          {
             "text": "hex",
             "link": "/reference/validation/format/hex"
           },
@@ -214,8 +218,16 @@
             "link": "/reference/validation/format/isoTime"
           },
           {
+            "text": "jwtFormat",
+            "link": "/reference/validation/format/jwtFormat"
+          },
+          {
             "text": "mac",
             "link": "/reference/validation/format/mac"
+          },
+          {
+            "text": "mimeType",
+            "link": "/reference/validation/format/mimeType"
           },
           {
             "text": "nanoid",

@@ -41,7 +41,7 @@ LR1–LR3 migrate seven additional measurement units and revise the existing min
 
 | Legacy category / section | Count | Legacy Step names | Main migration concern |
 | --- | ---: | --- | --- |
-| formats/parsed | 8 | `isEmail`, `isEmoji`, `isIp`, `isIsoDate`, `isIsoDateTime`, `isIsoTime`, `isJwt`, `isUrl` | Six migrated (PAF1–PAF3); isEmoji and isJwt remain for Unicode/token contract review. |
+| formats/parsed | 8 | `isEmail`, `isEmoji`, `isIp`, `isIsoDate`, `isIsoDateTime`, `isIsoTime`, `isJwt`, `isUrl` | All migrated (PAF1–PAF3, RFM1–RFM2); jwtFormat is syntax-only. |
 | formats/pattern | 9 | `isBase64`, `isBase64Url`, `isCuid2`, `isHex`, `isHostname`, `isMac`, `isNanoid`, `isUlid`, `isUuid` | All migrated (PF1–PF3); canonical Base64, independent format profiles and typed original value. |
 | primitives/date | 3 | `date`, `isAfter`, `isBefore` | Valid Date boundary and strict comparison; invalid bounds need policy. |
 | primitives/equality-and-narrowing | 5 | `isDefined`, `isEqualTo`, `isNonNull`, `isNonNullish`, `isOneOf` | Input-dependent narrowing, literal unions, Object.is. |
@@ -54,13 +54,13 @@ LR1–LR3 migrate seven additional measurement units and revise the existing min
 | structures/collections | 4 | `map`, `record`, `set`, `tuple` | Traversal, uniqueness, missing positions, record key domains; sync/async. |
 | structures/composition | 2 | `intersection`, `variant` | Both migrated (VT1–VT3, IT1–IT3). |
 | structures/instances | 3 | `blob`, `file`, `instance` | Feature-detected globals and constructor checks. |
-| structures/media-type | 1 | `isMimeType` | MIME matching and wildcard policy. |
+| structures/media-type | 1 | `isMimeType` | Migrated as mimeType (RFM3): essence matching and normalized patterns. |
 | structures/objects | 2 | `looseObject`, `strictObject` | Own-key traversal; unknown property policy and data path. |
 | structures/size-and-membership | 5 | `isIncludingKey`, `isIncludingValue`, `isSizeAtLeast`, `isSizeAtMost`, `isSizeExactly` | Member/size semantics; Map equality, getter snapshot. |
 | transforms/array | 5 | `toFiltered`, `toLength`, `toMapped`, `toSliced`, `toSorted` | All migrated: toLength/slice (CPR1–CPR3), filter/mapItems/toSorted (CCT1–CCT4). |
 | transforms/collection | 7 | `toArray`, `toEntries`, `toKeys`, `toMappedKeys`, `toMappedValues`, `toSize`, `toValues` | All migrated: projections (CPR1–CPR3), mapKeys/mapValues (CCT1–CCT4). |
 | transforms/general-conversion | 1 | `toString` | User-defined method invocation and thrown exceptions. |
-| transforms/json | 3 | `toJSONString`, `toJSONValue`, `toStrictJSONString` | Native versus strict serialization, cyclic/non-JSON values and errors. |
+| transforms/json | 3 | `toJSONString`, `toJSONValue`, `toStrictJSONString` | Native parse/stringify migrated (J1–J3); toStrictJSONString intentionally deferred (RFM4), not equivalent. |
 | transforms/primitive-conversion | 6 | `toBigint`, `toBoolean`, `toDate`, `toMappedBoolean`, `toNumber`, `toSafeNumber` | Native coercion vs explicit normalization; exception policy. |
 | transforms/string | 5 | `toLowercase`, `toNormalized`, `toSplit`, `toTrimmedEnd`, `toTrimmedStart` | Native string operations and parameter semantics. |
 

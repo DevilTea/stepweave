@@ -1,9 +1,8 @@
-# Remaining format contracts (RFM1–RFM4; candidates, not accepted)
+# Remaining format contracts (RFM1–RFM4; accepted 2026-12-11)
 
 Legacy baseline: Valchecker 38a7163, isEmoji, isJwt, isMimeType and
 toStrictJSONString. These are the last four unassigned built-in migrations.
-The five additional contract reviews are separate. This research does not
-alter the public package or accept any candidate.
+The five additional contract reviews are separate. RFM1–RFM3 are implemented; RFM4 records the accepted deferral of strict JSON.
 
 ## RFM1 — Emoji sequence policy
 
@@ -146,3 +145,5 @@ pnpm exec tsc --ignoreConfig --strict --exactOptionalPropertyTypes
 packages/stepweave/src/internal/.remaining-format-probe.ts then remove the
 temporary file. TypeScript 6.0.3 passed. Dummy executors do not establish
 production runtime correctness.
+
+Production evidence: test/remaining-format-differential.mjs checks configured built Steps against native RGI and fatal UTF-8/JSON oracles (1,114,112 singles, 676 flags, 7,190 modifier combinations and 10,000 JWT cases on Node 24 and Node 22). Factory-level tests cover unavailable runtime, precise failures, config validation and MIME once-read identity. The runner is included in pnpm check. Browser conformance remains unverified.
