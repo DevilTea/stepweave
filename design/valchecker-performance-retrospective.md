@@ -115,3 +115,5 @@ path, and valchecker-cell-runner.mjs.txt to legacy-run.mjs. Run:
 Both runs require an otherwise idle host. Raw results files contain all
 process samples. Re-run the profile by copying object-profile-probe.mjs.txt
 to profile.mjs in the same consumer and executing it with Node.
+
+Follow-ups: [Synchronous execution](sync-execution-optimization.md), [collection execution](collection-execution-optimization.md), [structural JIT research](structural-jit-research.md), and [refreshed validator comparison](validator-comparison-refresh.md).
