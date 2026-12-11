@@ -1,0 +1,55 @@
+import type { ArgumentsDependent, Dependent, Output } from '../../src/index.js'
+import type { ValidationContract } from '../../src/validation-authoring.js'
+import { createBuilder } from '../../src/index.js'
+import { defineValidationStepFactory } from '../../src/validation-authoring.js'
+
+type Literal = string | number | bigint | boolean | null | undefined
+type Slot = { readonly kind: 'string' | 'number' | 'bigint' | 'boolean' }
+type Atom = Literal | Slot
+type Part = Atom | readonly [Atom, ...Atom[]]
+type Resolve<P> = P extends readonly Atom[] ? Resolve<P[number]> : P extends { kind: 'string' } ? string : P extends { kind: 'number' } ? number : P extends { kind: 'bigint' } ? bigint : P extends { kind: 'boolean' } ? boolean : Extract<P, Literal>
+type Build<P extends readonly Part[]> = number extends P['length'] ? string : P extends readonly [infer H extends Part, ...infer T extends Part[]] ? `${Resolve<H>}${Build<T>}` : ''
+interface TemplateFailure<V> { notTemplateLiteral: { value: V, template: string } }
+interface Contract extends ValidationContract, Dependent, ArgumentsDependent {
+	params: [parts: readonly Part[]]
+	input: unknown
+	output: this['currentInput'] & Build<Extract<this['args'][0], readonly Part[]>>
+	failures: TemplateFailure<this['currentInput']>
+}
+const templateLiteral = defineValidationStepFactory('templateLiteral', { mode: 'sync' })
+	.description('Inference only')
+	.contract<Contract>()
+	.failureDocs({ notTemplateLiteral: { description: 'Not template' } })
+	.dependent()
+	.implement(({ step }) => <const A extends Contract['params']>(..._args: A) =>
+		step<A>(({ value, fail }) => fail('notTemplateLiteral', { value, template: '' })))
+	.build()
+const part = { number: { kind: 'number' }, string: { kind: 'string' }, bigint: { kind: 'bigint' }, boolean: { kind: 'boolean' } } as const
+const v = createBuilder({ templateLiteral })
+type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+type Check<T extends true> = T
+const root = v.templateLiteral([part.number, ['px', 'em']])
+const literal = v.templateLiteral([['a', 'b'], '-', [1, 2]])
+const contextual = v.input<'1px' | 'bad'>().templateLiteral([part.number, 'px'])
+const empty = v.templateLiteral([])
+const dynamic: Part[] = ['x']
+const broad = v.templateLiteral(dynamic)
+type _Root = Check<Eq<Output<typeof root>, `${number}px` | `${number}em`>>
+type _Literal = Check<Eq<Output<typeof literal>, 'a-1' | 'a-2' | 'b-1' | 'b-2'>>
+type _Context = Check<Eq<Output<typeof contextual>, '1px'>>
+type _Empty = Check<Eq<Output<typeof empty>, ''>>
+type _Broad = Check<Eq<Output<typeof broad>, string>>
+if (false) {
+	// @ts-expect-error unsupported symbol
+	v.templateLiteral([Symbol()])
+	// @ts-expect-error empty alternatives
+	v.templateLiteral([[]])
+	// @ts-expect-error ordinary fluent pipeline is not grammar
+	v.templateLiteral([root])
+}
+// Recursive interpolation can normalize a suffix before the outer interpolation.
+// The resulting inferred type may differ from the direct, flat template type.
+const adjacent = v.templateLiteral([part.number, part.string, part.string])
+type _RecursiveAdjacent = Check<Eq<Output<typeof adjacent>, `${number}${string}`>>
+type _FlatRejects = Check<Eq<'1' extends `${number}${string}${string}` ? true : false, false>>
+type _RecursiveAccepts = Check<Eq<'1' extends Output<typeof adjacent> ? true : false, true>>
