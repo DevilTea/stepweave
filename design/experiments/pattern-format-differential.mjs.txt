@@ -1,0 +1,81 @@
+
+import assert from 'node:assert/strict'
+import { Buffer } from 'node:buffer'
+
+const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+function canonical64(value, url) {
+ const table = alphabet + (url ? '-_' : '+/')
+ const padding = value.endsWith('==') ? 2 : value.endsWith('=') ? 1 : 0
+ if (url ? padding !== 0 : value.length % 4 !== 0) return false
+ const body = value.slice(0, value.length - padding)
+ if (!(url ? /^[A-Za-z0-9_-]*$/ : /^[A-Za-z0-9+/]*$/).test(body)) return false
+ const remainder = body.length % 4
+ if (remainder === 1 || (!url && padding !== (remainder === 2 ? 2 : remainder === 3 ? 1 : 0))) return false
+ if (remainder === 0) return true
+ const last = table.indexOf(body.at(-1))
+ return (last & (remainder === 2 ? 15 : 3)) === 0
+}
+let checked=0
+for (const url of [false,true]) {
+ const encoding=url?'base64url':'base64'
+ const table=alphabet+(url?'-_':'+/')
+ const compare=value=>{
+  const expected=Buffer.from(value,encoding).toString(encoding)===value
+  assert.equal(canonical64(value,url),expected,JSON.stringify({value,url}))
+  checked++
+ }
+ compare('')
+ for(const a of table)for(const b of table){
+  compare(a+b+(url?'':'=='))
+  for(const c of table)compare(a+b+c+(url?'':'='))
+ }
+ for(const value of ['A','AA','AAA','AAAA','AAAA=','AA=','AA===','AA==\n','AA==\r','AA== ','AAAA\u0000','AA-_','AA+/','Zh==','Zm9=','Zh','Zm9']) compare(value)
+ let seed=17
+ const next=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed}
+ for(let i=0;i<10000;i++){
+  const bytes=Buffer.alloc(next()%96)
+  for(let j=0;j<bytes.length;j++)bytes[j]=next()>>>24
+  const value=bytes.toString(encoding)
+  compare(value)
+  const index=next()%Math.max(value.length,1)
+  compare(value.slice(0,index)+table[next()%64]+value.slice(index+1))
+ }
+}
+assert.equal(canonical64('Zh==',false),false)
+assert.equal(canonical64('Zh',true),false)
+assert.equal(canonical64('Zg==',false),true)
+assert.equal(canonical64('Zg',true),true)
+
+const pattern = {
+ hex: /^[0-9a-f]+$/i,
+ nanoid: /^[A-Za-z0-9_-]+$/,
+ cuid2: /^[a-z][0-9a-z]{1,31}$/,
+ ulid: /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/i,
+ uuid: /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/i,
+ mac: /^[0-9a-f]{2}([:-])(?:[0-9a-f]{2}\1){4}[0-9a-f]{2}$/i,
+}
+const hostname=value=>{
+ const host=value.endsWith('.')?value.slice(0,-1):value
+ if(host.length===0||host.length>253)return false
+ const labels=host.split('.')
+ return labels.every(label=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))&&!/^\d+$/.test(labels.at(-1))
+}
+const vectors={
+ hex:[['f','deadBEEF'],['','0x12','１２','ab\n']],
+ nanoid:[['a','A_-9'],['','a b','a\n','é']],
+ cuid2:[['a0','a'.repeat(32)],['a','1a','A0','a'.repeat(33)]],
+ ulid:[['7'+'Z'.repeat(25),'0'+'a'.repeat(25)],['8'+'Z'.repeat(25),'0'+'I'.repeat(25)]],
+ uuid:[['123e4567-e89b-12d3-a456-426614174000','00000000-0000-0000-0000-000000000000','FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF'],['123e4567-e89b-92d3-a456-426614174000','123e4567-e89b-12d3-7456-426614174000']],
+ mac:[['00:1A:2B:3C:4D:5E','00-1A-2B-3C-4D-5E'],['00:1A-2B:3C:4D:5E','001A2B3C4D5E']],
+}
+let formatChecks=0
+for(const [name,[accepted,rejected]]of Object.entries(vectors))for(const [expected,values]of [[true,accepted],[false,rejected]])for(const value of values){
+ assert.equal(pattern[name].test(value),expected,name+': '+value)
+ formatChecks++
+}
+const longest=['a'.repeat(63),'a'.repeat(63),'a'.repeat(63),'a'.repeat(61)].join('.')
+for(const [expected,values] of [[true,['localhost','a.','123.example','xn--bcher-kva.example',longest,longest+'.']],[false,['','.','a..b','-a','a-','a_b','a.123','127.0.0.1','bücher.example','a'.repeat(64),longest+'a']]])for(const value of values){
+ assert.equal(hostname(value),expected,value)
+ formatChecks++
+}
+console.log({base64Differential:checked,patternVectors:formatChecks})
