@@ -131,3 +131,5 @@ References: https://zod.dev/ , https://zod.dev/packages/mini ,
 https://zod.dev/compilation , https://valibot.dev/guides/introduction/ .
 
 Follow-up: [Valchecker performance retrospective](valchecker-performance-retrospective.md) adds an isolated-process legacy baseline.
+
+Follow-up: [Validator comparison refresh](validator-comparison-refresh.md) uses the packed post-PR #18 runtime and independently isolated retained-Result cells for all adapters, including Valchecker.

@@ -1,0 +1,18 @@
+[
+	{
+		"name": "stepweave",
+		"diagnostics": "Files:                         70\nLines of Library:           56131\nLines of Definitions:        2431\nLines of TypeScript:           66\nLines of JavaScript:            0\nLines of JSON:                  0\nLines of Other:                 0\nIdentifiers:                56688\nSymbols:                    40457\nTypes:                       5044\nInstantiations:             16416\nMemory used:               98419K\nAssignability cache size:    1386\nIdentity cache size:          100\nSubtype cache size:             0\nStrict subtype cache size:      0\nI/O Read time:              0.01s\nParse time:                 0.19s\nResolveModule time:         0.00s\nProgram time:               0.22s\nBind time:                  0.08s\nCheck time:                 0.21s\nprintTime time:             0.00s\nEmit time:                  0.00s\nTotal time:                 0.52s\n"
+	},
+	{
+		"name": "zod",
+		"diagnostics": "Files:                        159\nLines of Library:           56131\nLines of Definitions:        4778\nLines of TypeScript:           59\nLines of JavaScript:            0\nLines of JSON:                  0\nLines of Other:                 0\nIdentifiers:                63627\nSymbols:                    43794\nTypes:                       2881\nInstantiations:              2696\nMemory used:               78371K\nAssignability cache size:      91\nIdentity cache size:            3\nSubtype cache size:             0\nStrict subtype cache size:      2\nI/O Read time:              0.01s\nParse time:                 0.20s\nResolveModule time:         0.01s\nProgram time:               0.24s\nBind time:                  0.09s\nCheck time:                 0.11s\nprintTime time:             0.00s\nEmit time:                  0.00s\nTotal time:                 0.45s\n"
+	},
+	{
+		"name": "mini",
+		"diagnostics": "Files:                        156\nLines of Library:           56131\nLines of Definitions:        4309\nLines of TypeScript:           59\nLines of JavaScript:            0\nLines of JSON:                  0\nLines of Other:                 0\nIdentifiers:                62265\nSymbols:                    39629\nTypes:                       2822\nInstantiations:              3333\nMemory used:               74645K\nAssignability cache size:      91\nIdentity cache size:            3\nSubtype cache size:             0\nStrict subtype cache size:      2\nI/O Read time:              0.01s\nParse time:                 0.21s\nResolveModule time:         0.01s\nProgram time:               0.26s\nBind time:                  0.09s\nCheck time:                 0.12s\nprintTime time:             0.00s\nEmit time:                  0.00s\nTotal time:                 0.46s\n"
+	},
+	{
+		"name": "valibot",
+		"diagnostics": "Files:                          65\nLines of Library:            56131\nLines of Definitions:        16968\nLines of TypeScript:            59\nLines of JavaScript:             0\nLines of JSON:                   0\nLines of Other:                  0\nIdentifiers:                 76618\nSymbols:                     41306\nTypes:                        2064\nInstantiations:               8204\nMemory used:               101282K\nAssignability cache size:      229\nIdentity cache size:            31\nSubtype cache size:              4\nStrict subtype cache size:       0\nI/O Read time:               0.01s\nParse time:                  0.21s\nResolveModule time:          0.00s\nProgram time:                0.23s\nBind time:                   0.13s\nCheck time:                  0.14s\nprintTime time:              0.00s\nEmit time:                   0.00s\nTotal time:                  0.50s\n"
+	}
+]

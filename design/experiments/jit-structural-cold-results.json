@@ -1,0 +1,646 @@
+{
+	"node": "v24.20.0",
+	"cpu": "AMD Ryzen 5 3600 6-Core Processor",
+	"rows": [
+		{
+			"round": 0,
+			"impl": "plan",
+			"scenario": "string",
+			"compileNs": 272743,
+			"firstExecutionNs": 56881,
+			"codeBytes": 0
+		},
+		{
+			"round": 0,
+			"impl": "jit",
+			"scenario": "string",
+			"compileNs": 390195,
+			"firstExecutionNs": 42361,
+			"codeBytes": 148
+		},
+		{
+			"round": 0,
+			"impl": "jit",
+			"scenario": "text",
+			"compileNs": 476856,
+			"firstExecutionNs": 67091,
+			"codeBytes": 365
+		},
+		{
+			"round": 0,
+			"impl": "plan",
+			"scenario": "text",
+			"compileNs": 257983,
+			"firstExecutionNs": 106361,
+			"codeBytes": 0
+		},
+		{
+			"round": 0,
+			"impl": "plan",
+			"scenario": "flat",
+			"compileNs": 404645,
+			"firstExecutionNs": 268603,
+			"codeBytes": 0
+		},
+		{
+			"round": 0,
+			"impl": "jit",
+			"scenario": "flat",
+			"compileNs": 866861,
+			"firstExecutionNs": 342744,
+			"codeBytes": 3188
+		},
+		{
+			"round": 0,
+			"impl": "jit",
+			"scenario": "nested",
+			"compileNs": 771689,
+			"firstExecutionNs": 276723,
+			"codeBytes": 2308
+		},
+		{
+			"round": 0,
+			"impl": "plan",
+			"scenario": "nested",
+			"compileNs": 390904,
+			"firstExecutionNs": 244563,
+			"codeBytes": 0
+		},
+		{
+			"round": 0,
+			"impl": "plan",
+			"scenario": "wide-first",
+			"compileNs": 497096,
+			"firstExecutionNs": 264913,
+			"codeBytes": 0
+		},
+		{
+			"round": 0,
+			"impl": "jit",
+			"scenario": "wide-first",
+			"compileNs": 1635570,
+			"firstExecutionNs": 612207,
+			"codeBytes": 19968
+		},
+		{
+			"round": 1,
+			"impl": "jit",
+			"scenario": "string",
+			"compileNs": 381415,
+			"firstExecutionNs": 41440,
+			"codeBytes": 148
+		},
+		{
+			"round": 1,
+			"impl": "plan",
+			"scenario": "string",
+			"compileNs": 236013,
+			"firstExecutionNs": 60120,
+			"codeBytes": 0
+		},
+		{
+			"round": 1,
+			"impl": "plan",
+			"scenario": "text",
+			"compileNs": 254903,
+			"firstExecutionNs": 70581,
+			"codeBytes": 0
+		},
+		{
+			"round": 1,
+			"impl": "jit",
+			"scenario": "text",
+			"compileNs": 447296,
+			"firstExecutionNs": 65860,
+			"codeBytes": 365
+		},
+		{
+			"round": 1,
+			"impl": "jit",
+			"scenario": "flat",
+			"compileNs": 807410,
+			"firstExecutionNs": 301153,
+			"codeBytes": 3188
+		},
+		{
+			"round": 1,
+			"impl": "plan",
+			"scenario": "flat",
+			"compileNs": 424195,
+			"firstExecutionNs": 209502,
+			"codeBytes": 0
+		},
+		{
+			"round": 1,
+			"impl": "plan",
+			"scenario": "nested",
+			"compileNs": 352374,
+			"firstExecutionNs": 262803,
+			"codeBytes": 0
+		},
+		{
+			"round": 1,
+			"impl": "jit",
+			"scenario": "nested",
+			"compileNs": 748568,
+			"firstExecutionNs": 262443,
+			"codeBytes": 2308
+		},
+		{
+			"round": 1,
+			"impl": "jit",
+			"scenario": "wide-first",
+			"compileNs": 1663609,
+			"firstExecutionNs": 582177,
+			"codeBytes": 19968
+		},
+		{
+			"round": 1,
+			"impl": "plan",
+			"scenario": "wide-first",
+			"compileNs": 536047,
+			"firstExecutionNs": 198142,
+			"codeBytes": 0
+		},
+		{
+			"round": 2,
+			"impl": "plan",
+			"scenario": "string",
+			"compileNs": 262003,
+			"firstExecutionNs": 61440,
+			"codeBytes": 0
+		},
+		{
+			"round": 2,
+			"impl": "jit",
+			"scenario": "string",
+			"compileNs": 385245,
+			"firstExecutionNs": 42110,
+			"codeBytes": 148
+		},
+		{
+			"round": 2,
+			"impl": "jit",
+			"scenario": "text",
+			"compileNs": 458766,
+			"firstExecutionNs": 66021,
+			"codeBytes": 365
+		},
+		{
+			"round": 2,
+			"impl": "plan",
+			"scenario": "text",
+			"compileNs": 252273,
+			"firstExecutionNs": 69521,
+			"codeBytes": 0
+		},
+		{
+			"round": 2,
+			"impl": "plan",
+			"scenario": "flat",
+			"compileNs": 394534,
+			"firstExecutionNs": 204713,
+			"codeBytes": 0
+		},
+		{
+			"round": 2,
+			"impl": "jit",
+			"scenario": "flat",
+			"compileNs": 825399,
+			"firstExecutionNs": 313974,
+			"codeBytes": 3188
+		},
+		{
+			"round": 2,
+			"impl": "jit",
+			"scenario": "nested",
+			"compileNs": 742538,
+			"firstExecutionNs": 301084,
+			"codeBytes": 2308
+		},
+		{
+			"round": 2,
+			"impl": "plan",
+			"scenario": "nested",
+			"compileNs": 382065,
+			"firstExecutionNs": 237512,
+			"codeBytes": 0
+		},
+		{
+			"round": 2,
+			"impl": "plan",
+			"scenario": "wide-first",
+			"compileNs": 498506,
+			"firstExecutionNs": 167432,
+			"codeBytes": 0
+		},
+		{
+			"round": 2,
+			"impl": "jit",
+			"scenario": "wide-first",
+			"compileNs": 1636389,
+			"firstExecutionNs": 596737,
+			"codeBytes": 19968
+		},
+		{
+			"round": 3,
+			"impl": "jit",
+			"scenario": "string",
+			"compileNs": 402355,
+			"firstExecutionNs": 41821,
+			"codeBytes": 148
+		},
+		{
+			"round": 3,
+			"impl": "plan",
+			"scenario": "string",
+			"compileNs": 304113,
+			"firstExecutionNs": 63931,
+			"codeBytes": 0
+		},
+		{
+			"round": 3,
+			"impl": "plan",
+			"scenario": "text",
+			"compileNs": 317374,
+			"firstExecutionNs": 80671,
+			"codeBytes": 0
+		},
+		{
+			"round": 3,
+			"impl": "jit",
+			"scenario": "text",
+			"compileNs": 428696,
+			"firstExecutionNs": 65520,
+			"codeBytes": 365
+		},
+		{
+			"round": 3,
+			"impl": "jit",
+			"scenario": "flat",
+			"compileNs": 877341,
+			"firstExecutionNs": 284673,
+			"codeBytes": 3188
+		},
+		{
+			"round": 3,
+			"impl": "plan",
+			"scenario": "flat",
+			"compileNs": 401925,
+			"firstExecutionNs": 220262,
+			"codeBytes": 0
+		},
+		{
+			"round": 3,
+			"impl": "plan",
+			"scenario": "nested",
+			"compileNs": 403465,
+			"firstExecutionNs": 243373,
+			"codeBytes": 0
+		},
+		{
+			"round": 3,
+			"impl": "jit",
+			"scenario": "nested",
+			"compileNs": 740288,
+			"firstExecutionNs": 264773,
+			"codeBytes": 2308
+		},
+		{
+			"round": 3,
+			"impl": "jit",
+			"scenario": "wide-first",
+			"compileNs": 1759890,
+			"firstExecutionNs": 624768,
+			"codeBytes": 19968
+		},
+		{
+			"round": 3,
+			"impl": "plan",
+			"scenario": "wide-first",
+			"compileNs": 518066,
+			"firstExecutionNs": 163422,
+			"codeBytes": 0
+		},
+		{
+			"round": 4,
+			"impl": "plan",
+			"scenario": "string",
+			"compileNs": 243543,
+			"firstExecutionNs": 54921,
+			"codeBytes": 0
+		},
+		{
+			"round": 4,
+			"impl": "jit",
+			"scenario": "string",
+			"compileNs": 389825,
+			"firstExecutionNs": 44140,
+			"codeBytes": 148
+		},
+		{
+			"round": 4,
+			"impl": "jit",
+			"scenario": "text",
+			"compileNs": 478616,
+			"firstExecutionNs": 67790,
+			"codeBytes": 365
+		},
+		{
+			"round": 4,
+			"impl": "plan",
+			"scenario": "text",
+			"compileNs": 254213,
+			"firstExecutionNs": 71261,
+			"codeBytes": 0
+		},
+		{
+			"round": 4,
+			"impl": "plan",
+			"scenario": "flat",
+			"compileNs": 388125,
+			"firstExecutionNs": 217102,
+			"codeBytes": 0
+		},
+		{
+			"round": 4,
+			"impl": "jit",
+			"scenario": "flat",
+			"compileNs": 816880,
+			"firstExecutionNs": 339284,
+			"codeBytes": 3188
+		},
+		{
+			"round": 4,
+			"impl": "jit",
+			"scenario": "nested",
+			"compileNs": 742288,
+			"firstExecutionNs": 251293,
+			"codeBytes": 2308
+		},
+		{
+			"round": 4,
+			"impl": "plan",
+			"scenario": "nested",
+			"compileNs": 401105,
+			"firstExecutionNs": 248193,
+			"codeBytes": 0
+		},
+		{
+			"round": 4,
+			"impl": "plan",
+			"scenario": "wide-first",
+			"compileNs": 490275,
+			"firstExecutionNs": 165282,
+			"codeBytes": 0
+		},
+		{
+			"round": 4,
+			"impl": "jit",
+			"scenario": "wide-first",
+			"compileNs": 1641419,
+			"firstExecutionNs": 630347,
+			"codeBytes": 19968
+		},
+		{
+			"round": 5,
+			"impl": "jit",
+			"scenario": "string",
+			"compileNs": 386624,
+			"firstExecutionNs": 78501,
+			"codeBytes": 148
+		},
+		{
+			"round": 5,
+			"impl": "plan",
+			"scenario": "string",
+			"compileNs": 236763,
+			"firstExecutionNs": 59431,
+			"codeBytes": 0
+		},
+		{
+			"round": 5,
+			"impl": "plan",
+			"scenario": "text",
+			"compileNs": 253403,
+			"firstExecutionNs": 69611,
+			"codeBytes": 0
+		},
+		{
+			"round": 5,
+			"impl": "jit",
+			"scenario": "text",
+			"compileNs": 429395,
+			"firstExecutionNs": 64681,
+			"codeBytes": 365
+		},
+		{
+			"round": 5,
+			"impl": "jit",
+			"scenario": "flat",
+			"compileNs": 845770,
+			"firstExecutionNs": 285853,
+			"codeBytes": 3188
+		},
+		{
+			"round": 5,
+			"impl": "plan",
+			"scenario": "flat",
+			"compileNs": 423165,
+			"firstExecutionNs": 253683,
+			"codeBytes": 0
+		},
+		{
+			"round": 5,
+			"impl": "plan",
+			"scenario": "nested",
+			"compileNs": 373205,
+			"firstExecutionNs": 240382,
+			"codeBytes": 0
+		},
+		{
+			"round": 5,
+			"impl": "jit",
+			"scenario": "nested",
+			"compileNs": 780289,
+			"firstExecutionNs": 244923,
+			"codeBytes": 2308
+		},
+		{
+			"round": 5,
+			"impl": "jit",
+			"scenario": "wide-first",
+			"compileNs": 1644059,
+			"firstExecutionNs": 571427,
+			"codeBytes": 19968
+		},
+		{
+			"round": 5,
+			"impl": "plan",
+			"scenario": "wide-first",
+			"compileNs": 481766,
+			"firstExecutionNs": 182352,
+			"codeBytes": 0
+		},
+		{
+			"round": 6,
+			"impl": "plan",
+			"scenario": "string",
+			"compileNs": 295943,
+			"firstExecutionNs": 55291,
+			"codeBytes": 0
+		},
+		{
+			"round": 6,
+			"impl": "jit",
+			"scenario": "string",
+			"compileNs": 473805,
+			"firstExecutionNs": 41971,
+			"codeBytes": 148
+		},
+		{
+			"round": 6,
+			"impl": "jit",
+			"scenario": "text",
+			"compileNs": 463495,
+			"firstExecutionNs": 64701,
+			"codeBytes": 365
+		},
+		{
+			"round": 6,
+			"impl": "plan",
+			"scenario": "text",
+			"compileNs": 251783,
+			"firstExecutionNs": 68321,
+			"codeBytes": 0
+		},
+		{
+			"round": 6,
+			"impl": "plan",
+			"scenario": "flat",
+			"compileNs": 448065,
+			"firstExecutionNs": 220722,
+			"codeBytes": 0
+		},
+		{
+			"round": 6,
+			"impl": "jit",
+			"scenario": "flat",
+			"compileNs": 776239,
+			"firstExecutionNs": 315924,
+			"codeBytes": 3188
+		},
+		{
+			"round": 6,
+			"impl": "jit",
+			"scenario": "nested",
+			"compileNs": 758389,
+			"firstExecutionNs": 253053,
+			"codeBytes": 2308
+		},
+		{
+			"round": 6,
+			"impl": "plan",
+			"scenario": "nested",
+			"compileNs": 347034,
+			"firstExecutionNs": 246463,
+			"codeBytes": 0
+		},
+		{
+			"round": 6,
+			"impl": "plan",
+			"scenario": "wide-first",
+			"compileNs": 474726,
+			"firstExecutionNs": 162811,
+			"codeBytes": 0
+		},
+		{
+			"round": 6,
+			"impl": "jit",
+			"scenario": "wide-first",
+			"compileNs": 1585399,
+			"firstExecutionNs": 562456,
+			"codeBytes": 19968
+		},
+		{
+			"round": 7,
+			"impl": "jit",
+			"scenario": "string",
+			"compileNs": 387705,
+			"firstExecutionNs": 40480,
+			"codeBytes": 148
+		},
+		{
+			"round": 7,
+			"impl": "plan",
+			"scenario": "string",
+			"compileNs": 227883,
+			"firstExecutionNs": 54270,
+			"codeBytes": 0
+		},
+		{
+			"round": 7,
+			"impl": "plan",
+			"scenario": "text",
+			"compileNs": 247523,
+			"firstExecutionNs": 68061,
+			"codeBytes": 0
+		},
+		{
+			"round": 7,
+			"impl": "jit",
+			"scenario": "text",
+			"compileNs": 431686,
+			"firstExecutionNs": 64340,
+			"codeBytes": 365
+		},
+		{
+			"round": 7,
+			"impl": "jit",
+			"scenario": "flat",
+			"compileNs": 827930,
+			"firstExecutionNs": 285223,
+			"codeBytes": 3188
+		},
+		{
+			"round": 7,
+			"impl": "plan",
+			"scenario": "flat",
+			"compileNs": 417325,
+			"firstExecutionNs": 213823,
+			"codeBytes": 0
+		},
+		{
+			"round": 7,
+			"impl": "plan",
+			"scenario": "nested",
+			"compileNs": 413085,
+			"firstExecutionNs": 239243,
+			"codeBytes": 0
+		},
+		{
+			"round": 7,
+			"impl": "jit",
+			"scenario": "nested",
+			"compileNs": 713128,
+			"firstExecutionNs": 343784,
+			"codeBytes": 2308
+		},
+		{
+			"round": 7,
+			"impl": "jit",
+			"scenario": "wide-first",
+			"compileNs": 1676519,
+			"firstExecutionNs": 563297,
+			"codeBytes": 19968
+		},
+		{
+			"round": 7,
+			"impl": "plan",
+			"scenario": "wide-first",
+			"compileNs": 544626,
+			"firstExecutionNs": 184362,
+			"codeBytes": 0
+		}
+	]
+}

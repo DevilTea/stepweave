@@ -1,0 +1,8 @@
+import fs from 'node:fs/promises'
+import path from 'node:path'
+const root=process.cwd(),temp=process.argv[2]
+const {build}=await import(path.join(root,'node_modules/vite/dist/node/index.js'))
+const source=await fs.readFile(path.join(temp,'probe.ts.txt'),'utf8')
+const entry=path.join(temp,'probe.ts')
+await fs.writeFile(entry,source.replaceAll('__REPO_ROOT__',root))
+await build({configFile:false,build:{ssr:entry,outDir:path.join(temp,'out'),target:'node24',minify:false,emptyOutDir:true,rollupOptions:{output:{entryFileNames:'probe.mjs'}}}})

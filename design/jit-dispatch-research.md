@@ -55,3 +55,5 @@ Stepweave cannot silently duplicate observable effects to reconstruct failures.
 See https://zod.dev/compilation .
 
 Follow-up: [Valchecker performance retrospective](valchecker-performance-retrospective.md) compares the legacy implementation and its independent-process benchmark methodology.
+
+Follow-up: [Structural execution plan and JIT](structural-jit-research.md) evaluates a bounded trusted built-in graph with separate closure and codegen implementations, full differential verification and lifecycle costs.

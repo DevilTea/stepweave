@@ -1,0 +1,107 @@
+[
+	{
+		"name": "stepweave",
+		"scenario": "string",
+		"raw": 18366,
+		"gzip": 5397,
+		"brotli": 4793
+	},
+	{
+		"name": "zod",
+		"scenario": "string",
+		"raw": 87594,
+		"gzip": 21272,
+		"brotli": 18518
+	},
+	{
+		"name": "compiled",
+		"scenario": "string",
+		"raw": 124866,
+		"gzip": 29372,
+		"brotli": 25397
+	},
+	{
+		"name": "mini",
+		"scenario": "string",
+		"raw": 11294,
+		"gzip": 3584,
+		"brotli": 3220
+	},
+	{
+		"name": "valibot",
+		"scenario": "string",
+		"raw": 2111,
+		"gzip": 905,
+		"brotli": 810
+	},
+	{
+		"name": "stepweave",
+		"scenario": "text",
+		"raw": 19048,
+		"gzip": 5569,
+		"brotli": 4951
+	},
+	{
+		"name": "zod",
+		"scenario": "text",
+		"raw": 87606,
+		"gzip": 21282,
+		"brotli": 18508
+	},
+	{
+		"name": "compiled",
+		"scenario": "text",
+		"raw": 124878,
+		"gzip": 29383,
+		"brotli": 25388
+	},
+	{
+		"name": "mini",
+		"scenario": "text",
+		"raw": 12795,
+		"gzip": 4053,
+		"brotli": 3646
+	},
+	{
+		"name": "valibot",
+		"scenario": "text",
+		"raw": 3052,
+		"gzip": 1151,
+		"brotli": 1025
+	},
+	{
+		"name": "stepweave",
+		"scenario": "nested",
+		"raw": 22114,
+		"gzip": 6484,
+		"brotli": 5762
+	},
+	{
+		"name": "zod",
+		"scenario": "nested",
+		"raw": 103723,
+		"gzip": 25293,
+		"brotli": 21943
+	},
+	{
+		"name": "compiled",
+		"scenario": "nested",
+		"raw": 140180,
+		"gzip": 33178,
+		"brotli": 28599
+	},
+	{
+		"name": "mini",
+		"scenario": "nested",
+		"raw": 20027,
+		"gzip": 5953,
+		"brotli": 5360
+	},
+	{
+		"name": "valibot",
+		"scenario": "nested",
+		"raw": 5717,
+		"gzip": 1762,
+		"brotli": 1572
+	}
+]
