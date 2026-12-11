@@ -2,7 +2,7 @@
 
 Typed, inspectable Result pipelines. Validation is one application of the core, not a requirement for using it.
 
-**Status:** Standalone R3-based development baseline, not a released package. Public names and contracts are subject to review before the first release. See the [original design discussion #106](https://github.com/DevilTea/deviltea-labs/discussions/106).
+**Status:** First built-in migration pass complete, not yet released on npm. Public API and compatibility remain under review before the first release. See the [current design decisions](https://github.com/DevilTea/stepweave/blob/main/design/decisions.md) and [migration roadmap](https://github.com/DevilTea/stepweave/blob/main/design/migration.md).
 
 ## Compose and execute
 
@@ -98,6 +98,8 @@ const echo = defineStepFactory('echo', { mode: 'sync' })
 
 Configure Pipelines through the Fluent Builder. Named factories configure Steps for registration or use; inline helpers are Builder methods. The core also owns dependent and case projections. Hand-constructed objects and spreads of legitimate Steps are rejected at composition boundaries, even if TypeScript accepts the structural copy. Children and pipelines enforce the same rule. A plugin should share the host's Stepweave runtime instance (for example, a peer dependency). Distinct independently loaded copies cannot directly exchange Steps; explicitly wrap foreign execution in a local Result callback or factory. Such a bridge does not automatically import foreign metadata.
 
+The `Input<T>`, `Output<T>`, and `ErrorOf<T>` type helpers inspect a success-channel Step, a dependent Step at its declared input bound, or a configured Pipeline. They do not describe RawStep, RecoveryStep or an unspecialized CaseStep; use case or asUnion before inspecting a CaseStep.
+
 Definition metadata is not executable serialization. Optional analysis, JSON Schema conversion and JIT can use in-process operation identity and runtime references, but those APIs are not provided by this implementation baseline. JSON compatibility, exact input acceptance, and callback semantic equivalence must not be inferred from raw metadata or source text.
 
 Inline helpers intentionally infer their contracts from callbacks:
@@ -128,7 +130,7 @@ The outgoing Standard Schema V1 adapter accepts unknown-input validation pipelin
 
 ## Scope and verification
 
-R3 provides root, /steps, /validation, and /standard-schema entry points. /analysis and /presets are planned, not stub exports. Runtime case variants currently support the success channel with own failure policy; explicitly specialize or use the conservative union adapter rather than reverse-infer overloads. Dependent recovery/raw and case-specific projection/children are deferred. Generic runtime cases rely on declared selectors. The representative structural factories are sync-only. Full migration parity, performance and selective bundle comparisons, and release readiness remain future milestones.
+The public entry points are `stepweave`, `stepweave/steps`, `stepweave/validation`, and `stepweave/standard-schema`. There is no public analysis or presets entry point. Runtime case variants support the success channel with own failure policy; explicitly specialize with case or use asUnion rather than reverse-infer overloads. Dependent recovery/raw and case-specific projection/children are deferred. Generic runtime cases rely on declared selectors. Structural validation factories and recursive self bindings are synchronous; a closed synchronous Pipeline may be used in an async Pipeline. The first built-in migration pass is complete, with intentional behavioral differences from Valchecker and strict JSON serialization deferred. Engineering checks cover type scalability, bundle size and selective tree shaking; numerical performance and coverage thresholds are not release guarantees.
 
 From the workspace root:
 ```sh

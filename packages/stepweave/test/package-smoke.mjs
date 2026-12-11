@@ -576,6 +576,20 @@ void [standard,exact]
 `)
 	assert(existsSync(join(work, 'node_modules/@standard-schema/spec')))
 	compile('schema.mts')
+	// Handwritten public examples may import the optional Standard Schema peer.
+	const handwrittenSnippets = []
+	for (const file of ['../../README.md', 'README.md', '../../docs/guide.md', '../../docs/index.md']) {
+		const source = readFileSync(join(directory, file), 'utf8')
+		for (const match of source.matchAll(/^```(?:ts|typescript)[ \t]*\r?\n([\s\S]*?)^```[ \t]*\r?$/gm)) {
+			const name = `handwritten-example-${handwrittenSnippets.length}.mts`
+			writeFileSync(join(work, name), match[1])
+			handwrittenSnippets.push(name)
+			run(process.execPath, [name])
+		}
+	}
+	assert(handwrittenSnippets.length > 0, 'Expected handwritten TypeScript examples')
+	compile(...handwrittenSnippets)
+	process.stdout.write(`Verified ${handwrittenSnippets.length} handwritten documentation examples against exact tarball.\n`)
 	run(process.execPath, ['smoke.mjs'])
 	if (!runtimeOnly && process.env.STEPWEAVE_TARBALL_OUTPUT) {
 		mkdirSync(process.env.STEPWEAVE_TARBALL_OUTPUT, { recursive: true })

@@ -36,7 +36,7 @@ A finite record key domain must provide every required destination. Literal and 
 
 ## Authoring contextual evidence
 
-Evidence is an optional, trusted declaration for success-channel factory authors. Declare its shape in interfaces, then pass the configured metadata alongside execute to step. For example:
+Evidence is an optional, trusted declaration for success-channel factory authors. Declare its shape in the factory contract, then pass the configured metadata alongside execute to step. For example:
 
 ```ts
 import { defineStepFactory } from 'stepweave'
