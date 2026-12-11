@@ -578,7 +578,7 @@ void [standard,exact]
 	compile('schema.mts')
 	// Handwritten public examples may import the optional Standard Schema peer.
 	const handwrittenSnippets = []
-	for (const file of ['../../README.md', 'README.md', '../../docs/guide.md', '../../docs/index.md']) {
+	for (const file of ['../../README.md', 'README.md', '../../docs/guide.md', '../../docs/index.md', '../../docs/concepts.md', '../../docs/compatibility.md']) {
 		const source = readFileSync(join(directory, file), 'utf8')
 		for (const match of source.matchAll(/^```(?:ts|typescript)[ \t]*\r?\n([\s\S]*?)^```[ \t]*\r?$/gm)) {
 			const name = `handwritten-example-${handwrittenSnippets.length}.mts`

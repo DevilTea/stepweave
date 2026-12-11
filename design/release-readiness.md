@@ -1,6 +1,6 @@
 # First-release readiness research
 
-Status: evidence and decision candidates, not accepted release policy. No npm publication, package-name reservation, release tag, Trusted Publishing configuration, or Pages deployment is authorized by this document.
+Status: RC1–RC4 accepted 2026-12-11; baseline evidence below is historical. No npm publication, package-name reservation, release tag, Trusted Publishing configuration, or Pages deployment is authorized by this document.
 
 ## Baseline
 
@@ -18,10 +18,10 @@ Status: evidence and decision candidates, not accepted release policy. No npm pu
 
 The four public entry points and accepted design decisions remain the candidate first-release surface. Keep general-purpose Core and validation separate. No additional unaccepted API is necessary merely to ship the first version. A focused public-type probe confirmed that Input, Output and ErrorOf inspect success-channel Step, DependentStep and Pipeline; for RawStep, RecoveryStep and unspecialized CaseStep these helpers currently resolve to never. Use a selected case/asUnion for CaseStep; do not silently define new semantics for error-input and retained-failure contracts. Document this boundary rather than expand the helpers incidentally in release preparation.
 
-### Candidate release contract (not accepted)
+### Accepted first-release contract (RC1–RC4)
 
-- **RC1 — Compatibility:** ESM only. Retain existing Node engine range if its lower-bound runtime checks pass. TypeScript 5.5 is the proposed compiler floor; use the oldest supported compiler plus current development compiler in a durable compatibility gate. Treat modern browser evidence as tested engine versions, not an unverified minimum browser version. Explicitly document platform-dependent features and optional peer usage.
-- **RC2 — Version/channel:** start at 0.1.0-rc.0 on npm `next`, then promote a separately verified 0.1.0 on `latest` after feedback. Keep 0.x compatibility expectations explicit. No version bump or dist-tag changes until the version/channel decision is accepted; publication itself needs separate authorization.
+- **RC1 — Compatibility:** ESM only. Retain existing Node engine range if its lower-bound runtime checks pass. TypeScript 5.5 is the compiler floor; use the oldest supported compiler plus current development compiler in a durable compatibility gate. Treat modern browser evidence as tested engine versions, not an unverified minimum browser version. Explicitly document platform-dependent features and optional peer usage.
+- **RC2 — Version/channel:** start at 0.1.0-rc.0 on npm `next`, then promote a separately verified 0.1.0 on `latest` after feedback. Keep 0.x compatibility expectations explicit. Publication itself needs separate authorization. The user prioritized documentation, JIT research and competitor comparison before release engineering.
 - **RC3 — Artifact and distribution:** build once from the exact selected source revision, run the existing full check and compatibility gates, then use the identical tested tarball for a separately authorized publication. Keep GitHub Actions on a hosted runner, restrict write permissions to the relevant job, and separate build verification from publishing. Prefer npm stage-only OIDC trusted publishing for established packages, with maintainer 2FA approval; no reusable publishing token in repository CI. A new package requires an explicit bootstrap decision. Do not stage a nonexistent package as a supposedly private dry run: npm creates a public 0.0.0-stage placeholder. The initial package creation and trusted publisher configuration are independent authorized actions.
 - **RC4 — Docs:** continue the existing VitePress build and generated reference. Prepare deployment only after choosing a documentation URL and publish trigger; GitHub Pages project deployment requires the correct base path and separate Pages deployment permissions. No deployment from ordinary CI.
 

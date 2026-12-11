@@ -1,0 +1,34 @@
+import { writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+const tsc='__REPO_ROOT__/node_modules/.bin/tsc'
+const common=`type Equal<A,B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+type Assert<T extends true> = T
+type Expected = { name: string; tags: string[] }
+`
+const cases={
+ stepweave:{head:`import {createBuilder,type Output,type Input,type ErrorOf} from 'stepweave'
+import {string,array,object,minLength} from 'stepweave/validation'
+import {trim} from 'stepweave/steps'
+const b=createBuilder({string,array,object,minLength,trim})
+`, text:'b.string().trim().minLength(3)', arr:'b.array(b.string(),\'collect-all\')', obj:s=>"b.object({"+s+"},'collect-all')", out:'Output<typeof schema>',check:`type InputCheck=Assert<Equal<Input<typeof schema>,unknown>>
+type Codes=ErrorOf<typeof schema>[number]['cause']['code']
+const c: Codes='notMinLength'
+// @ts-expect-error not a declared failure
+const wrong: Codes='madeUp'
+`},
+ zod:{head:"import * as z from 'zod'\n",text:'z.string().trim().min(3)',arr:'z.array(z.string())',obj:s=>'z.object({'+s+'})',out:'z.output<typeof schema>',check:'type InputCheck=Assert<Equal<z.input<typeof schema>,Expected>>\n'},
+ mini:{head:"import * as z from 'zod/mini'\n",text:'z.string().check(z.trim(),z.minLength(3))',arr:'z.array(z.string())',obj:s=>'z.object({'+s+'})',out:'z.output<typeof schema>',check:'type InputCheck=Assert<Equal<z.input<typeof schema>,Expected>>\n'},
+ valibot:{head:"import * as v from 'valibot'\n",text:'v.pipe(v.string(),v.trim(),v.minLength(3))',arr:'v.array(v.string())',obj:s=>'v.object({'+s+'})',out:'v.InferOutput<typeof schema>',check:'type InputCheck=Assert<Equal<v.InferInput<typeof schema>,Expected>>\n'},
+}
+const results=[]
+for(const [name,c] of Object.entries(cases)){
+ const file=name+'.mts'
+ const fields=Array.from({length:50},(_,i)=>'f'+i+':'+c.text).join(',\n')
+ const code=c.head+common+'const schema='+c.obj('name:'+c.text+',tags:'+c.arr)+'\n'+'type OutputCheck=Assert<Equal<'+c.out+',Expected>>\n'+c.check+'\nexport const large='+c.obj(fields)+'\n'
+ writeFileSync(file,code)
+ const args=['--strict','--noEmit','--target','es2022','--module','nodenext','--skipLibCheck','--extendedDiagnostics',file]
+ const s=spawnSync(tsc,args,{encoding:'utf8'})
+ if(s.status!==0){console.error(name,s.stdout,s.stderr);process.exit(1)}
+ results.push({name,diagnostics:s.stdout})
+}
+console.log(JSON.stringify(results,null,2))

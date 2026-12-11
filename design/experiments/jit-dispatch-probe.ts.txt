@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict'
+import { cpus } from 'node:os'
+import { performance } from 'node:perf_hooks'
+import { createBuilder, defineStepFactory, success, failure } from '__REPO_ROOT__/packages/stepweave/src/index.ts'
+import { getRuntime, isOwnedPipeline, verifyResult } from '__REPO_ROOT__/packages/stepweave/src/internal/core.ts'
+import { requireExecutionReference } from '__REPO_ROOT__/packages/stepweave/src/internal/references.ts'
+import { trim, recursive } from '__REPO_ROOT__/packages/stepweave/src/steps.ts'
+import { array, object, string, minLength } from '__REPO_ROOT__/packages/stepweave/src/validation.ts'
+
+// Prototype: only unroll existing checked dispatch. Never derive executable source
+// from user-defined names, params or callback source. Functions remain opaque references.
+function compile(pipeline, allowCodegen = true) {
+  if (!isOwnedPipeline(pipeline)) throw new TypeError('Unowned Pipeline')
+  if (pipeline.mode !== 'sync') return { kind:'interpreter', execute: pipeline.execute }
+  requireExecutionReference(pipeline.definition)
+  if (!allowCodegen || pipeline.definition.steps.length > 256)
+    return { kind:'interpreter', execute: pipeline.execute }
+  const runs = pipeline.definition.steps.map(def => {
+    const run=getRuntime(def)
+    if(!run) throw new TypeError('Missing runtime')
+    return run
+  })
+  const body = ['let r = success(input);', ...runs.map((_,i)=>`r = verify(runs[${i}](r, undefined));`), 'return r;'].join('\n')
+  let execute
+  try {
+    execute = new Function('runs','success','verify',`return function(input){${body}}`)(runs,success,verifyResult)
+  } catch (e) {
+    if (!(e instanceof EvalError)) throw e
+    return {kind:'interpreter', execute:pipeline.execute}
+  }
+  return {kind:'unrolled', execute}
+}
+const v=createBuilder({string,trim,minLength,array,object,recursive})
+const examples = [
+  {name:'empty', p:createBuilder().input(), inputs:[1,undefined,null]},
+  {name:'text',p:v.string().trim().minLength(2),inputs:[' ok ','x',1,null]},
+  {name:'recover',p:v.string().minLength(2).recover(()=> 'fallback').transform(x=>x.length),inputs:['ok','x',null]},
+  {name:'raw',p:v.string().handleResult(r=>r.ok?success(r.value.length):failure('bad')),inputs:['ok',1]},
+  {name:'nested',p:v.object({name:v.string(),tags:v.array(v.string(),'collect-all')},'collect-all'),inputs:[{name:'ok',tags:['x','y']},{name:1,tags:[null,2]},null]},
+  {name:'recursive',p:v.recursive(self=>v.object({name:v.string(),children:v.array(self)})),inputs:[{name:'root',children:[]},{name:'root',children:[{name:1,children:[]}]}]},
+]
+for(const {p,inputs} of examples){
+  const j=compile(p)
+  assert.equal(j.kind,'unrolled')
+  for(const input of inputs)assert.deepEqual(j.execute(input),p.execute(input))
+  assert.equal(compile(p,false).execute,p.execute)
+}
+const calls=[]
+const observed=createBuilder().input().transform(x=>{calls.push('one');return x}).transformToResult(()=>failure('bad')).transform(x=>{calls.push('skipped');return x}).recover(()=>{calls.push('recover');return 42})
+assert.deepEqual(compile(observed).execute(1),success(42));assert.deepEqual(calls,['one','recover'])
+const err=new Error('opaque exception')
+const throwing=createBuilder().input().transform(()=>{throw err})
+assert.throws(()=>compile(throwing).execute(0),e=>e===err)
+const thenable=createBuilder().input().transformToResult(()=>Promise.resolve(success(1)))
+for(const run of [thenable.execute,compile(thenable).execute])assert.throws(()=>run(0),/thenable in sync callback/)
+const payload=createBuilder().input().transform(()=>Promise.resolve(1))
+assert((compile(payload).execute(0).value) instanceof Promise)
+const weird=defineStepFactory('injected); throw Error("no"); //',{mode:'sync'}).description('opaque').contract<{input:unknown,output:number}>().implement(({step})=>()=>step(({success})=>success(42))).build()
+assert.deepEqual(compile(createBuilder({weird}).weird()).execute('x'),success(42))
+assert.throws(()=>compile({...examples[1].p}),/Unowned Pipeline/)
+assert.equal(compile(createBuilder().async().input()).kind,'interpreter')
+let escaped
+const bound=v.recursive(self=>{escaped=v.use(self);return v.object({name:v.string(),children:v.array(self)})})
+assert.throws(()=>compile(escaped),/Unbound recursive reference/)
+const cyclic={name:'cycle',children:[]};cyclic.children.push(cyclic)
+assert.throws(()=>compile(bound).execute(cyclic),TypeError)
+const native=globalThis.Function
+try{globalThis.Function=function(){throw new EvalError('CSP')};assert.equal(compile(examples[1].p).kind,'interpreter')}finally{globalThis.Function=native}
+let sink=0
+function sample(fn,ms){const st=performance.now();let n=0;do{for(let i=0;i<128;i++)sink^=fn(n+i);n+=128}while(performance.now()-st<ms);return (performance.now()-st)*1e6/n}
+const rows=[]
+function bench(name,p,read,input){
+ const j=compile(p)
+ const a=i=>read(p.execute(input(i))),b=i=>read(j.execute(input(i)))
+ sample(a,200);sample(b,200)
+ const timings = [[],[]]
+ for(let i=0;i<9;i++){for(const k of i%2?[1,0]:[0,1])timings[k].push(sample(k?b:a,120))}
+ const meds=timings.map(ts=>ts.sort((x,y)=>x-y)[4])
+ const start=performance.now();for(let k=0;k<500;k++)compile(p);const compileNs=(performance.now()-start)*1e6/500
+ rows.push({name,interpreterNs:Math.round(meds[0]),unrolledNs:Math.round(meds[1]),ratio:+(meds[0]/meds[1]).toFixed(3),compileNs:Math.round(compileNs),samples:timings})
+}
+for(const n of [1,5,10,50,100]){
+ let p=createBuilder().input()
+ for(let i=0;i<n;i++)p=p.transform(x=>x+1)
+ bench('transform-'+n,p,r=>r.value,i=>i)
+}
+bench('text-success',examples[1].p,r=>r.value.length,i=>i%2?' ok ':' hi ')
+bench('text-failure',examples[1].p,r=>r.error.length,i=>i%2?' x ':' y ')
+bench('nested-success',examples[4].p,r=>r.value.tags.length,()=>({name:'ok',tags:['x','y']}))
+console.log(JSON.stringify({node:process.version,cpu:cpus()[0]?.model,verification:'parity, channels, exception, malformed Result, Promise payload, ownership, recursive reference/cycle, operation name injection, CSP fallback',cases:rows,sink},null,2))
