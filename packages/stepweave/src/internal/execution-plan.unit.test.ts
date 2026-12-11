@@ -134,3 +134,37 @@ it('checks failure provenance after a Result is rewritten during then lookup', (
 		assert.equal(executeRewritten(prepared.execute), message)
 	}
 })
+
+it('retains direct primitive Step provenance under a reentrant then getter', () => {
+	const original = Object.getOwnPropertyDescriptor(Object.prototype, 'then')
+	for (const [step, valid, invalid, code] of [
+		[string(), 'text', 1, 'notText'],
+		[number(), 1, 'text', 'notNumber'],
+	] as const) {
+		const prior = failure('prior')
+		assert.equal(step.run(prior), prior)
+		let entering = false
+		let inner: unknown
+		try {
+			Object.defineProperty(Object.prototype, 'then', {
+				configurable: true,
+				get(this: { ok?: boolean, error?: unknown }) {
+					if (!entering && this.ok === true) {
+						entering = true
+						inner = step.run(success(invalid))
+						this.ok = false
+						this.error = 'forged'
+					}
+				},
+			})
+			assert.throws(() => step.run(success(valid)), /unrecognized failure result/)
+		}
+		finally {
+			if (original)
+				Object.defineProperty(Object.prototype, 'then', original)
+			else Reflect.deleteProperty(Object.prototype, 'then')
+		}
+		assert.deepEqual(inner, failure([{ path: [], cause: { code, payload: { value: invalid } } }]))
+		assert.deepEqual(step.run(success(valid)), success(valid))
+	}
+})

@@ -80,6 +80,61 @@ opt-in registration was separated from pure factory construction.
 Evidence: [paired measurements](experiments/valchecker-round-01-child-dispatch.json)
 and [six-adapter measurements](experiments/valchecker-round-01-validator-suite.json).
 
+### Round 2: setup-bound projected leaf helpers
+
+Status: retained candidate, subject to the complete consumer and CI checks.
+The initial comparison is against the retained Round 1 packed artifact,
+not the pre-Round-1 interpreter. In the trusted string and number kernels
+each invocation invokes exactly one of the shared success or configured
+fail helpers and returns that fresh Result. The fail helper retains the
+declared-code check and own-error projector. The executor records whether
+the fresh Result was originally a failure before ordinary Result
+verification, so rewriting a successful Result in an inherited then
+getter still cannot authorize a forged failure. The runtime reference
+check, prior Failure identity and pipeline Result checks remain.
+A same-named custom factory still uses fresh authoring context and
+invocation-local provenance; opt-in is by private factory identity.
+
+Four rotated, isolated packed batches (mean of per-batch medians):
+
+| Scenario | Round 1 ns | Candidate ns | Change |
+|---|---:|---:|---:|
+| String success | 136.00 | 49.25 | -63.8% |
+| String failure | 227.50 | 64.50 | -71.6% |
+| Number success | 134.75 | 52.75 | -60.9% |
+| Number failure | 223.75 | 65.25 | -70.8% |
+| Trim/min success | 493.50 | 360.50 | -27.0% |
+| Trim/min failure | 572.25 | 453.75 | -20.7% |
+| Flat Object success | 3,091.00 | 2,273.50 | -26.4% |
+| Flat Object failure | 3,326.50 | 2,257.50 | -32.1% |
+| Nested success | 3,545.25 | 2,904.00 | -18.1% |
+| Nested failure | 4,991.25 | 4,346.50 | -12.9% |
+| Construct flat Object | 141,418.00 | 145,117.75 | +2.6% |
+| Inline transform control | 52.00 | 52.25 | +0.5% |
+
+String/number construction was 13.3%/5.5% faster in this run; the string
+baseline contained a high fourth-batch observation. Trim/min construction
+changed +0.5%. Selective-import gzip cost was +97 B for string-only,
++106 B for validation-three and +86 B for nested-structure, relative to
+the final Round 1 bundle report; inline-only remained unchanged.
+These are measurements, not statistical or cross-platform guarantees.
+
+The candidate tarball SHA-256 is
+`f9f8e0ab097ac2ca15316551d91db8ebdfb92a8d6dbf10d7c2cd0c3ab0512b1a`.
+The six-adapter suite independently verified 132 cells. String success and
+failure medians were 53 ns and 78 ns, respectively, versus Valchecker's
+11 ns and 34 ns. Flat success was 2,290 ns vs 546 ns; nested success
+was 2,945 ns vs 590 ns. The native Result boundary and construction gaps
+remain. The specialized executor is opt-in for these two audited kernels
+only, not a general bypass for arbitrary custom executors or arbitrary
+intrinsic mutation.
+
+Evidence: [paired measurements](experiments/valchecker-round-02-bound-leaf.json)
+and [six-adapter measurements](experiments/valchecker-round-02-validator-suite.json).
+To reproduce the paired run, extract the packed dist directories as
+round1 and candidate, copy the execution cell probe and runner from
+experiments, then set BATCHES=4 and SCENARIOS to the report's scenarios.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
