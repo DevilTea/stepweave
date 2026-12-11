@@ -1,0 +1,37 @@
+diff --git a/packages/stepweave/src/validation-authoring.ts b/packages/stepweave/src/validation-authoring.ts
+index 404f993..a42ba30 100644
+--- a/packages/stepweave/src/validation-authoring.ts
++++ b/packages/stepweave/src/validation-authoring.ts
+@@ -10 +10,2 @@ export function prependPath<C>(key: PropertyKey, [first, ...rest]: Issues<C>): I
+-	return [{ ...first, path: [key, ...first.path] }, ...rest.map(i => ({ ...i, path: [key, ...i.path] }))]
++	const head = { ...first, path: [key, ...first.path] }
++	return rest.length === 0 ? [head] : [head, ...rest.map(i => ({ ...i, path: [key, ...i.path] }))]
+diff --git a/packages/stepweave/src/validation/structures/array/array.ts b/packages/stepweave/src/validation/structures/array/array.ts
+index 9c7a83a..ddabe72 100644
+--- a/packages/stepweave/src/validation/structures/array/array.ts
++++ b/packages/stepweave/src/validation/structures/array/array.ts
+@@ -46 +46 @@ function evaluate<O, E, S, F1, F2>(
+-	return r.ok ? accept(out) : rejectWith(flattenIssues(r.error))
++	return r.ok ? accept(out) : rejectWith(r.error.length === 1 ? r.error[0] : flattenIssues(r.error))
+diff --git a/packages/stepweave/src/validation/structures/object-fields.ts b/packages/stepweave/src/validation/structures/object-fields.ts
+index e09c67f..d1ac4d9 100644
+--- a/packages/stepweave/src/validation/structures/object-fields.ts
++++ b/packages/stepweave/src/validation/structures/object-fields.ts
+@@ -57,0 +58 @@ export function validateDeclaredFields<C>(
++	let firstIssue: Issues<C> | undefined
+@@ -68 +69 @@ export function validateDeclaredFields<C>(
+-				if (!issues) {
++				if (!firstIssue) {
+@@ -77,2 +78,4 @@ export function validateDeclaredFields<C>(
+-			return failure(flattenIssues([group]))
+-		if (issues)
++			return failure(group)
++		if (!firstIssue)
++			firstIssue = group
++		else if (issues)
+@@ -81 +84 @@ export function validateDeclaredFields<C>(
+-			issues = [group]
++			issues = [firstIssue, group]
+@@ -83 +86 @@ export function validateDeclaredFields<C>(
+-	return issues ? failure(flattenIssues(issues)) : success(out ?? {})
++	return firstIssue ? failure(issues ? flattenIssues(issues) : firstIssue) : success(out ?? {})

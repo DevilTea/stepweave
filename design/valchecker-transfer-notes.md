@@ -198,6 +198,72 @@ verified all 132 cells. Flat success was 1,673 ns versus 552 ns for Valchecker;
 nested success was 2,489 ns versus 580 ns. Failure and construction gaps
 remain; these independent suite measurements are not the paired comparison.
 
+### Round 4: issue traversal and deferred failure groups
+
+Status: rejected the runtime candidates; retain the Round 3 implementation
+and the two regression tests. Valchecker's single-issue finalization is a
+useful source observation, but the equivalent change is not automatically
+a win for Stepweave's nested, projected Result semantics.
+
+Three packed alternatives were compared against the retained Round 3
+artifact in four rotated isolated batches (192 cells):
+
+- Path-only: destructure the input iterator, create the first prefixed
+  issue and map any additional issues. Respect the iterator even if its
+  yield count differs from the input array length.
+- Group-only: store the first already-projected Object issue group directly
+  and allocate a list of groups only when a second failing child needs it.
+  Return an already-projected single group without flattening in Object
+  and Array; preserve ordered causes and fresh public issues.
+- Combined: both changes.
+
+All three passed 24 focused tests, including frozen issues, custom
+iterators, and nested Array/Object failures whose single child group
+contains multiple causes. Build, typecheck, lint and bundle checks
+also passed. Initial mean of per-batch medians, ns/invocation:
+
+| Scenario | Round 3 | Path-only | Group-only | Combined |
+|---|---:|---:|---:|---:|
+| Flat success | 1,653 | 1,717 (+3.9%) | 1,712 (+3.6%) | 1,765 (+6.8%) |
+| Flat one failure | 2,010 | 1,952 (-2.9%) | 1,904 (-5.2%) | 1,868 (-7.1%) |
+| Flat multiple failures | 2,231 | 2,147 (-3.8%) | 2,224 (-0.3%) | 2,138 (-4.2%) |
+| Nested success | 2,557 | 2,522 (-1.4%) | 2,613 (+2.2%) | 2,596 (+1.5%) |
+| Nested failure | 4,220 | 4,135 (-2.0%) | 3,962 (-6.1%) | 3,875 (-8.2%) |
+| Array 16 many failures | 2,708 | 2,537 (-6.3%) | 2,515 (-7.1%) | 2,473 (-8.7%) |
+| Wide fail-first | 412 | 404 (-1.8%) | 349 (-15.3%) | 325 (-21.0%) |
+| Wide fail-last | 24,252 | 24,348 (+0.4%) | 24,180 (-0.3%) | 24,306 (+0.2%) |
+
+The path-only unrelated string failure control was +19.4% in this pass,
+so attributing small differences to the source change is unwarranted.
+The combined version has a larger successful-flat regression. The
+group-only four-batch confirmation (80 cells) subsequently measured
+flat success -2.7%, nested success +3.8%, nested failure -4.3%,
+array one failure -2.9%, array many failures +5.6%, array success +5.3%,
+wide fail-first -15.5%, and construction +0.5%. The string failure
+control varied -11.0% in this run. Group-only string-only gzip was
+unchanged and nested-structure increased 20 bytes.
+
+The stable benefit is a roughly 63 ns reduction in the 100-field
+fail-first fixture, with a smaller nested-failure gain. It is not enough
+to justify a recurring nested success regression and inconsistent array
+results in the generic interpreter. Do not retain any of these runtime
+changes. If fail-fast failure allocation becomes important on a real
+workload, test that branch in isolation instead of adding a new
+collect-all success-path condition.
+
+Evidence: [192-cell comparison and 80-cell confirmation](experiments/valchecker-round-04-issue-traversal.json),
+[path-only patch](experiments/valchecker-round-04-path.patch.txt) and
+[combined patch](experiments/valchecker-round-04-combined.patch.txt).
+The group-only candidate consists of the two structure-file diffs in the
+combined patch, excluding validation-authoring.ts. Use
+`git apply --unidiff-zero` against the recorded source commit for the
+zero-context patches. The shared cell probe
+now includes single- and multiple-failure Array and flat Object fixtures.
+Since no runtime candidate was retained, the Round 3 six-adapter report
+remains the applicable runtime comparison. The retained package was
+rebuilt by the package-smoke check and its tarball SHA-256 was identical
+to the Round 3 artifact (153c0232...d713).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -215,7 +281,18 @@ remain; these independent suite measurements are not the paired comparison.
   getter, key and output descriptor behavior.
 - **4. Issue traversal.** Compare single-issue and multi-issue construction,
   focusing on tail failure and nested failure. Consider lazy storage once
-  the cost has been isolated.
+  the cost has been isolated. Round 4 rejected the tested variants;
+  the runtime remains the Round 3 version.
+
+## Next experiment
+
+Measure construction before another execution specialization. The six-adapter
+suite still shows a large setup gap: profile Definition snapshot/normalization,
+node ownership registration and builder composition separately. Inspect the
+Valchecker runtime-instance initialization cited above; avoid weakening public
+metadata immutability, authoring verification or tree-shaking to imitate raw
+executor costs. Treat construction and execution as separate benchmarks,
+and re-run the same six-adapter suite after retaining a material change.
 
 These rounds are experiments. Each recorded outcome should identify its
 source pointers, correctness checks, measured impact and adoption status.
