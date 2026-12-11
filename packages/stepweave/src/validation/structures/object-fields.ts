@@ -3,7 +3,6 @@ import type { Policy } from '../../internal/visit'
 import type { Issues, ValidationContract } from '../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../shared'
 import { failure, success } from '../../index'
-import { visitIndexed } from '../../internal/visit'
 import { flattenIssues, prependPath } from '../../validation-authoring'
 import { normalizeValidationChild } from '../shared'
 
@@ -41,16 +40,33 @@ export function validateDeclaredFields<C>(
 	missing: (key: PropertyKey) => Issues<C>,
 	policy: Policy,
 ): Result<Record<PropertyKey, unknown>, Issues<C>> {
-	const out: Record<PropertyKey, unknown> = {}
-	const r = visitIndexed(keys.length, (index) => {
+	// Create own staging slots only on success; writes cannot hit inherited
+	// numeric setters, and fromEntries creates own data properties.
+	let entries: [PropertyKey, unknown][] | undefined
+	let issues: [Issues<C>, ...Issues<C>[]] | undefined
+	for (let index = 0; index < keys.length; index++) {
 		const key = keys[index]!
-		if (!Object.hasOwn(value, key))
-			return failure(prependPath(key, missing(key)))
-		const result = children[key]!((value as Record<PropertyKey, unknown>)[key])
-		if (!result.ok)
-			return failure(prependPath(key, result.error))
-		writeObjectField(out, key, result.value)
-		return success(undefined)
-	}, policy)
-	return r.ok ? success(out) : failure(flattenIssues(r.error))
+		let group: Issues<C>
+		if (!Object.hasOwn(value, key)) {
+			group = prependPath(key, missing(key))
+		}
+		else {
+			const result = children[key]!((value as Record<PropertyKey, unknown>)[key])
+			if (result.ok) {
+				if (!issues) {
+					entries ??= keys.map(key => [key, undefined])
+					entries[index]![1] = result.value
+				}
+				continue
+			}
+			group = prependPath(key, result.error)
+		}
+		if (policy === 'fail-fast')
+			return failure(flattenIssues([group]))
+		if (issues)
+			issues.push(group)
+		else
+			issues = [group]
+	}
+	return issues ? failure(flattenIssues(issues)) : success(entries ? Object.fromEntries(entries) : {})
 }
