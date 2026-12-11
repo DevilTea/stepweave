@@ -243,3 +243,12 @@ See [collection evidence research](collection-evidence-boundaries.md) and [recor
 - RR2: require explicit output and error types at the feedback edge. Fluent supplies the current input type; direct recursive<O, E, I = unknown> permits an explicit input type. The body must accept that input and return assignable output and error; nonrecursive descendants infer normally. Do not infer the recursive error from a never-error placeholder.
 - RR3: frozen Definition recursive metadata identifies binding and reference with a unique symbol. The binding owns a body child and the reference is a leaf. No build callback in params or circular Definition pointers. Empty own failure inventories do not erase the resolved body's transitive failure inventory. Graph projection, JSON Schema and JIT remain separate work.
 - RR4: support synchronous single self bindings only; independent closed bindings may nest or run in async outer pipelines. Framework-owned child and Pipeline execution carry a private context; direct opaque reentry starts independent execution. Reject active-path repeated values under SameValueZero by throwing TypeError, not a Failure. Permit shared sibling aliases without guaranteeing output alias preservation. No arbitrary depth guarantee or implicit async/mutual recursion.
+
+## First-release contract (RC1–RC4; accepted 2026-12-11)
+
+- RC1: ESM only, TypeScript 5.5 floor, Node `^22.22.1 || ^24.11.0`; verify the oldest supported compiler and development compiler. Browser engine smoke results are evidence, not blanket browser version guarantees.
+- RC2: first prerelease 0.1.0-rc.0 on npm next; separately verify 0.1.0 for latest. Keep 0.x compatibility expectations explicit.
+- RC3: publish the exact verified tarball, with hosted GitHub Actions and narrowly scoped OIDC Trusted Publishing, preferably stage-only with maintainer 2FA approval. First package bootstrap, trust configuration, tags and actual publishing require separate authorization.
+- RC4: retain VitePress, generated reference/catalog and GitHub Pages distribution. Keep Pages separate from normal CI; prepare and verify the site before authorized deployment.
+
+Current priority: documentation website, JIT research/prototype and reproducible validator performance and DX comparison (Zod and Valibot are the primary reference points). Prototype evidence does not authorize a new public compilation API.
