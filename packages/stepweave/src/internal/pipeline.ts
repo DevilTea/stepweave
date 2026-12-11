@@ -16,6 +16,12 @@ type Allowed<M extends Mode> = [M] extends ['async'] ? Mode : 'sync'
 type Fold<V, E, M extends Mode, S extends readonly AnyStep[], Q = unknown> = S extends readonly [infer H extends AnyStep, ...infer T extends AnyStep[]] ? H['mode'] extends Allowed<M> ? Apply<V, E, H, Q> extends infer N ? [N] extends [never] ? never : [N] extends [State<infer O, infer F>] ? Fold<O, F, M, T, AdvanceOutput<Q, H>> : never : never : never : State<V, E>
 export interface Pipeline<I, O, E, M extends Mode, T = unknown, B = unknown> extends EvidenceCarrier<T> { readonly [inputBoundary]: B, readonly mode: M, readonly definition: PipelineDefinition, execute: (input: I) => Completion<M, Result<O, E>>, asStep: () => Step<I, O, E, M, T, B> }
 const nestedPipelineOperation = Symbol('pipeline.asStep')
+// The private operation identity authorizes this metadata edge.
+export function getNestedPipelineDefinition(definition: Definition): PipelineDefinition | undefined {
+	return getOperationIdentity(definition) === nestedPipelineOperation
+		? definition.children[0]!.definition as PipelineDefinition
+		: undefined
+}
 interface RuntimeBoundary { initial: unknown, refined: unknown, relation: unknown, clean: boolean }
 function summarizeBoundary(steps: readonly Definition[]): RuntimeBoundary | EmptyBoundary | undefined {
 	let summary: RuntimeBoundary | EmptyBoundary | undefined = { empty: true }
