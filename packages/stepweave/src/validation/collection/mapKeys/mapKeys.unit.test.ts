@@ -22,3 +22,21 @@ it('maps keys with snapshot traversal, original receiver and exact collision pat
 	assert.throws(() => bad(null), TypeError)
 	assert.throws(() => bad(() => 0, {}), TypeError)
 })
+
+it('retains the first key read before subsequent callbacks mutate a custom iterator entry', () => {
+	const v = createBuilder({ mapKeys })
+	const source = new Map([['a', 1], ['b', 2]])
+	const first: [string, number] = ['a', 1]
+	Object.defineProperty(source, Symbol.iterator, { * value() {
+		yield first
+		yield ['b', 2]
+	} })
+	const r = v.input<Map<string, number>>()
+		.mapKeys((_key, _value, index) => {
+			if (index === 1)
+				first[0] = 'mutated'
+			return 0
+		})
+		.execute(source)
+	assert.deepEqual(r, { ok: false, error: [{ path: [1, 'key'], cause: { code: 'duplicateTransformedKey', payload: { value: source, firstKey: 'a', key: 'b', transformedKey: 0, firstIndex: 0, index: 1 } } }] })
+})

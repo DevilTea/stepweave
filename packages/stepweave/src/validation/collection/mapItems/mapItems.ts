@@ -2,10 +2,9 @@ import type { Bound, Configured, ErrorOf, Generic } from '../../../index'
 import type { FluentOverride, Next } from '../../../internal/pipeline'
 import type { AsItems, Item, ItemCallback, Items, Mapped } from '../../../steps/collection/callback-types'
 import type { ValidationContract } from '../../../validation-authoring'
-import type { Marker } from '../../structures/shared'
 import { factoryMode, getOperationIdentity, registerOperationFactory } from '../../../internal/core'
 import { defineValidationStepFactory, prependPath } from '../../../validation-authoring'
-import { claim } from '../../structures/shared'
+import { claimIndex } from '../../structures/shared'
 
 type Dup = 'reject' | 'dedupe'
 interface Settings { readonly onDuplicate?: Dup }
@@ -46,12 +45,13 @@ const normalizedMapItems = /* @__PURE__ */ defineValidationStepFactory('mapItems
 			}
 			const source = value as ReadonlySet<Item<I>>
 			const out = new Set<O>()
-			const seen = dedupe ? undefined : new Map<O, Marker<Item<I>>>()
-			for (const [index, item] of [...source].entries()) {
+			const seen = dedupe ? undefined : new Map<O, number>()
+			const items = [...source]
+			for (const [index, item] of items.entries()) {
 				const transformedItem = mapper(item, index, value as I)
-				const first = seen ? claim(seen, transformedItem, item, index) : undefined
-				if (first)
-					return failWith(prependPath(index, fail('duplicateTransformedItem', { value: source, firstItem: first.source, item, transformedItem, firstIndex: first.index, index }).error))
+				const first = seen ? claimIndex(seen, transformedItem, index) : undefined
+				if (first !== undefined)
+					return failWith(prependPath(index, fail('duplicateTransformedItem', { value: source, firstItem: items[first]!, item, transformedItem, firstIndex: first, index }).error))
 				out.add(transformedItem)
 			}
 			return success(out)

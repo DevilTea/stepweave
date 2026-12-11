@@ -3,14 +3,16 @@ import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { it } from 'vitest'
 import { failure, success } from '../../index'
-import { claim, pair } from './shared'
+import { claim, claimIndex, pair } from './shared'
 
 it('claim keeps the earliest source across arbitrary repeated keys', () => {
 	fc.assert(fc.property(fc.array(fc.integer({ min: -5, max: 5 }), { maxLength: 100 }), (keys) => {
-		const seen = new Map<number, Marker<number>>()
+		const seen = new Map<number, number>()
+		const markers = new Map<number, Marker<number>>()
 		for (const [index, key] of keys.entries()) {
 			const first = keys.indexOf(key)
-			assert.deepEqual(claim(seen, key, index, index), first === index ? undefined : { source: first, index: first })
+			assert.deepEqual(claimIndex(seen, key, index), first === index ? undefined : first)
+			assert.deepEqual(claim(markers, key, index, index), first === index ? undefined : { source: first, index: first })
 		}
 		assert.equal(seen.size, new Set(keys).size)
 	}), { seed: 20261210, numRuns: 200 })

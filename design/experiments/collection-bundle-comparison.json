@@ -1,0 +1,119 @@
+{
+	"node": "v24.20.0",
+	"vite": "8.3.8",
+	"baseline": "b76e2a69cdd99d6dd323cfd2ece09e58bbd0b568",
+	"cases": [
+		{
+			"name": "inline-one",
+			"base": {
+				"raw": 9614,
+				"gzip": 2884,
+				"brotli": 2580
+			},
+			"selected": {
+				"raw": 9614,
+				"gzip": 2884,
+				"brotli": 2580
+			},
+			"deltaGzip": 0
+		},
+		{
+			"name": "string-only",
+			"base": {
+				"raw": 20032,
+				"gzip": 5425,
+				"brotli": 4861
+			},
+			"selected": {
+				"raw": 20743,
+				"gzip": 5585,
+				"brotli": 4994
+			},
+			"deltaGzip": 160
+		},
+		{
+			"name": "validation-three",
+			"base": {
+				"raw": 20733,
+				"gzip": 5604,
+				"brotli": 5018
+			},
+			"selected": {
+				"raw": 21444,
+				"gzip": 5769,
+				"brotli": 5150
+			},
+			"deltaGzip": 165
+		},
+		{
+			"name": "fluent-three",
+			"base": {
+				"raw": 20741,
+				"gzip": 5609,
+				"brotli": 5028
+			},
+			"selected": {
+				"raw": 21452,
+				"gzip": 5773,
+				"brotli": 5154
+			},
+			"deltaGzip": 164
+		},
+		{
+			"name": "nested-structure",
+			"base": {
+				"raw": 25101,
+				"gzip": 6888,
+				"brotli": 6158
+			},
+			"selected": {
+				"raw": 25813,
+				"gzip": 7049,
+				"brotli": 6280
+			},
+			"deltaGzip": 161
+		},
+		{
+			"name": "all-validation",
+			"base": {
+				"raw": 84664,
+				"gzip": 19420,
+				"brotli": 16774
+			},
+			"selected": {
+				"raw": 85471,
+				"gzip": 19617,
+				"brotli": 16966
+			},
+			"deltaGzip": 197
+		},
+		{
+			"name": "all-core",
+			"base": {
+				"raw": 19257,
+				"gzip": 5228,
+				"brotli": 4696
+			},
+			"selected": {
+				"raw": 19968,
+				"gzip": 5388,
+				"brotli": 4813
+			},
+			"deltaGzip": 160
+		},
+		{
+			"name": "all-public",
+			"base": {
+				"raw": 101795,
+				"gzip": 23163,
+				"brotli": 20037
+			},
+			"selected": {
+				"raw": 102600,
+				"gzip": 23370,
+				"brotli": 20202
+			},
+			"deltaGzip": 207
+		}
+	]
+}

@@ -3,12 +3,11 @@ import type { EvidenceOf } from '../../../internal/core'
 import type { Policy } from '../../../internal/visit'
 import type { Issues, ValidationContract } from '../../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
-import type { Marker } from '../shared'
 import { failure } from '../../../index'
 import { requirePolicy, visitIndexed } from '../../../internal/visit'
 import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
-import { claim, pair } from '../shared'
+import { claimIndex, pair } from '../shared'
 
 type ChildOutput<S> = Output<ChildStep<S>>
 interface RecordShape { readonly key: ValidationChild<PropertyKey>, readonly value: ValidationChild, readonly requiredKeys?: readonly PropertyKey[] }
@@ -78,7 +77,7 @@ export const record = /* @__PURE__ */ defineValidationStepFactory('record', { mo
 			const keys = Reflect.ownKeys(value)
 				.filter(k => Object.prototype.propertyIsEnumerable.call(value, k))
 			const out = {} as RecordOutput<K, V>
-			const seen = new Map<string | symbol, Marker<PropertyKey>>()
+			const seen = new Map<string | symbol, number>()
 			const encountered = new Set<string | symbol>()
 			const visited = visitIndexed(keys.length, (index) => {
 				const key = keys[index]!
@@ -98,9 +97,9 @@ export const record = /* @__PURE__ */ defineValidationStepFactory('record', { mo
 					return p
 				const [k, next] = p.value
 				const canonical = canonicalKey(k)
-				const first = claim(seen, canonical, key, index)
-				if (first)
-					return failure(keyIssue(key, fail('duplicateTransformedKey', { value, firstKey: first.source, key, transformedKey: k, canonicalKey: canonical, firstIndex: first.index, index }).error))
+				const first = claimIndex(seen, canonical, index)
+				if (first !== undefined)
+					return failure(keyIssue(key, fail('duplicateTransformedKey', { value, firstKey: keys[first]!, key, transformedKey: k, canonicalKey: canonical, firstIndex: first, index }).error))
 				Object.defineProperty(out, canonical, { value: next, enumerable: true, writable: true, configurable: true })
 				return { ok: true, value: undefined } as const
 			}, policy)

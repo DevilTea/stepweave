@@ -116,3 +116,90 @@ it('matches verified ordered dispatch for short and longer pipelines, including 
 	assert.throws(() => malformed.transform(() => 1)
 		.execute(0), /invalid Result/)
 })
+
+/* eslint-disable no-proto, no-restricted-properties -- Own child role named __proto__ must be an ordinary data property. */
+it('keeps synchronous structural child handles fresh, frozen and scoped to projected failure ownership', () => {
+	const role = Symbol('other')
+	const mapLog: object[] = []
+	const handleLog: object[] = []
+	const calls: number[] = []
+	const child = createBuilder()
+		.input<number>()
+		.transformToResult((value) => {
+			calls.push(value)
+			return value < 0 ? failure('child') : success(value + 1)
+		})
+		.asStep()
+	let saved: Failure<string> | undefined
+	let parent!: Step<number, number, string>
+	const factory = defineStepFactory('test/structural-project', { mode: 'sync' })
+		.description('Projected structure')
+		.contract<{ input: number, output: number, children: { __proto__: typeof child, [role]: typeof child }, failureOutput: { kind: 'project', error: string } }>()
+		.failureOutput('project')
+		.implement(({ step }) => () => step({
+			children: { ['__proto__']: child, [role]: child },
+			execute: (ctx) => {
+				const { value, children, success, failWith } = ctx
+				assert(Object.isFrozen(children))
+				assert.equal(Object.getPrototypeOf(children), Object.prototype)
+				assert.deepEqual(Reflect.ownKeys(children), ['__proto__', role])
+				mapLog.push(children)
+				handleLog.push(children.__proto__, children[role])
+				if (value === 10)
+					return saved!
+				if (value === 11)
+					return parent.run({ ok: true, value: -1 })
+				const a = children.__proto__(value)
+				if (!a.ok) {
+					if (value === -2)
+						return a
+					saved = failWith(a.error)
+					return saved
+				}
+				const b = children[role](a.value)
+				return b.ok ? success(b.value) : failWith(b.error)
+			},
+		}))
+		.build()
+	parent = factory()
+	const incoming = failure('prior')
+	assert.equal(parent.run(incoming), incoming)
+	assert.deepEqual(calls, [])
+	assert.deepEqual(parent.run(success(1)), success(3))
+	assert.deepEqual(parent.run(success(-1)), failure('child'))
+	for (const value of [10, 11, -2])
+		assert.throws(() => parent.run(success(value)), /unrecognized failure result/)
+	assert.equal(new Set(mapLog).size, mapLog.length)
+	assert.equal(new Set(handleLog).size, handleLog.length)
+	assert.deepEqual(calls, [1, 2, -1, -1, -2])
+})
+
+it('creates a fresh single computed child role including __proto__', () => {
+	const child = createBuilder()
+		.input<string>()
+		.transform(s => s.toUpperCase())
+		.asStep()
+	const handles: object[] = []
+	const factory = defineStepFactory('test/single-child', { mode: 'sync' })
+		.description('Single child')
+		.contract<{ input: string, output: string, children: { __proto__: typeof child } }>()
+		.implement(({ step }) => () => step({
+			children: { ['__proto__']: child },
+			execute: ({ value, success, children }) => {
+				assert(Object.isFrozen(children))
+				assert.equal(Object.getPrototypeOf(children), Object.prototype)
+				assert.deepEqual(Reflect.ownKeys(children), ['__proto__'])
+				handles.push(children, children.__proto__)
+				const result = children.__proto__(value)
+				assert(result.ok)
+				return success(result.value)
+			},
+		}))
+		.build()
+	const step = factory()
+	assert.deepEqual(step.run(success('a')), success('A'))
+	assert.deepEqual(step.run(success('b')), success('B'))
+	assert.equal(new Set(handles).size, 4)
+})
+
+/* eslint-enable no-proto, no-restricted-properties */

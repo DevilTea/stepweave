@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict'
+import { performance } from 'node:perf_hooks'
+const [impl,scenario]=process.argv.slice(2)
+const {createBuilder}=await import('./'+impl+'/index.mjs')
+const {string,array,tuple,map,set,record,object,union,number,mapItems,mapKeys}=await import('./'+impl+'/validation.mjs')
+const b=createBuilder({string,array,tuple,map,set,record,object,union,number,mapItems,mapKeys})
+const s=b.string(), n=b.number()
+const seq=(i,length=20)=>Array.from({length},(_,j)=>'v'+i+'-'+j)
+const corrupt=(xs,...indices)=>xs.map((x,j)=>indices.includes(j)?j:x)
+const pair={key:s,value:s}
+const arr=(policy)=>b.array(s,policy)
+const tup=(policy)=>b.tuple(Array.from({length:10},()=>s),policy)
+const spread=()=>b.tuple([s,{spread:b.array(s,'collect-all'),take:'rest'},s],'collect-all')
+const setp=policy=>b.set(s,policy)
+const mapp=policy=>b.map(pair,policy)
+const rec=policy=>b.record(pair,policy)
+const mapInput=i=>new Map(seq(i).map((x,j)=>['k'+j,x]))
+const recordInput=i=>Object.fromEntries(mapInput(i))
+const nested=()=>b.object({items:b.array(b.object({id:s,label:s},'collect-all'),'collect-all')},'collect-all')
+const nestedInput=i=>({items:Array.from({length:4},(_,j)=>({id:'id'+j,label:'v'+i}))})
+const textIssue=(path,value)=>({path,cause:{code:'notText',payload:{value}}})
+const bigSet=i=>new Set(seq(i,100))
+const bigMap=i=>new Map(seq(i,100).map((x,j)=>['k'+j,x]))
+const setDuplicate=i=>new Set(['A','a','b'])
+const mapDuplicate=i=>new Map([['A','v'],['a','v'],['b','v']])
+const lower=s.transform(x=>x.toLowerCase())
+const scenarios=[
+ ['set-big',()=>setp(),bigSet,x=>x],
+ ['map-big',()=>mapp(),bigMap,x=>x],
+ ['set-collision',()=>b.set(lower,'collect-all'),setDuplicate,null,x=>[{path:[1],cause:{code:'duplicateTransformedItem',payload:{value:x,firstItem:'A',item:'a',transformedItem:'a',firstIndex:0,index:1}}}]],
+ ['map-collision',()=>b.map({key:lower,value:s},'collect-all'),mapDuplicate,null,x=>[{path:[1,'key'],cause:{code:'duplicateTransformedKey',payload:{value:x,firstKey:'A',key:'a',transformedKey:'a',firstIndex:0,index:1}}}]],
+ ['mapItems-big',()=>b.input().mapItems(x=>x),bigSet,x=>x],
+ ['mapKeys-big',()=>b.input().mapKeys(x=>x),bigMap,x=>x],
+
+ ['array-small',()=>arr(),i=>seq(i,2),x=>x],
+ ['array',()=>arr(),seq,x=>x],
+ ['array-first',()=>arr(),i=>corrupt(seq(i),0),null,x=>[textIssue([0],x[0])]],
+ ['array-last',()=>arr(),i=>corrupt(seq(i),19),null,x=>[textIssue([19],x[19])]],
+ ['array-all',()=>arr('collect-all'),i=>corrupt(seq(i),0,9,19),null,x=>[0,9,19].map(j=>textIssue([j],x[j]))],
+ ['array-union-all',()=>b.array(b.union([s,n]),'collect-all'),i=>[true,'a',false],null,x=>[0,2].flatMap(j=>[{...textIssue([j],x[j]),provenance:[{kind:'union',branchIndex:0}]},{path:[j],cause:{code:'notNumber',payload:{value:x[j]}},provenance:[{kind:'union',branchIndex:1}]}])],
+ ['tuple',()=>tup(),i=>seq(i,10),x=>x],
+ ['tuple-all',()=>tup('collect-all'),i=>corrupt(seq(i,10),0,9),null,x=>[0,9].map(j=>textIssue([j],x[j]))],
+ ['spread',spread,seq,x=>x],
+ ['spread-all',spread,i=>corrupt(seq(i),0,9,19),null,x=>[textIssue([0],x[0]),{...textIssue([9],x[9]),provenance:[{kind:'tuple-spread',startIndex:1,endIndexExclusive:19}]},textIssue([19],x[19])]],
+ ['set',()=>setp(),i=>new Set(seq(i)),x=>x],
+ ['set-all',()=>setp('collect-all'),i=>new Set(corrupt(seq(i),0,19)),null,x=>[0,19].map(j=>textIssue([j],j))],
+ ['map',()=>mapp(),mapInput,x=>x],
+ ['map-all',()=>mapp('collect-all'),i=>new Map([...mapInput(i),[0,0],[1,1]]),null,x=>[20,21].flatMap((j,i)=>[textIssue([j,'key'],i),textIssue([j,'value'],i)])],
+ ['record',()=>rec(),recordInput,x=>x],
+ ['record-all',()=>rec('collect-all'),i=>({...recordInput(i),k0:0,k19:19}),null,x=>[textIssue(['k0'],0),textIssue(['k19'],19)]],
+ ['nested',nested,nestedInput,x=>x],
+]
+const [,make,input,expected,issues]=scenarios.find(s=>s[0]===scenario)
+const p=make(),inputs=Array.from({length:64},(_,i)=>input(i))
+for(const value of inputs){const r=p.execute(value);assert.equal(r.ok,!issues);if(issues)assert.deepEqual(r.error,issues(value));else assert.deepEqual(r.value,expected(value))}
+const run=i=>p.execute(inputs[i&63])
+const read=r=>r.ok?Array.isArray(r.value)?r.value.length:r.value instanceof Map||r.value instanceof Set?r.value.size:1:r.error.length
+let ring=new Array(256),sink=0
+function sample(ms){const st=performance.now();let n=0;do{for(let j=0;j<128;j++){const r=run(n+j);ring[(n+j)&255]=r;sink^=read(r)}n+=128}while(performance.now()-st<ms);return (performance.now()-st)*1e6/n}
+sample(120)
+const samples=Array.from({length:5},()=>sample(75))
+assert.equal(ring.filter(r=>r!==undefined).length,256)
+console.log(JSON.stringify({impl,scenario,ns:Math.round([...samples].sort((a,b)=>a-b)[2]),samples,sink}))
