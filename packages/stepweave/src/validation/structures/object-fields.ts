@@ -33,6 +33,18 @@ export function writeObjectField(out: Record<PropertyKey, unknown>, key: Propert
 	Object.defineProperty(out, key, { value, enumerable, writable: true, configurable: true })
 }
 
+// The private key arrays belong to configured shapes. Cache only an
+// immutable-by-convention template; each invocation receives a fresh copy.
+const outputTemplates = new WeakMap<readonly (string | symbol)[], Record<PropertyKey, unknown>>()
+function createDeclaredOutput(keys: readonly (string | symbol)[]): Record<PropertyKey, unknown> {
+	let template = outputTemplates.get(keys)
+	if (!template) {
+		template = Object.fromEntries(keys.map(key => [key, undefined]))
+		outputTemplates.set(keys, template)
+	}
+	return { ...template }
+}
+
 export function validateDeclaredFields<C>(
 	value: object,
 	keys: readonly (string | symbol)[],
@@ -40,9 +52,9 @@ export function validateDeclaredFields<C>(
 	missing: (key: PropertyKey) => Issues<C>,
 	policy: Policy,
 ): Result<Record<PropertyKey, unknown>, Issues<C>> {
-	// Create own staging slots only on success; writes cannot hit inherited
-	// numeric setters, and fromEntries creates own data properties.
-	let entries: [PropertyKey, unknown][] | undefined
+	// Copy own slots lazily before any writes. Even __proto__ and numeric
+	// keys already exist as writable data properties on the fresh output.
+	let out: Record<PropertyKey, unknown> | undefined
 	let issues: [Issues<C>, ...Issues<C>[]] | undefined
 	for (let index = 0; index < keys.length; index++) {
 		const key = keys[index]!
@@ -54,8 +66,8 @@ export function validateDeclaredFields<C>(
 			const result = children[key]!((value as Record<PropertyKey, unknown>)[key])
 			if (result.ok) {
 				if (!issues) {
-					entries ??= keys.map(key => [key, undefined])
-					entries[index]![1] = result.value
+					out ??= createDeclaredOutput(keys)
+					out[key] = result.value
 				}
 				continue
 			}
@@ -68,5 +80,5 @@ export function validateDeclaredFields<C>(
 		else
 			issues = [group]
 	}
-	return issues ? failure(flattenIssues(issues)) : success(entries ? Object.fromEntries(entries) : {})
+	return issues ? failure(flattenIssues(issues)) : success(out ?? {})
 }
