@@ -1,0 +1,58 @@
+import type { ArgumentsDependent, ErrorOf, Output } from '../../src/index.js'
+import type { Cause, ChildStep, ValidationChild } from '../../src/validation/shared.js'
+import type { ValidationContract } from '../../src/validation-authoring.js'
+import { createBuilder } from '../../src/index.js'
+import { string } from '../../src/validation.js'
+import { defineValidationStepFactory } from '../../src/validation-authoring.js'
+
+type Shape = Readonly<Record<PropertyKey, ValidationChild>>
+type Fields<S extends Shape> = { -readonly [K in keyof S]: Output<ChildStep<S[K]>> }
+type Loose<S extends Shape> = Fields<S> & Record<PropertyKey, unknown>
+interface Failures { notObject: { value: unknown }, missingKey: { key: PropertyKey } }
+interface StrictFailures extends Failures { unexpectedKeys: { keys: readonly PropertyKey[], expectedKeys: readonly PropertyKey[] } }
+interface StrictContract extends ValidationContract, ArgumentsDependent {
+	params: [shape: Shape]
+	input: unknown
+	output: Fields<Extract<this['args'][0], Shape>>
+	failures: StrictFailures
+}
+interface LooseContract extends ValidationContract, ArgumentsDependent {
+	params: [shape: Shape]
+	input: unknown
+	output: Loose<Extract<this['args'][0], Shape>>
+	failures: Failures
+}
+// Inference-only probes. The real factories must execute owned validation children.
+const strictObject = defineValidationStepFactory('strictObject', { mode: 'sync' })
+	.description('Strict object')
+	.contract<StrictContract>()
+	.failureDocs({ notObject: { description: 'object' }, missingKey: { description: 'key' }, unexpectedKeys: { description: 'extras' } })
+	.implement(({ step }) => <const A extends StrictContract['params']>(..._args: A) => step<A>(({ value, fail }) => fail('notObject', { value })))
+	.build()
+const looseObject = defineValidationStepFactory('looseObject', { mode: 'sync' })
+	.description('Loose object')
+	.contract<LooseContract>()
+	.failureDocs({ notObject: { description: 'object' }, missingKey: { description: 'key' } })
+	.implement(({ step }) => <const A extends LooseContract['params']>(..._args: A) => step<A>(({ value, fail }) => fail('notObject', { value })))
+	.build()
+const v = createBuilder({ strictObject, looseObject, string })
+const strict = v.strictObject({ name: v.string() })
+const loose = v.looseObject({ name: v.string() })
+type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+type Check<T extends true> = T
+type _Strict = Check<Eq<Output<typeof strict>, { name: string }>>
+type _LooseKnown = Check<Eq<Output<typeof loose>['name'], string>>
+type _LooseExtra = Check<Eq<Output<typeof loose>['other'], unknown>>
+type _StrictCodes = Check<Eq<ErrorOf<typeof strict>[number]['cause']['code'], 'notObject' | 'missingKey' | 'unexpectedKeys'>>
+type _LooseCodes = Check<Eq<ErrorOf<typeof loose>[number]['cause']['code'], 'notObject' | 'missingKey'>>
+type _ChildCause = Cause<ReturnType<typeof string>>
+class Model {
+	name = 'a'
+	method() { return 1 }
+}
+const typed = v.input<Model>().looseObject({ name: v.string() })
+type _NoInheritedPromise = Check<Eq<Output<typeof typed>['method'], unknown>>
+// TS structural output does not express runtime rejection of unknown own keys.
+const extra = { name: 'a', other: 1 }
+const _structural: Output<typeof strict> = extra
+type _LegacyContextWouldOverpromise = Check<Eq<Omit<Model, 'name'>['method'], () => number>>
