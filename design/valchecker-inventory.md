@@ -41,7 +41,7 @@ LR1–LR3 migrate seven additional measurement units and revise the existing min
 
 | Legacy category / section | Count | Legacy Step names | Main migration concern |
 | --- | ---: | --- | --- |
-| formats/parsed | 8 | `isEmail`, `isEmoji`, `isIp`, `isIsoDate`, `isIsoDateTime`, `isIsoTime`, `isJwt`, `isUrl` | Parser invariants, grammar, dependency/security review. |
+| formats/parsed | 8 | `isEmail`, `isEmoji`, `isIp`, `isIsoDate`, `isIsoDateTime`, `isIsoTime`, `isJwt`, `isUrl` | Six migrated (PAF1–PAF3); isEmoji and isJwt remain for Unicode/token contract review. |
 | formats/pattern | 9 | `isBase64`, `isBase64Url`, `isCuid2`, `isHex`, `isHostname`, `isMac`, `isNanoid`, `isUlid`, `isUuid` | All migrated (PF1–PF3); canonical Base64, independent format profiles and typed original value. |
 | primitives/date | 3 | `date`, `isAfter`, `isBefore` | Valid Date boundary and strict comparison; invalid bounds need policy. |
 | primitives/equality-and-narrowing | 5 | `isDefined`, `isEqualTo`, `isNonNull`, `isNonNullish`, `isOneOf` | Input-dependent narrowing, literal unions, Object.is. |

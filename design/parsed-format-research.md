@@ -1,4 +1,4 @@
-# Parsed format refinements (PAF1–PAF3 candidate; not accepted)
+# Parsed format refinements (PAF1–PAF3; accepted 2026-12-11)
 
 Reference: Valchecker 38a7163, isIsoDate, isIsoTime, isIsoDateTime,
 isIp, isEmail and isUrl. These six independent sync dependent validation
@@ -103,7 +103,7 @@ compiled under TypeScript 6.0.3 strict, exactOptionalPropertyTypes and
 noUncheckedIndexedAccess. It verifies direct/fluent IP version inference
 (omitted, literal and dynamic tuple), URL dependent input/failure types
 through an existing normalized registered adapter, and negative contracts.
-No runtime semantics are claimed from the type-only dummy factories.
+No runtime semantics are claimed from the type-only dummy factories. The production differential runner is now test/parsed-format-differential.mjs (executed by pnpm test:parsed-format after build); it compares actual configured Steps with the same oracles and tests native and fallback URL paths against the constructor.
 The runtime probes verify candidate predicates, not production Steps or
 browser platform conformance. Configuration validation, fallback detection
 and missing platform behavior require production source/packed verification. No security or deliverability guarantee.

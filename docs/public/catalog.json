@@ -490,6 +490,22 @@
   {
     "domain": "validation",
     "group": "format",
+    "name": "email",
+    "mode": "sync",
+    "description": "ASCII mailbox text",
+    "ownFailures": {
+      "notEmail": {
+        "description": "Expected ascii mailbox text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<EmailContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
     "name": "hex",
     "mode": "sync",
     "description": "Hexadecimal digit text",
@@ -516,6 +532,70 @@
     },
     "signatures": [
       "(): DependentStep<HostnameContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "ip",
+    "mode": "sync",
+    "description": "IPv4 or IPv6 address text",
+    "ownFailures": {
+      "notIp": {
+        "description": "Expected IP address of configured version"
+      }
+    },
+    "signatures": [
+      "<const A extends [version?: 4 | 6 | undefined]>(...params: A): DependentStep<AtArgs<IpContract, A>, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "isoDate",
+    "mode": "sync",
+    "description": "Calendar date text",
+    "ownFailures": {
+      "notIsoDate": {
+        "description": "Expected calendar date text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<IsoDateContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "isoDateTime",
+    "mode": "sync",
+    "description": "Calendar date-time text",
+    "ownFailures": {
+      "notIsoDateTime": {
+        "description": "Expected calendar date-time text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<IsoDateTimeContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "isoTime",
+    "mode": "sync",
+    "description": "Clock time text",
+    "ownFailures": {
+      "notIsoTime": {
+        "description": "Expected clock time text"
+      }
+    },
+    "signatures": [
+      "(): DependentStep<IsoTimeContract, \"sync\">"
     ],
     "representativeChildRoles": []
   },
@@ -564,6 +644,22 @@
     },
     "signatures": [
       "(): DependentStep<UlidContract, \"sync\">"
+    ],
+    "representativeChildRoles": []
+  },
+  {
+    "domain": "validation",
+    "group": "format",
+    "name": "url",
+    "mode": "sync",
+    "description": "Parseable absolute URL with allowed protocol",
+    "ownFailures": {
+      "notUrl": {
+        "description": "Expected URL with allowed protocol"
+      }
+    },
+    "signatures": [
+      "(...protocols: string[]): DependentStep<UrlContract, \"sync\">"
     ],
     "representativeChildRoles": []
   },

@@ -186,12 +186,32 @@
             "link": "/reference/validation/format/cuid2"
           },
           {
+            "text": "email",
+            "link": "/reference/validation/format/email"
+          },
+          {
             "text": "hex",
             "link": "/reference/validation/format/hex"
           },
           {
             "text": "hostname",
             "link": "/reference/validation/format/hostname"
+          },
+          {
+            "text": "ip",
+            "link": "/reference/validation/format/ip"
+          },
+          {
+            "text": "isoDate",
+            "link": "/reference/validation/format/isoDate"
+          },
+          {
+            "text": "isoDateTime",
+            "link": "/reference/validation/format/isoDateTime"
+          },
+          {
+            "text": "isoTime",
+            "link": "/reference/validation/format/isoTime"
           },
           {
             "text": "mac",
@@ -204,6 +224,10 @@
           {
             "text": "ulid",
             "link": "/reference/validation/format/ulid"
+          },
+          {
+            "text": "url",
+            "link": "/reference/validation/format/url"
           },
           {
             "text": "uuid",

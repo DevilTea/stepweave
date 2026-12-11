@@ -1,0 +1,1 @@
+Practical ASCII dot-atom mailbox profile, local part 1–64 characters, total at most 254, ASCII hostname domain without root dot (single label allowed). No quoted local parts, domain literals, display names, SMTPUTF8, IDNA conversion or deliverability checks. Preserves the original string and its input type. Compose string() at an unknown-input boundary.

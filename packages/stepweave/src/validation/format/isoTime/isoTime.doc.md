@@ -1,0 +1,1 @@
+HH:MM:SS with optional decimal fraction using dot or comma. Accepts 24:00:00 with an optional all-zero fraction. No leap seconds or timezone suffix. Preserves the original string and its input type. Compose string() at an unknown-input boundary.
