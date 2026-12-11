@@ -18,12 +18,13 @@ output or from an operation name would silently discard validation semantics.
 import { templateLiteral, templatePart } from 'stepweave/validation'
 
 v.templateLiteral(['ID-', templatePart.number])
-// Output: \`ID-\${number}\`
+// Output: `ID-${number}`
 v.templateLiteral([templatePart.number, ['px', 'em', 'rem']])
-// Output: \`\${number}px\` | \`\${number}em\` | \`\${number}rem\`
+// Output: `${number}px` | `${number}em` | `${number}rem`
 v.templateLiteral([['a', 'b'], '-', [1, 2]])
 // Output: 'a-1' | 'a-2' | 'b-1' | 'b-2'
-v.input<'12px' | 'bad'>().templateLiteral([templatePart.number, 'px'])
+v.input<'12px' | 'bad'>()
+	.templateLiteral([templatePart.number, 'px'])
 // Output: '12px'
 ```
 
