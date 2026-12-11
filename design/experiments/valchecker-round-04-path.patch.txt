@@ -1,0 +1,8 @@
+diff --git a/packages/stepweave/src/validation-authoring.ts b/packages/stepweave/src/validation-authoring.ts
+index 404f993..a42ba30 100644
+--- a/packages/stepweave/src/validation-authoring.ts
++++ b/packages/stepweave/src/validation-authoring.ts
+@@ -10 +10,2 @@ export function prependPath<C>(key: PropertyKey, [first, ...rest]: Issues<C>): I
+-	return [{ ...first, path: [key, ...first.path] }, ...rest.map(i => ({ ...i, path: [key, ...i.path] }))]
++	const head = { ...first, path: [key, ...first.path] }
++	return rest.length === 0 ? [head] : [head, ...rest.map(i => ({ ...i, path: [key, ...i.path] }))]

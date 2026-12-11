@@ -16,7 +16,13 @@ const wide=()=>b.object(Object.fromEntries(Array.from({length:100},(_,i)=>['f'+i
 const wideInput=i=>Object.fromEntries(Array.from({length:100},(_,k)=>['f'+k,'value'+i+k]))
 const flatExpected=i=>Object.fromEntries(Object.entries(flatInput(i)).filter(([k])=>k!=='extra'))
 const shape=()=>Object.fromEntries(Array.from({length:10},(_,i)=>['f'+i,policies.string()]))
+const array16=()=>b.array(b.string(),'collect-all')
+const array16Input=i=>Array.from({length:16},(_,j)=>'value'+i+j)
 const scenarios=[
+ ['flat-one-failure',flat,i=>({...flatInput(i),f9:1}),()=>null,1],
+ ['array16-success',array16,array16Input,array16Input,0],
+ ['array16-one-failure',array16,i=>array16Input(i).map((s,j)=>j===15?i:s),()=>null,1],
+ ['array16-many-failure',array16,i=>array16Input(i).map((s,j)=>j%4===0?i:s),()=>null,4],
  ['first-flat',flat,flatInput,flatExpected,0],
  ['first-wide',wide,wideInput,wideInput,0],
  ['flat-read',flat,flatInput,flatExpected,0],
