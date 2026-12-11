@@ -27,6 +27,7 @@ Valchecker is the legacy behavioral reference, not a dependency. Research baseli
 - VL1–VL3 replace boolean-only mapping with finite primitive lookup and contextual output inference.
 - TL1–TL3 migrate templateLiteral with explicit lexical descriptors, flat TypeScript expansion, immutable grammar and compiler differential checks.
 - OP1–OP3 migrate strictObject and looseObject, sharing declared-field traversal with object and defining all-own-key rejection and shallow value preservation.
+- VT1–VT3 migrate variant with primitive tag dispatch, contextual output inference and explicit branch provenance. Reuse lookup’s private primitive index.
 - Standalone Workspace, generated reference and catalog, verified example/packed consumer workflow.
 - Dependency configuration preserves minimum release age, trust no-downgrade and inherited resolutions; initial fresh resolution was blocked by a docsearch trust downgrade. Do not relax the policy.
 

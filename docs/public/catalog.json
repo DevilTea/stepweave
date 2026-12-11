@@ -1106,6 +1106,31 @@
   },
   {
     "domain": "validation",
+    "group": "structures",
+    "name": "variant",
+    "mode": "sync",
+    "description": "Select a branch by an own primitive discriminator.",
+    "ownFailures": {
+      "notObject": {
+        "description": "Expected a non-array object"
+      },
+      "missingKey": {
+        "description": "Missing own discriminator property"
+      },
+      "invalidDiscriminator": {
+        "description": "No configured tag matches the discriminator"
+      }
+    },
+    "signatures": [
+      "<const A extends [discriminator: PropertyKey, first: Row, ...rest: Row[]]>(...params: A): DependentStep<AtArgs<VariantContract, A>, \"sync\">"
+    ],
+    "representativeChildRoles": [
+      "0",
+      "1"
+    ]
+  },
+  {
+    "domain": "validation",
     "group": "text",
     "name": "endsWith",
     "mode": "sync",

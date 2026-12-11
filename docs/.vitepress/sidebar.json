@@ -341,6 +341,10 @@
           {
             "text": "union",
             "link": "/reference/validation/structures/union"
+          },
+          {
+            "text": "variant",
+            "link": "/reference/validation/structures/variant"
           }
         ]
       },

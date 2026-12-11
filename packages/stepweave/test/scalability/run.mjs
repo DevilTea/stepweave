@@ -12,7 +12,7 @@ const compiler = require.resolve('typescript/bin/tsc')
 const compilerVersion = JSON.parse(readFileSync(require.resolve('typescript/package.json'), 'utf8')).version
 const prelude = `
 import {createBuilder,defineStepFactory,type Output} from 'stepweave'
-import {string,minLength,length,literal,object,array,union,tuple,number,record,oneOf,lookup,templateLiteral,templatePart,strictObject,looseObject} from 'stepweave/validation'
+import {string,minLength,length,literal,object,array,union,tuple,number,record,oneOf,lookup,templateLiteral,templatePart,strictObject,looseObject,variant} from 'stepweave/validation'
 import {trim} from 'stepweave/steps'
 type Eq<A,B>=(<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2)?true:false
 type Check<T extends true>=T
@@ -99,6 +99,15 @@ cases.set('strict-object-200', `const p=strictObject({${repeat(width, i => `k${i
 cases.set('loose-object-200', `const p=looseObject({${repeat(width, i => `k${i}:literal(${i})`)
 	.join(',')}})\ntype Assert=Check<Eq<Output<typeof p>,{${repeat(width, i => `k${i}:${i}`)
 	.join(';')}} & Record<PropertyKey,unknown>>>`)
+const variantRows = repeat(width, i => `[${i},v.object({kind:v.literal(${i})})]`)
+	.join(',')
+cases.set('variant-root-200', `const v=createBuilder({variant,object,literal})
+const p=v.variant('kind',${variantRows})
+type Assert=Check<Eq<Output<typeof p>['kind'],${repeat(width, i => i)
+	.join('|')}>>`)
+cases.set('variant-context-200', `const v=createBuilder({variant,object,literal})
+const p=v.input<{kind:199}>().variant('kind',${variantRows})
+type Assert=Check<Eq<Output<typeof p>,{kind:199}>>`)
 const metrics = []
 function metric(output, name, suffix = '') {
 	const match = output.match(new RegExp(`^${name}:\\s+([\\d.]+)${suffix}\\s*$`, 'm'))

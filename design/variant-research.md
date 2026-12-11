@@ -1,4 +1,4 @@
-# Discriminator-directed branch selection (VT1–VT3 candidate; not accepted)
+# Discriminator-directed branch selection (VT1–VT3 accepted 2026-12-11)
 
 Reference: Valchecker 38a7163 variant. Legacy takes an object with discriminator
 and variants (an object property-key map), reads the own discriminator,
@@ -7,7 +7,7 @@ the selected schema. Legacy does not require the selected schema to return
 an object or retain the discriminator. Stepweave lookup already supports
 Object.is primitive equality via a Map index with a private negative-zero token.
 
-## Candidate
+## Accepted contract
 
 ```ts
 const event = v.variant(

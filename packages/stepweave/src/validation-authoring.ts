@@ -1,8 +1,9 @@
 import type { ArgumentsDependent, AtArgs, Bound, BuildArgs, Children, CompleteAuthor, Configured, Dependent, Docs, ErrorOf, EvidenceOption, Failures, Generic, ImplementationFactory, Mode, Own, RegisteredFactory, Run, Spec, Step } from './internal/core'
+import type { Primitive } from './validation/primitives/shared'
 import { defineStepFactory } from './internal/core'
 
 export type NonEmpty<T> = readonly [T, ...T[]]
-export interface Issue<C> { readonly path: readonly PropertyKey[], readonly cause: C, readonly provenance?: readonly ({ readonly kind: 'union', readonly branchIndex: number } | { readonly kind: 'record-key' } | { readonly kind: 'tuple-spread', readonly startIndex: number, readonly endIndexExclusive: number })[] }
+export interface Issue<C> { readonly path: readonly PropertyKey[], readonly cause: C, readonly provenance?: readonly ({ readonly kind: 'union', readonly branchIndex: number } | { readonly kind: 'variant', readonly discriminator: string | symbol, readonly discriminatorValue: Primitive, readonly branchIndex: number } | { readonly kind: 'record-key' } | { readonly kind: 'tuple-spread', readonly startIndex: number, readonly endIndexExclusive: number })[] }
 export type Issues<C> = NonEmpty<Issue<C>>
 export const issue = <C>(cause: C): Issues<C> => [{ path: [], cause }]
 export function prependPath<C>(key: PropertyKey, [first, ...rest]: Issues<C>): Issues<C> {

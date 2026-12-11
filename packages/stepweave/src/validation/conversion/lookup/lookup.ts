@@ -3,6 +3,7 @@ import type { ValidationContract } from '../../../validation-authoring'
 import type { Primitive } from '../../primitives/shared'
 import { factoryMode, getOperationIdentity, registerOperationFactory } from '../../../internal/core'
 import { defineValidationStepFactory } from '../../../validation-authoring'
+import { createPrimitiveIndex } from '../../primitives/primitive-index'
 import { requirePrimitive } from '../../primitives/shared'
 
 type Pair = readonly [Primitive, Primitive]
@@ -21,19 +22,12 @@ const normalizedLookup = /* @__PURE__ */ defineValidationStepFactory('lookup', {
 	.failureDocs({ unmappedValue: { description: 'No configured key matches the input' } })
 	.dependent()
 	.implement(({ step }) => <const A extends LookupContract['params']>(...args: A) => {
-		// Map uses SameValueZero; isolate negative zero to retain Object.is semantics.
-		const negativeZero = Symbol('lookup negative zero')
-		const keyFor = (value: unknown) => Object.is(value, -0) ? negativeZero : value
-		const index = new Map<unknown, Pair>()
-		for (const row of args) {
-			const key = keyFor(row[0])
-			if (index.has(key))
-				throw new TypeError('Duplicate lookup key')
-			index.set(key, row)
-		}
+		const index = createPrimitiveIndex<Pair>('Duplicate lookup key')
+		for (const row of args)
+			index.add(row[0], row)
 		const expectedValues = Object.freeze(args.map(row => row[0])) as readonly Key<A[number]>[]
 		return step<A>(({ value, success, fail }) => {
-			const row = index.get(keyFor(value))
+			const row = index.get(value)
 			return row === undefined ? fail('unmappedValue', { value, expectedValues }) : success(row[1] as Parameters<typeof success>[0])
 		})
 	})

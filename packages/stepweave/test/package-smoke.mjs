@@ -82,7 +82,7 @@ try {
 	}
 	compile(...snippets)
 	// Contextual inference uses stricter consumer options to discriminate sparse array types.
-	for (const name of ['collection-evidence', 'custom-evidence', 'native-collections', 'fluent-only', 'argument-contract', 'text-transform', 'date-validation', 'instance-validation', 'json-validation', 'primitive-conversion', 'value-lookup', 'template-literal', 'object-policy']) {
+	for (const name of ['collection-evidence', 'custom-evidence', 'native-collections', 'fluent-only', 'argument-contract', 'text-transform', 'date-validation', 'instance-validation', 'json-validation', 'primitive-conversion', 'value-lookup', 'template-literal', 'object-policy', 'variant']) {
 		const file = `${name}.mts`
 		copyFileSync(join(directory, 'test/consumers', file), join(work, file))
 		if (!runtimeOnly)
@@ -518,6 +518,12 @@ await assert.rejects(import('stepweave/internal/core'),{code:'ERR_PACKAGE_PATH_N
 		const looseBundle = await bundle('loose-object-bundle.mjs', 'import {looseObject,string} from \'stepweave/validation\'; export const step=looseObject({name:string()})')
 		assert.match(looseBundle, /preserve undeclared own values/)
 		assert.doesNotMatch(looseBundle, /unexpectedKeys|reject undeclared own keys/)
+		const variantBundle = await bundle('variant-bundle.mjs', 'import {variant,literal} from \'stepweave/validation\'; export const step=variant(\'kind\',[\'a\',literal(\'a\')])')
+		assert.match(variantBundle, /invalidDiscriminator/)
+		assert.doesNotMatch(variantBundle, /unmappedValue/)
+		const variantLookupBundle = await bundle('variant-lookup-bundle.mjs', 'import {lookup} from \'stepweave/validation\'; export const step=lookup([1,2])')
+		assert.match(variantLookupBundle, /unmappedValue/)
+		assert.doesNotMatch(variantLookupBundle, /invalidDiscriminator/)
 		const registryBundle = await bundle('registry-bundle.mjs', 'import {createBuilder} from \'stepweave\'; import {string} from \'stepweave/validation\'; export const p=createBuilder({string}).input().string()')
 		assert.match(registryBundle, /notText/)
 		assert.doesNotMatch(registryBundle, /notArray|notLiteral|notNumber|notBigint|notBoolean|notSymbol|neverAccepted|notAtLeast|notAtMost|notGreaterThan|notLessThan|notFinite|notInteger|notSafeInteger|notNaN|notMultipleOf|notIncludes|notHas|notStartsWith|notEndsWith|notMatches|Pattern matching|Accept any value/)
