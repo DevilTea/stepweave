@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict'
+import { performance } from 'node:perf_hooks'
+const [impl, scenario] = process.argv.slice(2)
+let e
+if(impl==='stepweave'){
+ const {createBuilder}=await import('stepweave')
+ const {string,array,object,minLength}=await import('stepweave/validation')
+ const {trim}=await import('stepweave/steps')
+ const b=createBuilder({string,array,object,minLength,trim})
+ e={s:()=>b.string(),t:()=>b.string().trim().minLength(3),a:s=>b.array(s,'collect-all'),o:s=>b.object(s,'collect-all'),run:s=>x=>s.execute(x),ok:r=>r.ok,value:r=>r.value,issues:r=>r.error}
+}else if(impl==='valchecker'){
+ const {createValchecker,string,array,object,toTrimmed,isLengthAtLeast}=await import('__VALCHECKER_ROOT__/packages/valchecker/dist/index.mjs')
+ const b=createValchecker({steps:[string,array,object,toTrimmed,isLengthAtLeast]})
+ e={s:()=>b.string(),t:()=>b.string().toTrimmed().isLengthAtLeast(3),a:s=>b.array(s,{collectAllIssues:true}),o:s=>b.object(s,{collectAllIssues:true}),run:s=>x=>s.execute(x),ok:r=>!('issues' in r),value:r=>r.value,issues:r=>r.issues}
+}else throw Error(impl)
+const flat = e=>e.o(Object.fromEntries(Array.from({length:10},(_,i)=>['f'+i,e.s()])))
+const nested=e=>e.o({name:e.t(),items:e.a(e.o({id:e.s(),label:e.t()}))})
+const flatInput=i=>Object.fromEntries([...Array.from({length:10},(_,k)=>['f'+k,'val'+i+k]),['extra',1]])
+const nestedInput=i=>({name:' name'+i+' ',extra:1,items:[{id:'one',label:' abc ',extra:1},{id:'two',label:' def '}]})
+const scenarios = [
+ ['string',e=>e.s(),i=>'value'+i,i=>'value'+i,0],
+ ['string-failure',e=>e.s(),i=>i,()=>null,1],
+ ['trim-min',e=>e.t(),i=>' abc'+i+' ',i=>'abc'+i,0],
+ ['trim-min-failure',e=>e.t(),i=>i%2?' x ':' y ',()=>null,1],
+ ['flat-10',flat,flatInput,i=>Object.fromEntries(Object.entries(flatInput(i)).filter(([k])=>k!=='extra')),0],
+ ['flat-10-failure',flat,i=>({...flatInput(i),f0:1,f9:null}),()=>null,2],
+ ['nested-array',nested,nestedInput,i=>({name:'name'+i,items:[{id:'one',label:'abc'},{id:'two',label:'def'}]}),0],
+ ['nested-array-failure',nested,i=>({...nestedInput(i),items:[{id:1,label:' x '},{id:'two',label:' def '}]}),()=>null,2],
+]
+const [,make,input,expected,issueCount]=scenarios.find(c=>c[0]===scenario)
+const inputs=Array.from({length:64},(_,i)=>input(i)), run=e.run(make(e))
+for(let i=0;i<inputs.length;i++){
+ const r=run(inputs[i]);assert.equal(e.ok(r),!issueCount)
+ if(issueCount)assert.equal(e.issues(r).length,issueCount)
+ else assert.deepEqual(e.value(r),expected(i))
+}
+let sink=0
+const escape=process.env.ESCAPE_RESULTS==='1',retained=new Array(256)
+function sample(ms){const st=performance.now();let n=0;do{for(let j=0;j<128;j++){const r=run(inputs[(n+j)&63]);if(escape)retained[(n+j)&255]=r;const value=issueCount?e.issues(r):e.value(r);sink^=issueCount||typeof value==='string'?value.length:Object.keys(value).length}n+=128}while(performance.now()-st<ms);return (performance.now()-st)*1e6/n}
+sample(200)
+const samples=Array.from({length:5},()=>sample(120))
+console.log(JSON.stringify({impl,scenario,ns:Math.round([...samples].sort((a,b)=>a-b)[2]),samples,sink,retained:escape?retained.filter(r=>e.ok(r)===!issueCount).length:0}))

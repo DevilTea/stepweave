@@ -1,0 +1,24 @@
+{
+	"samples": 7640,
+	"counts": {
+		"(anonymous) src-WxRFLu2D.mjs 205": 2696,
+		"writeObjectField validation.mjs 1323": 2107,
+		"visitIndexed validation.mjs 1069": 1011,
+		"validateDeclaredFields validation.mjs 1331": 299,
+		"run src-WxRFLu2D.mjs 203": 279,
+		"(garbage collector)  0": 272,
+		"verifyResult src-WxRFLu2D.mjs 108": 222,
+		"(anonymous) validation.mjs 1333": 186,
+		"execute src-WxRFLu2D.mjs 436": 168,
+		"requireExecutionReference src-WxRFLu2D.mjs 49": 125,
+		"run profile.mjs 11": 95,
+		"(program)  0": 69,
+		"(anonymous) validation.mjs 898": 62,
+		"execute src-WxRFLu2D.mjs 117": 41,
+		"execute validation.mjs 1432": 35,
+		"(anonymous) src-WxRFLu2D.mjs 226": 25,
+		"success src-WxRFLu2D.mjs 54": 2,
+		"(anonymous) profile.mjs 0": 1,
+		"run src-WxRFLu2D.mjs 267": 1
+	}
+}

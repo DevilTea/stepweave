@@ -53,3 +53,5 @@ Zod 4.6 provides an explicit compile API using generated code and documents
 interpreter fallback on failed inputs; refinements or transforms can run twice.
 Stepweave cannot silently duplicate observable effects to reconstruct failures.
 See https://zod.dev/compilation .
+
+Follow-up: [Valchecker performance retrospective](valchecker-performance-retrospective.md) compares the legacy implementation and its independent-process benchmark methodology.
