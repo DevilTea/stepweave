@@ -84,10 +84,12 @@ See experiments/object-profile-summary.json and object-profile-probe.mjs.txt.
 The source builds closures, context, and a frozen child handle record on
 each executed Step, including empty children. Prioritize:
 
-1. Isolate a non-codegen leaf/sync/own wrapper and a short pipeline plan,
-   avoiding per-call child handle setup when no children are present.
-   Keep fresh observable context where needed, verify malformed Results,
-   failure codes, reentry, exceptions, channels and recursive bindings.
+1. Isolate non-codegen synchronous success-channel leaf wrappers and a short
+   pipeline plan, avoiding per-call child handle setup when no children are
+   present. Cover both own and project policies: validation leaves such as
+   string use project, whose execution-local failure provenance must remain
+   enforced. Keep fresh observable context where needed; verify malformed
+   Results, failure codes, reentry, exceptions, channels and recursive bindings.
 2. Direct structural traversal plus safe data-property materialization;
    measure separately and in combination to avoid misattribution.
    Keep own-key, shape snapshot, failure ordering and getter contracts.
