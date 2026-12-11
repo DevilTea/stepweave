@@ -931,6 +931,25 @@
   {
     "domain": "validation",
     "group": "structures",
+    "name": "intersection",
+    "mode": "sync",
+    "description": "Validate every independent branch and merge compatible outputs.",
+    "ownFailures": {
+      "conflictingOutputs": {
+        "description": "Branch outputs cannot be merged without a value, prototype or graph conflict"
+      }
+    },
+    "signatures": [
+      "<const A extends [branches: Branches$1, policy?: Policy | undefined]>(...params: A): Step<unknown, BranchOutput$1<Extract<(readonly unknown[] & A)[0], Branches$1>, unknown>, Issues<Causes<AtArgs<IntersectionContract, A>>>, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": [
+      "0",
+      "1"
+    ]
+  },
+  {
+    "domain": "validation",
+    "group": "structures",
     "name": "looseObject",
     "mode": "sync",
     "description": "Validate declared own properties and preserve undeclared own values.",

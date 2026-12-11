@@ -311,6 +311,10 @@
             "link": "/reference/validation/structures/array"
           },
           {
+            "text": "intersection",
+            "link": "/reference/validation/structures/intersection"
+          },
+          {
             "text": "looseObject",
             "link": "/reference/validation/structures/looseObject"
           },

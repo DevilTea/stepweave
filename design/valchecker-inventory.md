@@ -52,7 +52,7 @@ LR1–LR3 migrate seven additional measurement units and revise the existing min
 | primitives/numeric | 9 | `isAtLeast`, `isAtMost`, `isFinite`, `isGreaterThan`, `isInteger`, `isLessThan`, `isMultipleOf`, `isNaN`, `isSafeInteger` | Preserve current input type; number/bigint compatibility, NaN and tolerance. |
 | primitives/template-literal | 1 | `templateLiteral` | TypeScript template checker semantics and runtime matching. |
 | structures/collections | 4 | `map`, `record`, `set`, `tuple` | Traversal, uniqueness, missing positions, record key domains; sync/async. |
-| structures/composition | 2 | `intersection`, `variant` | variant migrated (VT1–VT3); intersection merge and conflicts pending. |
+| structures/composition | 2 | `intersection`, `variant` | Both migrated (VT1–VT3, IT1–IT3). |
 | structures/instances | 3 | `blob`, `file`, `instance` | Feature-detected globals and constructor checks. |
 | structures/media-type | 1 | `isMimeType` | MIME matching and wildcard policy. |
 | structures/objects | 2 | `looseObject`, `strictObject` | Own-key traversal; unknown property policy and data path. |

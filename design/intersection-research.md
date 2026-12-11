@@ -1,11 +1,11 @@
-# Intersection of independent branch outputs (IT1–IT3 candidate; not accepted)
+# Intersection of independent branch outputs (IT1–IT3 accepted 2026-12-11)
 
 Reference: Valchecker 38a7163 intersection, including its graph compatibility
 and merge implementation. The two major differences from sequential Pipeline
 composition are that each child receives the original input, and each child
 can independently transform that input.
 
-## Proposed contract
+## Accepted contract
 
 ```ts
 const profile = v.intersection([
@@ -99,3 +99,7 @@ merge array positions: tuple and array validation already have independent
 contracts. Graph merging is also not TypeScript object spread (which is
 right-biased), nor a JSON Schema allOf implementation (which describes
 validation rather than arbitrary transformations).
+
+## Production integration
+
+IT1–IT3 are implemented as a sync validation factory, with private iterative graph merge, linked conflict paths, path compression and released merged-group storage. Branch memberships are collected before solving constraints; the first direct atomic collision identifies its field origins, while a graph or plain-prototype conflict identifies the involved membership sets. Root mismatch is detected before observing fields; child failures never trigger merging. The implementation preserves separate union and intersection provenance variants. Tests include 12,000 nested levels, seeded overlapping field projections and generated cyclic graph topologies, packed consumer contracts and 200 branch public type inference.
