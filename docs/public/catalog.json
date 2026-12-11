@@ -98,6 +98,19 @@
   },
   {
     "domain": "steps",
+    "group": "composition",
+    "name": "recursive",
+    "mode": "sync",
+    "description": "Bind a synchronous recursive pipeline",
+    "signatures": [
+      "<O = typeof _missingContract, E = typeof _missingContract, I = unknown>(build: ContractBuild<I, O, E>): Step<I, O, E, \"sync\", unknown, unknown>"
+    ],
+    "representativeChildRoles": [
+      "body"
+    ]
+  },
+  {
+    "domain": "steps",
     "group": "conversion",
     "name": "toBoolean",
     "mode": "sync",

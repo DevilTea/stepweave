@@ -1,6 +1,6 @@
-# Recursive pipeline reference research (RR1–RR4; candidates)
+# Recursive pipeline reference research (RR1–RR4; accepted 2026-12-11)
 
-CM4 authorizes research, not an API. General Core must remain domain-independent.
+Historical prototype research for CM4; RR1–RR4 subsequently accepted. General Core must remain domain-independent.
 The prototype uses only existing exported factories against built declarations;
 no production Core changes or new public API.
 
@@ -108,7 +108,7 @@ repeated alias, 64-depth valid tree, cycle rejection, cleanup, finite
 graph projection, never-error counterexample, shared async stack race.
 Not verified: production ownership enforcement, actual JSON Schema/JIT,
 browser, async context propagation, mutual recursion, stack safety,
-portable serialization of all params. No implementation claim.
+portable serialization of all params. No implementation claim for the prototype. See production follow-up below.
 
 ### Context protocol follow-up
 
@@ -127,3 +127,22 @@ support async later; the sync-only prototype is deliberately not evidence
 of that capability. An immutable ancestry chain costs O(depth) per active
 membership check; a persistent indexed structure may be considered if
 measured workloads justify it. Do not ship ambient global async context.
+
+## Production follow-up
+
+The accepted registered factory is recursive<O, E, I = unknown> under
+stepweave/steps; Fluent supplies contextual input. Type-only missing-contract
+defaults and NoInfer prevent accidental omission of the two feedback types.
+Both direct configured Steps and Pipelines can be returned from the callback.
+The reference identity is a symbol in frozen Definition metadata rather than
+a parameter. Free-reference ownership propagates bottom-up through configured
+children and use wrappers. Escaped free graphs are rejected both at configuration
+and execution, including paths where the reference would not be reached.
+
+The implementation replaces the prototype's ambient execution stack with
+private context passing through framework handles and pipeline runners. A
+WeakSet identifies live contexts; each binding invocation has its own active
+input Set. Configuration uses a synchronous lexical scope restored in finally,
+not a global execution context. The nonrecursive path allocates no context.
+The current scope still rejects async free graphs and cross-binding free
+references; independent closed bindings are supported.

@@ -1,6 +1,8 @@
 import type { AcceptedArgs, AdvanceBoundary, AdvanceFact, AdvanceOutput, AdvanceState, AppendBoundary, ArgMeta, ArgumentsDependent, At, AtArgs, AutoMeta, BoundaryOf, CaseStep, Channel, ComposedEvidence, Configured, Definition, Dependent, DependentStep, EmptyBoundary, EvidenceCarrier, EvidenceOf, FactOf, FactoryMeta, FinalError, FluentMeta, inputBoundary, InputOf, Mode, NextEvidence, PipelineDefinition, RawStep, RecoveryStep, Result, Spec, StartBoundary, Step, stepEvidence, TerminalOf } from './core'
+import type { ExecutionContext } from './references'
 import { factoryMode, getOperationIdentity, getRuntime, isOwnedPipeline, rememberPipeline, rememberRuntime, requireOwnedStep, success, verifyResult } from './core'
 import * as helpers from './inline'
+import { initializeReferences, requireExecutionReference } from './references'
 
 type Completion<M extends Mode, T> = M extends 'sync' ? T : Promise<T>
 interface AnyStep { readonly channel: 'success' | 'failure' | 'result', readonly mode: Mode, readonly definition: Definition, readonly run: (r: Result<any, any>) => Result<any, any> | Promise<Result<any, any>> }
@@ -44,23 +46,28 @@ function makePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]): Pipel
 			throw new TypeError('async in sync')
 	}
 	const definition: PipelineDefinition = Object.freeze({ kind: 'pipeline', mode, steps: Object.freeze(snapshot.map(s => s.definition)) })
+	initializeReferences(definition)
 	const runs = Object.freeze(definition.steps.map(d => getRuntime(d)!))
-	const execute = (input: unknown) => {
+	const execute = (input: unknown, context?: ExecutionContext) => {
+		requireExecutionReference(definition, context)
 		if (mode === 'async') {
 			return (async () => {
 				let r: Result<any, any> = success(input)
-				for (const run of runs)r = verifyResult(await run(r))
+				for (const run of runs)r = verifyResult(await run(r, context))
 				return r
 			})()
 		}
 		let r: Result<any, any> = success(input)
 		for (const run of runs) {
-			r = verifyResult(run(r))
+			r = verifyResult(run(r, context))
 		}
 		return r
 	}
 	const boundary = summarizeBoundary(definition.steps)
-	const asStep = () => rememberRuntime(Object.freeze({ mode, channel: 'success', definition: Object.freeze({ ...(definition.steps.at(-1)?.evidence === undefined ? {} : { evidence: definition.steps.at(-1)!.evidence }), boundary, operation: 'use', mode, channel: 'success' as const, retainFailure: false, failureInventory: 'declared' as const, failures: Object.freeze([]), failurePolicy: 'forward' as const, params: Object.freeze([]), children: Object.freeze([Object.freeze({ role: 'pipeline', definition })]) }), run: (r: Result<unknown, unknown>) => mode === 'async' ? (async () => r.ok ? await execute(r.value) : r)() : r.ok ? execute(r.value) : r }), nestedPipelineOperation) as unknown as Step<any, any, any, M>
+	const asStep = () => rememberRuntime(Object.freeze({ mode, channel: 'success', definition: Object.freeze({ ...(definition.steps.at(-1)?.evidence === undefined ? {} : { evidence: definition.steps.at(-1)!.evidence }), boundary, operation: 'use', mode, channel: 'success' as const, retainFailure: false, failureInventory: 'declared' as const, failures: Object.freeze([]), failurePolicy: 'forward' as const, params: Object.freeze([]), children: Object.freeze([Object.freeze({ role: 'pipeline', definition })]) }), run: (r: Result<unknown, unknown>, context?: ExecutionContext) => {
+		requireExecutionReference(definition, context)
+		return mode === 'async' ? (async () => r.ok ? await execute(r.value, context) : r)() : r.ok ? execute(r.value, context) : r
+	} }), nestedPipelineOperation) as unknown as Step<any, any, any, M>
 	return rememberPipeline(Object.freeze({ mode, definition, execute, asStep })) as Pipeline<any, any, any, M>
 }
 type FoldBoundary<S extends readonly AnyStep[], B = EmptyBoundary> = S extends readonly [infer H extends AnyStep, ...infer T extends AnyStep[]] ? FoldBoundary<T, AdvanceBoundary<B, H>> : B

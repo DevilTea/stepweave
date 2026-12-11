@@ -35,7 +35,7 @@ LR1–LR3 migrate seven additional measurement units and revise the existing min
 | `any` | explicit input<any>() or transform<any>(value => value); no named Step (CM3) |
 | `unknown` | `input<unknown>()` vs an explicit identity Step |
 | `as` | explicit transform(value => value as T); no named Step (CM3) |
-| `generic` | lazy / recursive schemas; ownership, recursion and explicit execution mode require design |
+| `generic` | recursive (RR1–RR4: explicit sync lexical binding; not runtime lazy construction) |
 
 ## Remaining built-in candidates (98)
 
