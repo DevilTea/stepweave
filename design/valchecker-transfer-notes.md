@@ -445,6 +445,143 @@ Warm flat and nested success were 1,742 and 2,509 ns versus Valchecker
 532 and 593 ns. These results still show large interpreter construction
 and execution gaps; continue non-JIT experiments.
 
+### Rounds 7–8: configured-Step ownership and child normalization
+
+Status: both candidates rejected. The first changes only local factory-frame
+ownership, keeping the first Step identity and allocating an extra WeakSet
+only for additional Steps. The second changes only the child snapshot: it
+reuses the snapshot's own-key order and skips normalization of an empty
+private map, without sharing public Definition children or execution
+handles. Both preserve arbitrary custom factory behavior and lexical
+reference checks. The second candidate follows Valchecker's setup-time
+key enumeration and child snapshot precedent; Stepweave's stronger
+public metadata and ownership boundaries remain intact.
+
+[Preflight profiles and the first Round 7 observation](valchecker-step-construction-preflight.md)
+identify the tested factors. The first temporary artifacts were lost; both
+original Round 6 and Round 7 tarballs were rebuilt byte-identically. An
+independent three-variant ablation measured four rotated isolated batches
+of each of 12 construction and 11 execution scenarios (276 cells). These
+are mean process medians in ns/op; positive deltas mean more time.
+
+| Construction | Round 6 | Round 7 | Delta | Round 8 | Delta |
+|---|---:|---:|---:|---:|---:|
+| Direct string | 3200.1 | 3574.8 | +11.7% | 3465.3 | +8.3% |
+| Direct number | 3272.9 | 3774.1 | +15.3% | 3463.1 | +5.8% |
+| Multiple Steps | 10043.4 | 10121.6 | +0.8% | 8165.7 | -18.7% |
+| Fluent string | 4914.6 | 4953.2 | +0.8% | 4837.9 | -1.6% |
+| Direct flat Object | 46292.5 | 48546.1 | +4.9% | 43627.5 | -5.8% |
+| Fluent flat Object | 118655.0 | 117383.4 | -1.1% | 122536.7 | +3.3% |
+| Cached shape | 33500.9 | 31658.2 | -5.5% | 33072.0 | -1.3% |
+| Construct text (alternate) | 15650.8 | 16261.3 | +3.9% | 15074.0 | -3.7% |
+| Construct flat (alternate) | 124092.0 | 116277.0 | -6.3% | 117671.8 | -5.2% |
+
+Round 7's direct primitive regression reproduced the original result;
+its earlier fluent gain did not reproduce. Round 8 improves the multiple
+Step custom fixture and direct flat composition but direct string
+regressed in all four pairs; root-flat also regressed in all four pairs.
+The alternate flat construction fixture improved, so a broad structural
+gain cannot be attributed confidently to either change. The warm runtime
+controls varied approximately -3.8% to +3.8%. First execution controls
+were noisy; Round 8 first-wide averaged +20.8%, not a causal proof.
+Neither reduces the central costs reliably enough to adopt. Avoid
+combining the rejected factors with later experiments.
+
+Four regression tests remain: arbitrary current-frame Step identity,
+reentrant getter/throw/stale rejection, own enumerable child key order
+and getter snapshot, and fresh frozen public empty metadata and handles.
+The exact candidate source and all re-run samples are retained:
+[Round 7 patch](experiments/valchecker-round-07-frame-candidate.patch.txt),
+[Round 8 patch](experiments/valchecker-round-08-children-candidate.patch.txt),
+[three-variant ablation](experiments/valchecker-round-07-08-configured-step-ablation.json).
+Reproduce from Round 6 using the two patches separately (both use
+unified-zero context), build and extract root/frame/children dist, then
+use the updated construction probe and existing execution cell/runner.
+The report includes every cell and the three exact tarball hashes.
+No six-adapter rerun is needed for the rejected runtime patches: the
+retained runtime is unchanged.
+
+### Round 9: fixed-shape Definition construction
+
+Status: retained candidate; full local check and six-adapter verification passed.
+Valchecker's runtime instance initializes the fixed fields in a predictable
+shape. Stepweave must retain optional own keys rather than unconditionally
+adding undefined fields. For Definitions without evidence, dependent
+metadata or cases, a fixed literal avoids constructing metadata through
+conditional spreads. The optional path preserves its exact public order,
+presence, own property descriptors, evidence getter count and freeze
+semantics. Each Definition, params and children snapshot remains fresh
+and frozen; no runtime association or verification is bypassed.
+
+The first four rotated paired batches (96 construction and 88 execution
+cells) showed multi-Step factory -47.0%, fluent string -15.7%, fluent flat
+-16.4%, direct string -8.3% and direct number -21.2% construction time.
+Direct-flat was +13.1%; samples exhibited large GC-sensitive timing
+variation. Established-schema execution varied from -6.4% (string
+success) to +4.2% (string failure), and nested success +1.0%. No changes
+to the execution algorithm were introduced. First-wide -41.1% is noisy
+and is not an attributed runtime gain. An alternate trim/min and flat
+construction fixture improved -12.2% and -12.8% in all four pairs.
+
+An independently repeated, longer construction experiment (500 ms warmup,
+five 150 ms samples, 4 rotated process pairs, 64 cells) measured:
+
+| Scenario | Round 6 ns | Candidate ns | Change |
+|---|---:|---:|---:|
+| step-string | 3718.5 | 2374.8 | -36.1% |
+| step-number | 3507.0 | 2520.4 | -28.1% |
+| multiple-steps | 8565.2 | 5371.6 | -37.3% |
+| root-string | 5223.7 | 3858.6 | -26.1% |
+| direct-flat-steps | 42379.4 | 37524.7 | -11.5% |
+| root-flat | 99168.0 | 76856.9 | -22.5% |
+| root-flat-cached-shape | 25526.3 | 25220.9 | -1.2% |
+| root-use-cached | 973.8 | 965.1 | -0.9% |
+
+Direct string, number, multi-Step and fluent flat improved in all four
+longer pairs. The direct-flat construction result remains mixed (one
+longer pair +23.1%, three -15.1% to -32.8%), so monitor this workload.
+The root-string longer run also had one +6.3% pair; its short run
+improved in all four. The cached-shape and cached-Step controls were
+near parity in the longer run. These are paired observations on one
+host, not universal speedup guarantees.
+
+The measured artifact SHA-256 is
+`d712c59ee4156b2a800027aa816fc6f141fff1b0fe171a824c0ddd4a8a98e55e`.
+All seven public declaration files are byte-identical to Round 6.
+New tests verify Definition identity, fresh frozen params and children,
+exact ordinary/dependent field order and descriptors, and the evidence
+getter's existing two-read behavior. Existing case, recursive,
+ownership and async contracts remain covered. The probe accepts
+WARMUP_MS and SAMPLE_MS without changing old defaults.
+[Paired samples and longer confirmation](experiments/valchecker-round-09-fixed-definition.json).
+
+The [six-adapter suite](experiments/valchecker-round-09-validator-suite.json)
+verified all 132 cells against the exact candidate. Stepweave construction
+medians were 14,815 ns (trim/min), 87,125 ns (flat) and 81,402 ns (nested),
+versus 16,294, 100,075 and 100,337 ns in the independent Round 6 suite.
+Same-fixture differences of -9.1%, -12.9% and -18.9% are corroborating
+observations, not paired causal estimates. Valchecker measured 668,
+4,084 and 2,693 ns: the remaining configuration gaps are 22.2x, 21.3x
+and 30.2x respectively. Warm flat success was 1,853 ns (+6.4% versus the
+independent Round 6 run, compared with -2.7% in the paired probe);
+monitor this variation rather than asserting a warm execution speedup.
+String, nested and flat warm-success medians remain several-fold slower
+than Valchecker. The suite retains native Results and verifies outputs
+and ordered failure paths; it does not equate every library's metadata.
+
+The selective-import bundle checks passed. Compared with the Round 6
+[CI engineering report](https://github.com/DevilTea/stepweave/actions/runs/48905337345),
+string-only grew 73 B gzip, validation-three 65 B, nested-structure
+74 B, all-public 62 B, and inline-only remained byte-identical in size.
+The full bundle observations are kept with the paired report.
+
+Full local pnpm check passed: 353 runtime tests, 33 public type scalability
+fixtures, 106 generated and 13 handwritten packed documentation examples,
+consumer contracts, docs build and bundle checks. The exact package-smoke
+tarball matched the measured SHA-256. An initial lint failure in the
+recovered Round 7 profile JSON was corrected by indentation-only
+serialization (parsed values unchanged); the entire check was rerun.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -470,30 +607,26 @@ and execution gaps; continue non-JIT experiments.
 - **6. Root dispatch.** Skip empty Pipeline construction on normalized
   auto-factory root calls and root.use only; retain native receiver and
   prototype-assignment fallback. Retain subject to full validation.
+- **7. Local ownership.** Reject lazy additional-Step WeakSet.
+- **8. Child normalization.** Reject empty-map/key enumeration shortcut.
+- **9. Definition shape.** Retain fixed literal for ordinary metadata subject to full validation.
 
 ## Next experiment
 
-Measure the remaining configured-Step construction cost before more
-execution specialization. Isolate metadata child normalization, leaf
-configuration, runtime ownership registration and recursive-reference
-initialization. Do not treat the direct-to-fluent workload gap as a
-single source cost. Inspect the ordinary configuration path in
-internal/core.ts: every factory frame allocates a WeakSet even if only
-one Step is made, child configuration normalizes empty records twice,
-and each single-callback diagnostic source gets a frozen record.
-Candidate factors, not accepted implementations: track the first
-configured Step by identity and allocate a set only for additional
-configured Steps (preserve reentrant frame ownership and arbitrary
-return of any current configured Step); separately streamline
-empty-child normalization and diagnostic source storage without changing
-public Definition identity or callback-source inspection. Profile
-reference initialization separately. The six-adapter
-suite still shows a large setup gap: profile Definition snapshot/normalization,
-node ownership registration and builder composition separately. Inspect the
-Valchecker runtime-instance initialization cited above; avoid weakening public
-metadata immutability, authoring verification or tree-shaking to imitate raw
-executor costs. Treat construction and execution as separate benchmarks,
-and re-run the same six-adapter suite after retaining a material change.
+Profile the retained fixed-shape path before changing further factors.
+Measure the single-callback diagnostic source record separately: store
+the callback directly in the private WeakMap and preserve the fresh
+frozen getImplementationSource output, including case/asUnion/selected
+views and inline Steps. Then isolate the private runtime reference
+record and reference initialization; both are in the remaining profile.
+Valchecker's key/executor snapshot remains a useful construction
+reference. A separate child normalization path for trusted built-in
+structural kernels may reduce duplicate shape copying, but only after
+documenting the exact ownership and getter/snapshot invariants. Measure
+the dependent/evidence/case Definition fallback and consider its own
+fixed shapes only if evidence warrants. Continue to measure construction
+and execution separately; no weakening of ownership, Result checks,
+immutability or public metadata is authorized.
 
 These rounds are experiments. Each recorded outcome should identify its
 source pointers, correctness checks, measured impact and adoption status.

@@ -1,0 +1,16 @@
+diff --git a/packages/stepweave/src/internal/core.ts b/packages/stepweave/src/internal/core.ts
+index 6dbe0ea..7427af2 100644
+--- a/packages/stepweave/src/internal/core.ts
++++ b/packages/stepweave/src/internal/core.ts
+@@ -351,4 +351,7 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
+-								const rawKids = { ...caseMeta || typeof arg === 'function' ? {} : arg.children }
+-								const kids = Object.freeze(Object.fromEntries(Reflect.ownKeys(rawKids)
+-									.map(role => [role, isOwnedPipeline(rawKids[role]) ? rawKids[role].asStep() : rawKids[role]]))) as Record<PropertyKey, Step<unknown, unknown, unknown, Mode>>
+-								const roles = Reflect.ownKeys(kids)
++								// Snapshot enumerable own keys once. An empty private child
++								// record never needs normalization; public children stay fresh.
++								const rawKids = caseMeta || typeof arg === 'function' ? undefined : { ...arg.children }
++								const roles = rawKids ? Reflect.ownKeys(rawKids) : []
++								const kids = (rawKids && roles.length > 0
++									? Object.freeze(Object.fromEntries(roles.map(role => [role, isOwnedPipeline(rawKids[role]) ? rawKids[role].asStep() : rawKids[role]])))
++									: {}) as Record<PropertyKey, Step<unknown, unknown, unknown, Mode>>

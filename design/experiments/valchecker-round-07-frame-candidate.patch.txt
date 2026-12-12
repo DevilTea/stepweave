@@ -1,0 +1,27 @@
+diff --git a/packages/stepweave/src/internal/core.ts b/packages/stepweave/src/internal/core.ts
+index 6dbe0ea..627aeb7 100644
+--- a/packages/stepweave/src/internal/core.ts
++++ b/packages/stepweave/src/internal/core.ts
+@@ -14,0 +15 @@ type Policy = 'own' | 'forward' | 'project'
++interface ConfigurationFrame { readonly params: readonly unknown[], first: object | undefined, others: WeakSet<object> | undefined }
+@@ -337 +338 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
+-							let frame: { params: readonly unknown[], owned: WeakSet<object> } | undefined
++							let frame: ConfigurationFrame | undefined
+@@ -341 +342,2 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
+-								const { params, owned } = frame
++								const current = frame
++								const { params } = current
+@@ -447 +449,6 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
+-								owned.add(configured)
++								// Most factories configure exactly one Step. Track additional
++								// identities only when needed, in this invocation's frame.
++								if (current.first === undefined)
++									current.first = configured
++								else
++									(current.others ??= new WeakSet<object>()).add(configured)
+@@ -453 +460 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
+-								const current = { params: Object.freeze([...params]), owned: new WeakSet<object>() }
++								const current: ConfigurationFrame = { params: Object.freeze([...params]), first: undefined, others: undefined }
+@@ -457 +464 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
+-									if (typeof result !== 'object' || result === null || !current.owned.has(result))
++									if (typeof result !== 'object' || result === null || (result !== current.first && !current.others?.has(result)))

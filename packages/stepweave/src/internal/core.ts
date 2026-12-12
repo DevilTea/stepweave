@@ -359,7 +359,15 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 									if (mode === 'sync' && kids[k]!.mode !== 'sync')
 										throw new TypeError('async child in sync parent')
 								}
-								const definition = Object.freeze({ ...(caseMeta || channel !== 'success' || arg.evidence === undefined ? {} : { evidence: Object.freeze(arg.evidence) }), operation, description, mode, channel, retainFailure: keep, failureInventory: 'declared' as const, failures: codes, failureDocs: declaredDocs, failurePolicy: policy, ...(dependent ? { dependent: true as const } : {}), params, ...(caseMeta ? { cases: caseCodes, caseFailureDocs: caseDocs } : {}), children: Object.freeze(roles.map(role => Object.freeze({ role, definition: kids[role]!.definition }))) })
+								// Preserve the evidence getter/freeze order and optional key layout.
+								const hasEvidence = !caseMeta && channel === 'success' && arg.evidence !== undefined
+								const evidence = hasEvidence ? Object.freeze(arg.evidence) : undefined
+								const children = Object.freeze(roles.map(role => Object.freeze({ role, definition: kids[role]!.definition })))
+								// A fixed-shape literal avoids conditional spread construction in the
+								// common case. Optional metadata retains its existing own-key order.
+								const definition = !hasEvidence && !dependent && !caseMeta
+									? Object.freeze({ operation, description, mode, channel, retainFailure: keep, failureInventory: 'declared' as const, failures: codes, failureDocs: declaredDocs, failurePolicy: policy, params, children })
+									: Object.freeze({ ...(hasEvidence ? { evidence } : {}), operation, description, mode, channel, retainFailure: keep, failureInventory: 'declared' as const, failures: codes, failureDocs: declaredDocs, failurePolicy: policy, ...(dependent ? { dependent: true as const } : {}), params, ...(caseMeta ? { cases: caseCodes, caseFailureDocs: caseDocs } : {}), children })
 								const verify = verifyResult
 								const leaf = mode === 'sync' && channel === 'success' && !caseMeta && roles.length === 0 && (policy === 'own' || policy === 'project')
 								const reuse = roles.length > 0 && reusableChildOperations?.has(operationIdentity) === true
