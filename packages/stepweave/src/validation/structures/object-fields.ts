@@ -3,7 +3,7 @@ import type { Policy } from '../../internal/visit'
 import type { Issues, ValidationContract } from '../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../shared'
 import { failure, success } from '../../index'
-import { flattenIssues, prependPath } from '../../validation-authoring'
+import { joinIssueGroups, prependPath } from '../../validation-authoring'
 import { normalizeValidationChild } from '../shared'
 
 export type ObjectShape = Readonly<Record<PropertyKey, ValidationChild>>
@@ -74,11 +74,11 @@ export function validateDeclaredFields<C>(
 			group = prependPath(key, result.error)
 		}
 		if (policy === 'fail-fast')
-			return failure(flattenIssues([group]))
+			return failure(joinIssueGroups([group]))
 		if (issues)
 			issues.push(group)
 		else
 			issues = [group]
 	}
-	return issues ? failure(flattenIssues(issues)) : success(out ?? {})
+	return issues ? failure(joinIssueGroups(issues)) : success(out ?? {})
 }

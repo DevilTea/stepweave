@@ -7,7 +7,7 @@ import { failure, success } from '../../../index'
 import { reuseInternalChildHandles } from '../../../internal/core'
 import { registerLowering } from '../../../internal/lowering'
 import { requirePolicy, visitIndexed } from '../../../internal/visit'
-import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
+import { defineValidationStepFactory, joinIssueGroups, prependPath } from '../../../validation-authoring'
 import { projectedFailure } from '../../lowering'
 import { normalizeValidationChild } from '../../shared'
 
@@ -43,7 +43,7 @@ function evaluate<O, E, S, F1, F2>(
 		out.push(result.value)
 		return { ok: true, value: undefined } as const
 	}, policy)
-	return r.ok ? accept(out) : rejectWith(flattenIssues(r.error))
+	return r.ok ? accept(out) : rejectWith(joinIssueGroups(r.error))
 }
 const arrayFactory = /* @__PURE__ */ defineValidationStepFactory('array', { mode: 'sync' })
 	.description('Array')

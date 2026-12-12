@@ -1175,6 +1175,61 @@ measured artifact SHA-256 is
 `6a678e4df8d3285a3d7c43725a507a5db5f959ae0e6023361c9135660ef187aa`.
 Bundles changed by -3 to +72 B gzip. Full local pnpm check passed.
 
+### Round 26: an output factory per configured Object shape
+
+Status: rejected. Object, looseObject and strictObject built a factory at
+configuration that copies a private template, so the per-call WeakMap
+lookup for that template went away. Results were identical across the
+981 cases, and returning the template itself instead of a copy fails an
+existing Object test and three recursive tests. A warm flat-10 profile
+had put the template lookup at about 2% of the time, and the paired run
+stayed within the identical control: flat-10 +0.5% (7/16), nested-array
+-4.4% (12/16) while the control moved +8.3%, and nested-array-failure
++4.4% (7/16). See the
+[samples](experiments/valchecker-round-26-output-factory.json) and
+[candidate patch](experiments/valchecker-round-26-candidate.patch.txt).
+
+### Round 27: index loops for issue groups built inside Object and Array
+
+Status: retained; full local check and six-adapter verification passed.
+Object (with looseObject and strictObject through the shared field
+helper) and Array collect one issue group per failed field or item.
+Each group is a fresh, dense array returned by `prependPath`, and the
+list of groups is built by the helper itself. A failed flat-10 profile
+spent 22.6% of its time in `flattenIssues`, which destructures with
+the array iterator, copies with `slice` and flattens with `flat`. The
+candidate adds an internal `joinIssueGroups` with two index loops and
+uses it only for those internally built lists. The public
+`flattenIssues` and every other caller are unchanged, and
+`joinIssueGroups` is not exported from the public barrel. For dense
+arrays the two return the same issues in the same order; the only
+difference is that a patched `Array.prototype` iterator, `slice` or
+`flat` no longer reaches these internal lists.
+
+Results were identical across the 981 cases. Skipping the first issue
+of each group fails 29 existing tests, and keeping only the first group
+fails 7, including the test for multiple ordered issues in one projected
+child group.
+
+Measured against main with an identical main copy (16 rounds):
+
+| Scenario | Change | Faster rounds | Main copy |
+|---|---:|---:|---:|
+| flat-10-failure | -32.9% | 16/16 | -3.2% (7/16) |
+| nested-array-failure | -20.4% | 16/16 | +1.3% (7/16) |
+| flat-10 | -3.9% | 12/16 | -3.1% (8/16) |
+| nested-array | -4.7% | 10/16 | -7.2% (11/16) |
+
+Both failure scenarios separate from the control; success scenarios do
+not touch the changed code and stay within it.
+[Paired samples](experiments/valchecker-round-27-join-issue-groups.json).
+The [six-adapter suite](experiments/valchecker-round-27-validator-suite.json)
+verified all 132 cells; in this unpaired run Stepweave measured 734 ns
+for flat failure (Valchecker 422, Valibot 880) and 1616 ns for nested
+failure (Valchecker 955, Valibot 1238). The measured artifact SHA-256 is
+`dc51085bf9e4ffdde629e8c076d8cad8ef0a40cb29d80fe5980b4c6abc9b0d31`.
+The validation bundle grew by 103 B gzip. Full local pnpm check passed.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1236,6 +1291,9 @@ Bundles changed by -3 to +72 B gzip. Full local pnpm check passed.
   control.
 - **25. Bound structural failure helpers, again.** Retain: nested failure
   15% faster, construction within the control.
+- **26. Output factory per Object shape.** Reject: within the control.
+- **27. Index loops for internal issue groups.** Retain: flat failure
+  33% and nested failure 20% faster, 16 of 16 rounds each.
 
 ## Refactor passes
 
