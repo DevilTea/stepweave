@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { it } from 'vitest'
-import { createBuilder, defineStepFactory, success } from './index'
+import { createBuilder, defineStepFactory, getImplementationSource, success } from './index'
 import { getOperationIdentity, getRuntime, verifyResult } from './internal/core'
 import { transform } from './internal/inline'
 import { createPipeline } from './internal/pipeline'
@@ -89,3 +89,34 @@ it('distinguishes factory family and configured node identity, including namesak
 it('supports empty builders', () => assert.deepEqual(createBuilder()
 	.input<number>()
 	.execute(4), success(4)))
+
+it('reads implementation sources for factory, case, inline and Pipeline definitions', () => {
+	const own = defineStepFactory('sourced', { mode: 'sync' })
+		.description('Sourced')
+		.contract<{ input: string, output: string }>()
+		.implement(({ step }) => () => step(({ value, success }) => success(`${value}-own-marker`)))
+		.build()()
+	const ownSource = getImplementationSource(own.definition)
+	assert.deepEqual(Object.keys(ownSource ?? {}), ['execute'])
+	assert.match(ownSource?.execute ?? '', /own-marker/)
+	assert(Object.isFrozen(ownSource))
+	assert.notEqual(getImplementationSource(own.definition), ownSource)
+	const cases = defineStepFactory('sourcedCases', { mode: 'sync' })
+		.description('Sourced cases')
+		.contract<{ cases: { text: { input: string, output: string }, number: { input: number, output: number } } }>()
+		.cases({ text: { match: x => typeof x === 'string' }, number: { match: x => typeof x === 'number' } })
+		.implement(({ step }) => () => step({ text: ({ value, success }) => success(`${value}-text-marker`), number: ({ value, success }) => success(value + 7) }))
+		.build()()
+	const unionSource = getImplementationSource(cases.asUnion().definition)
+	assert.deepEqual(Object.keys(unionSource ?? {}), ['text', 'number'])
+	assert.match(unionSource?.text ?? '', /text-marker/)
+	assert.match(unionSource?.number ?? '', /\+ 7/)
+	const selectedSource = getImplementationSource(cases.case('text').definition)
+	assert.deepEqual(Object.keys(selectedSource ?? {}), ['execute'])
+	assert.match(selectedSource?.execute ?? '', /text-marker/)
+	const inline = transform((value: string) => `${value}-inline-marker`)
+	assert.match(getImplementationSource(inline.definition)?.execute ?? '', /inline-marker/)
+	const pipeline = createPipeline({ mode: 'sync', steps: [own, inline] })
+	assert.equal(getImplementationSource(pipeline.asStep().definition), undefined)
+	assert.equal(typeof getImplementationSource(string().definition)?.execute, 'string')
+})

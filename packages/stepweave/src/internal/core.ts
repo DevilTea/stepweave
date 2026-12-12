@@ -21,7 +21,7 @@ interface RuntimeStep { readonly definition: Definition, readonly run: Execution
 // Pipeline executor returns success(input) or the Result of an owned run that
 // verified it, so callers of direct need not verify the Result again.
 type DirectExecution = (value: unknown, context?: ExecutionContext) => Result<any, any>
-interface RuntimeReference { readonly run: Execution, readonly operation: symbol, readonly direct?: DirectExecution }
+interface RuntimeReference { readonly run: Execution, readonly operation: symbol, readonly direct?: DirectExecution, readonly source?: ImplementationSource }
 // Configured nodes have one immutable execution reference. Public descriptors remain metadata.
 const runtimeReferences = new WeakMap<Definition, RuntimeReference>()
 const ownedSteps = new WeakSet<object>()
@@ -42,13 +42,16 @@ export function registerOperationFactory<F extends object>(factory: F, identity:
 export function getOperationIdentity(value: Definition | ((...args: any[]) => unknown)): symbol | undefined {
 	return typeof value === 'function' ? factoryIdentities.get(value) : runtimeReferences.get(value)?.operation
 }
-export function rememberRuntime<S extends RuntimeStep>(step: S, operation: symbol, direct?: DirectExecution): S {
+// The implementation source is kept in the runtime record, so configuring a
+// Step registers one private association instead of two.
+type ImplementationSource = ((...args: never[]) => unknown) | Readonly<Record<string, (...args: never[]) => unknown>>
+export function rememberRuntime<S extends RuntimeStep>(step: S, operation: symbol, direct?: DirectExecution, source?: ImplementationSource): S {
 	const prior = runtimeReferences.get(step.definition)
 	if (prior && (prior.run !== step.run || prior.operation !== operation || prior.direct !== direct))
 		throw new TypeError('conflicting runtime')
 	if (!prior) {
 		initializeReferences(step.definition)
-		runtimeReferences.set(step.definition, Object.freeze(direct ? { run: step.run, operation, direct } : { run: step.run, operation }))
+		runtimeReferences.set(step.definition, Object.freeze(direct ? { run: step.run, operation, direct } : source ? { run: step.run, operation, source } : { run: step.run, operation }))
 	}
 	else { requireConfigurableReference(step.definition) }
 	ownedSteps.add(step)
@@ -62,14 +65,11 @@ export function requireOwnedStep(step: RuntimeStep): void {
 export function getRuntime(definition: Definition): Execution | undefined {
 	return runtimeReferences.get(definition)?.run
 }
-const implementationSources = new WeakMap<Definition, Readonly<Record<string, (...args: never[]) => unknown>>>()
 export function getImplementationSource(definition: Definition): Readonly<Record<string, string>> | undefined {
-	const callbacks = implementationSources.get(definition)
+	const source = runtimeReferences.get(definition)?.source
+	const callbacks = typeof source === 'function' ? { execute: source } : source
 	return callbacks && Object.freeze(Object.fromEntries(Object.entries(callbacks)
 		.map(([name, fn]) => [name, Function.prototype.toString.call(fn)])))
-}
-export function rememberImplementation(definition: Definition, callback: (...args: never[]) => unknown) {
-	implementationSources.set(definition, Object.freeze({ execute: callback }))
 }
 export function verifyResult(r: any) {
 	if (r && typeof r.then === 'function')
@@ -485,12 +485,10 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 											if (!Object.hasOwn(caseCodes, name))
 												throw new TypeError('unknown case')
 											const selectedDefinition = Object.freeze({ ...definition, selectedCase: name, failures: caseCodes[name]!, failureDocs: caseDocs[name]! })
-											rememberImplementation(selectedDefinition, handlers[name])
-											return rememberRuntime(Object.freeze({ ...base, definition: selectedDefinition, run: (r: Result<unknown, unknown>, context?: ExecutionContext) => run(r, context, name) }), operationIdentity)
+											return rememberRuntime(Object.freeze({ ...base, definition: selectedDefinition, run: (r: Result<unknown, unknown>, context?: ExecutionContext) => run(r, context, name) }), operationIdentity, undefined, handlers[name])
 										} }
 									: dependent ? { ...base, forInput: () => rememberRuntime(Object.freeze(base), operationIdentity) } : base)
-								implementationSources.set(definition, Object.freeze(caseMeta ? { ...handlers } : { execute }))
-								rememberRuntime(configured, operationIdentity)
+								rememberRuntime(configured, operationIdentity, undefined, caseMeta ? Object.freeze({ ...handlers }) : execute)
 								owned.add(configured)
 								return configured
 							}

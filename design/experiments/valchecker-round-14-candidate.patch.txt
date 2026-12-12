@@ -1,0 +1,33 @@
+--- a/packages/stepweave/src/internal/core.ts
++++ b/packages/stepweave/src/internal/core.ts
+@@ -213,6 +213,30 @@
+ 	let contextFreeChildren: ReturnType<typeof makeProjectChildHandles> | undefined
+ 	// Owned children are already registered; their runtime record is final.
+ 	const directs = roles.map(role => runtimeReferences.get(kids[role]!.definition)?.direct)
++	if (reuse) {
++		// Trusted built-in kernels return exactly one fresh Result minted by
++		// success, fail or failWith, so their helpers can be bound once, as for
++		// bound leaves. Custom kernels keep per-call failure provenance below.
++		const failWith = (error: unknown) => failure(error)
++		const fail = (...args: [string, unknown?]) => failure(projectOwn(declaredError(codes, args)))
++		return (r, context) => {
++			if (reference !== undefined)
++				reference = checkExecutionReference(definition, reference, context)
++			if (!r.ok)
++				return r
++			const children = context === undefined
++				? contextFreeChildren ??= makeProjectChildHandles(roles, kids, directs)
++				: makeProjectChildHandles(roles, kids, directs, context)
++			const result = execute({ success, fail, children, value: r.ok ? r.value : undefined, failWith })
++			// Record which helper minted the Result before the checked then
++			// lookup can invoke user code and rewrite it.
++			const producedFailure = result.ok === false
++			verifyResult(result)
++			if (!result.ok && !producedFailure)
++				throw new TypeError('unrecognized failure result')
++			return result
++		}
++	}
+ 	return (r, context) => {
+ 		if (reference !== undefined)
+ 			reference = checkExecutionReference(definition, reference, context)

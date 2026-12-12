@@ -785,6 +785,75 @@ The new executor is shared code, so selective-import bundles grew by 55
 to 72 B gzip, except the inline-only bundle, which is unchanged. Full
 local pnpm check passed with 358 runtime tests.
 
+### Round 14: setup-bound failure helpers for Object and Array
+
+Status: rejected; the runtime remains the Round 13 version. The built-in
+Object and Array kernels opt in to `reuseInternalChildHandles` and return
+exactly one fresh Result minted by `success`, `fail` or `failWith`. The
+candidate bound those two failure helpers once per executor and replaced
+the per-call `observed` WeakSet with the minted-before-verification check
+that bound leaves already use. Custom multi-child kernels kept per-call
+provenance. A second variant moved the trusted path to its own executor
+and created the helpers on its first call. Both passed all 358 runtime
+tests and produced byte-identical Results.
+
+Failure paths improved: in the 20-round run, flat failure was 11.2%
+faster (15/20) and nested failure 12.4% faster (16/20), with the control
+within 5%. Nested Array construction was slower in four of five runs
+for both variants. A 30-round construction run measured +7.8% and +7.4%
+against a control at -0.9%. The cause was not found; trim/min
+construction, which does not reach this code, also moved by +4% to +11%,
+so code layout may be involved. Construction is the largest remaining
+gap, so the candidate is not adopted.
+[Candidate patch](experiments/valchecker-round-14-candidate.patch.txt),
+[all runs](experiments/valchecker-round-14-bound-structural-helpers.json).
+
+### Round 15: implementation source in the runtime record
+
+Status: retained; full local check and six-adapter verification passed.
+A construction profile of the flat Object on main attributed about 29%
+of self time to garbage collection and about 25% to private WeakMap and
+WeakSet registration (`rememberRuntime`, `rememberPipeline` and
+ownership checks). Each configured factory Step also stored its callback
+in a separate `implementationSources` WeakMap, as a freshly frozen
+`{ execute }` object, only for `getImplementationSource`.
+
+The callback now lives in the frozen runtime record that `rememberRuntime`
+already creates for the same Definition. Factory Steps store the
+`execute` callback, case factories a frozen copy of their handlers,
+selected cases their handler and inline Steps their function.
+`getImplementationSource` builds the same frozen name-to-source map on
+each call, and Pipeline wrapper Definitions still have none. Each
+configured Step now makes one private association instead of two.
+
+A new test reads sources for an own factory, a case factory's union and
+selected views, an inline Step and a nested Pipeline Step. It passes on
+main and fails when the selected-case or inline source is dropped.
+
+Measured against main with identical copies of both builds (24 rounds):
+
+| Scenario | Candidate | Candidate copy | Main copy |
+|---|---:|---:|---:|
+| construct-trim-min | -14.7% (20/24) | -14.8% (20/24) | -3.9% (11/24) |
+| construct-flat-10 | -0.7% (14/24) | -0.5% (14/24) | +2.6% (12/24) |
+| construct-nested-array | -10.9% (22/24) | -13.6% (19/24) | +4.3% (9/24) |
+
+A 12-round run over warm execution scenarios showed no change beyond the
+control, which moved by up to 17% on this VM.
+[Paired samples](experiments/valchecker-round-15-runtime-record-source.json).
+
+The [six-adapter suite](experiments/valchecker-round-15-validator-suite.json)
+verified all 132 cells. This unpaired run was slow and noisy for every
+adapter (Zod classic flat construction 23.7 versus 18.8 microseconds in
+the Round 13 run), so use the paired results for attribution. Stepweave
+construction measured 13.2, 118 and 88.8 microseconds for trim/min, flat
+and nested; Valchecker measured 1.2, 8.6 and 5.3.
+
+The measured artifact SHA-256 is
+`39aa2d825cb8902e46702711f27ac30d783b4a801572f4e77dea9fe8175e6cb0`.
+Selective-import bundles changed by -20 to +1 B gzip. Full local pnpm
+check passed.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -822,6 +891,10 @@ local pnpm check passed with 358 runtime tests.
   their own Results; asynchronous Pipelines are unchanged.
 - **13. Bound trim and minLength.** Retain: trusted own and projected
   text leaves share setup-bound helpers; Result and code checks stay.
+- **14. Bound structural failure helpers.** Reject: failure paths gained
+  about 11%, but nested construction regressed in four of five runs.
+- **15. Implementation source storage.** Retain: one private association
+  per configured Step; trim/min and nested construction 11% to 15% faster.
 
 ## Next experiment
 
@@ -833,7 +906,10 @@ copy). Valchecker calls a prepared array of property executors and writes
 into a plain object. First measure whether the multi-child executor can
 create its failure helpers lazily without changing failure provenance.
 Then look for other trusted leaves that still use the generic leaf
-wrapper and appear in common chains. Construction remains 10 to 20 times slower than
+wrapper and appear in common chains. After Round 15, construction still
+spends most of its time in garbage collection and in the remaining
+private registrations (runtime record, Step ownership and Pipeline
+ownership), which keep the ownership boundary and stay. Construction remains 10 to 20 times slower than
 Valchecker; build a longer construction harness before testing a
 construction factor. No weakening of ownership, callback Result checks,
 immutability or public metadata is authorized.
