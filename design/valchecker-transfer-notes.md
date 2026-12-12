@@ -445,6 +445,62 @@ Warm flat and nested success were 1,742 and 2,509 ns versus Valchecker
 532 and 593 ns. These results still show large interpreter construction
 and execution gaps; continue non-JIT experiments.
 
+### Rounds 7–8: configured-Step ownership and child normalization
+
+Status: both candidates rejected. The first changes only local factory-frame
+ownership, keeping the first Step identity and allocating an extra WeakSet
+only for additional Steps. The second changes only the child snapshot: it
+reuses the snapshot's own-key order and skips normalization of an empty
+private map, without sharing public Definition children or execution
+handles. Both preserve arbitrary custom factory behavior and lexical
+reference checks. The second candidate follows Valchecker's setup-time
+key enumeration and child snapshot precedent; Stepweave's stronger
+public metadata and ownership boundaries remain intact.
+
+[Preflight profiles and the first Round 7 observation](valchecker-step-construction-preflight.md)
+identify the tested factors. The first temporary artifacts were lost; both
+original Round 6 and Round 7 tarballs were rebuilt byte-identically. An
+independent three-variant ablation measured four rotated isolated batches
+of each of 12 construction and 11 execution scenarios (276 cells). These
+are mean process medians in ns/op; positive deltas mean more time.
+
+| Construction | Round 6 | Round 7 | Delta | Round 8 | Delta |
+|---|---:|---:|---:|---:|---:|
+| Direct string | 3200.1 | 3574.8 | +11.7% | 3465.3 | +8.3% |
+| Direct number | 3272.9 | 3774.1 | +15.3% | 3463.1 | +5.8% |
+| Multiple Steps | 10043.4 | 10121.6 | +0.8% | 8165.7 | -18.7% |
+| Fluent string | 4914.6 | 4953.2 | +0.8% | 4837.9 | -1.6% |
+| Direct flat Object | 46292.5 | 48546.1 | +4.9% | 43627.5 | -5.8% |
+| Fluent flat Object | 118655.0 | 117383.4 | -1.1% | 122536.7 | +3.3% |
+| Cached shape | 33500.9 | 31658.2 | -5.5% | 33072.0 | -1.3% |
+| Construct text (alternate) | 15650.8 | 16261.3 | +3.9% | 15074.0 | -3.7% |
+| Construct flat (alternate) | 124092.0 | 116277.0 | -6.3% | 117671.8 | -5.2% |
+
+Round 7's direct primitive regression reproduced the original result;
+its earlier fluent gain did not reproduce. Round 8 improves the multiple
+Step custom fixture and direct flat composition but direct string
+regressed in all four pairs; root-flat also regressed in all four pairs.
+The alternate flat construction fixture improved, so a broad structural
+gain cannot be attributed confidently to either change. The warm runtime
+controls varied approximately -3.8% to +3.8%. First execution controls
+were noisy; Round 8 first-wide averaged +20.8%, not a causal proof.
+Neither reduces the central costs reliably enough to adopt. Avoid
+combining the rejected factors with later experiments.
+
+Four regression tests remain: arbitrary current-frame Step identity,
+reentrant getter/throw/stale rejection, own enumerable child key order
+and getter snapshot, and fresh frozen public empty metadata and handles.
+The exact candidate source and all re-run samples are retained:
+[Round 7 patch](experiments/valchecker-round-07-frame-candidate.patch.txt),
+[Round 8 patch](experiments/valchecker-round-08-children-candidate.patch.txt),
+[three-variant ablation](experiments/valchecker-round-07-08-configured-step-ablation.json).
+Reproduce from Round 6 using the two patches separately (both use
+unified-zero context), build and extract root/frame/children dist, then
+use the updated construction probe and existing execution cell/runner.
+The report includes every cell and the three exact tarball hashes.
+No six-adapter rerun is needed for the rejected runtime patches: the
+retained runtime is unchanged.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -470,30 +526,21 @@ and execution gaps; continue non-JIT experiments.
 - **6. Root dispatch.** Skip empty Pipeline construction on normalized
   auto-factory root calls and root.use only; retain native receiver and
   prototype-assignment fallback. Retain subject to full validation.
+- **7. Local ownership.** Reject lazy additional-Step WeakSet.
+- **8. Child normalization.** Reject empty-map/key enumeration shortcut.
 
 ## Next experiment
 
-Measure the remaining configured-Step construction cost before more
-execution specialization. Isolate metadata child normalization, leaf
-configuration, runtime ownership registration and recursive-reference
-initialization. Do not treat the direct-to-fluent workload gap as a
-single source cost. Inspect the ordinary configuration path in
-internal/core.ts: every factory frame allocates a WeakSet even if only
-one Step is made, child configuration normalizes empty records twice,
-and each single-callback diagnostic source gets a frozen record.
-Candidate factors, not accepted implementations: track the first
-configured Step by identity and allocate a set only for additional
-configured Steps (preserve reentrant frame ownership and arbitrary
-return of any current configured Step); separately streamline
-empty-child normalization and diagnostic source storage without changing
-public Definition identity or callback-source inspection. Profile
-reference initialization separately. The six-adapter
-suite still shows a large setup gap: profile Definition snapshot/normalization,
-node ownership registration and builder composition separately. Inspect the
-Valchecker runtime-instance initialization cited above; avoid weakening public
-metadata immutability, authoring verification or tree-shaking to imitate raw
-executor costs. Treat construction and execution as separate benchmarks,
-and re-run the same six-adapter suite after retaining a material change.
+Continue configured-Step construction. First isolate a fixed-shape
+Definition literal for the common case without optional evidence, cases
+or dependent metadata; preserve exact visible property presence, order,
+descriptors, fresh arrays and getter/freeze behavior. Conditional spread
+assembly may be a source of V8 construction cost, but requires direct
+measurement. Separately test private diagnostic callback storage and
+runtime association/reference initialization. Keep construction and
+execution separate, and repeat the six-adapter suite after a material
+change. No weakening of ownership, Result checks or immutability is
+authorized.
 
 These rounds are experiments. Each recorded outcome should identify its
 source pointers, correctness checks, measured impact and adoption status.

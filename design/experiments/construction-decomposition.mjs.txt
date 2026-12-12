@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import {performance} from 'node:perf_hooks'
 const root=process.env.STEPWEAVE_DIST ?? './round3'
-const {createBuilder,success}=await import(root+'/index.mjs')
-const {string,object}=await import(root+'/validation.mjs')
+const {createBuilder,success,defineStepFactory}=await import(root+'/index.mjs')
+const {string,object,number}=await import(root+'/validation.mjs')
 const b=createBuilder({string,object})
 const step=string()
 const initial=b.input()
@@ -12,7 +12,10 @@ const makeShape=make=>Object.fromEntries(Array.from({length:10},(_,i)=>['f'+i,ma
 const cache=makeShape(()=>child)
 const input=Object.fromEntries(Array.from({length:10},(_,i)=>['f'+i,'value'+i]))
 const name=process.argv[2]
+const multi=defineStepFactory('multiple',{mode:'sync'}).description('Multiple configured Steps').contract().implement(({step})=>()=>{step(({value,success})=>success(value));step(({value,success})=>success(value));return step(({value,success})=>success(value))}).build()
 const cases={
+ 'step-number':()=>number(),
+ 'multiple-steps':()=>multi(),
  'step-string':()=>string(),
  'empty-pipeline':()=>b.input(),
  'root-string':()=>b.string(),
@@ -28,7 +31,7 @@ const cases={
 }
 const make=cases[name];assert.ok(make)
 const p=make()
-const v=name.includes('flat')?input:'value'
+const v=name.includes('flat')?input:name==='step-number'?42:'value'
 if(name==='create-root'){assert.deepEqual(p.string().execute(v),success(v))}
 else {assert.equal(p.mode,'sync');assert.deepEqual('execute' in p?p.execute(v):p.run(success(v)),success(v))}
 const ring=new Array(256)

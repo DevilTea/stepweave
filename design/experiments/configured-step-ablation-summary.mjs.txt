@@ -1,0 +1,29 @@
+import {readFileSync,writeFileSync,createReadStream} from 'node:fs'
+import {createHash} from 'node:crypto'
+const variants=['root','frame','children']
+const changes={root:'Round 6 retained interpreter',frame:'Track the first configured Step by identity; allocate a frame-local WeakSet only for additional Steps',children:'Snapshot child role keys once and skip normalization for empty private child records'}
+const artifacts={}
+for(const impl of variants){
+ artifacts[impl]={sha256:createHash('sha256').update(readFileSync(impl+'/stepweave-0.0.0.tgz')).digest('hex'),change:changes[impl]}
+}
+function read(name,key){
+ const {node,cpu,rows}=JSON.parse(readFileSync(name+'.json','utf8'))
+ const mean=a=>a.reduce((s,v)=>s+v,0)/a.length
+ const summary=Array.from(new Set(rows.map(r=>r.scenario))).map(scenario=>{
+  const data=Object.fromEntries(variants.map(impl=>{
+   const samples=rows.filter(r=>r.impl===impl&&r.scenario===scenario).map(r=>r[key])
+   if(samples.length!==4)throw Error('incomplete cells: '+impl+' '+scenario)
+   return [impl,{ns:mean(samples),medianValues:samples}]
+  }))
+  for(const v of variants.slice(1))data[v].deltaPercent=(data[v].ns/data.root.ns-1)*100
+  return {scenario,...data}
+ })
+ return {node,cpu,summary,rows}
+}
+const construction=read('construction','medianNs'),execution=read('execution','ns')
+const report={format:1,experiment:'valchecker-round-07-08-configured-step-ablation',source:{commit:'0902a8c613f6c314393b03279c19d05b4e10a53a'},artifacts,host:{node:construction.node,cpu:construction.cpu},measurement:{batches:4,constructionWarmupMs:150,executionWarmupMs:120,sampleMs:75,samples:5,retained:256,statistic:'mean of per-batch medians',isolation:'one child process per implementation/scenario/batch',order:'rotated three variants; each candidate independently differs from root',firstExecution:'established code; construct 256 schemas outside timed loop, then execute once; GC can affect timing'},construction:{summary:construction.summary,rows:construction.rows},execution:{summary:execution.summary,rows:execution.rows}}
+writeFileSync('ablation.json',JSON.stringify(report,null,'\t')+'\n')
+for(const [kind,{summary}] of [['construction',construction],['execution',execution]]) {
+ console.log(kind, 'scenario | baseline ns | R7 ns | R7 delta | R8 ns | R8 delta')
+ for(const r of summary)console.log('| '+r.scenario+' | '+r.root.ns.toFixed(1)+' | '+r.frame.ns.toFixed(1)+' | '+r.frame.deltaPercent.toFixed(1)+'% | '+r.children.ns.toFixed(1)+' | '+r.children.deltaPercent.toFixed(1)+'% |')
+}
