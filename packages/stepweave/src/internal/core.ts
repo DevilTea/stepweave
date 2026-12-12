@@ -25,15 +25,17 @@ interface RuntimeStep { readonly definition: Definition, readonly run: Execution
 type DirectExecution = (value: unknown, context?: ExecutionContext) => Result<any, any>
 interface RuntimeReference { readonly run: Execution, readonly operation: symbol, readonly direct?: DirectExecution, readonly source?: ImplementationSource }
 // Configured nodes have one immutable execution reference. Public descriptors remain metadata.
-// Each Definition built here carries a private runtime slot, stamped before
-// the Definition is frozen and filled once when its Step is configured. Like a
-// WeakMap entry it cannot be read, forged or copied from outside, and a Proxy,
-// heir or spread copy has no slot, but no weak table holds every Definition.
+// Ownership marks are private class fields stamped on an existing object
+// through a constructor that returns its argument. Like a WeakMap or WeakSet
+// entry a mark cannot be read, forged or copied from outside, and a Proxy,
+// heir or spread copy has none, but no weak table holds every marked object.
 class BrandTarget {
 	constructor(target: object) {
 		return target
 	}
 }
+// Each Definition built here carries a private runtime slot, stamped before
+// the Definition is frozen and filled once when its Step is configured.
 class RuntimeSlot extends BrandTarget {
 	#runtime: RuntimeReference | undefined = undefined
 	static stamp<D extends object>(definition: D): D {
@@ -57,13 +59,9 @@ export function freezeDefinition<D extends object>(definition: D): Readonly<D>
 export function freezeDefinition<D extends object>(definition: D): Readonly<D> {
 	return Object.freeze(RuntimeSlot.stamp(definition))
 }
-const runtimeReferences = { get: RuntimeSlot.get, set: RuntimeSlot.set }
-// Pipeline ownership is a private brand stamped before freezing. Like
-// WeakSet membership it cannot be forged, copied by spread, inherited or
-// read through a Proxy, but it keeps every built Pipeline out of a weak table.
-// Step ownership is a private brand that rememberRuntime stamps before it
-// freezes the Step. A shared case or dependent view is registered again
-// without a second stamp.
+// Step ownership is a mark that rememberRuntime stamps before it freezes the
+// Step. A shared case or dependent view is registered again without a second
+// stamp.
 class StepBrand extends BrandTarget {
 	#step = true
 	static stamp<S extends object>(step: S): S {
@@ -74,6 +72,7 @@ class StepBrand extends BrandTarget {
 		return typeof value === 'object' && value !== null && #step in value
 	}
 }
+// Pipeline ownership is a mark stamped before the Pipeline is frozen.
 class PipelineBrand extends BrandTarget {
 	#pipeline = true
 	static stamp<P extends object>(pipeline: P): P {
@@ -99,18 +98,18 @@ export function registerOperationFactory<F extends object>(factory: F, identity:
 	return factory
 }
 export function getOperationIdentity(value: Definition | ((...args: any[]) => unknown)): symbol | undefined {
-	return typeof value === 'function' ? factoryIdentities.get(value) : runtimeReferences.get(value)?.operation
+	return typeof value === 'function' ? factoryIdentities.get(value) : RuntimeSlot.get(value)?.operation
 }
 // The implementation source is kept in the runtime record, so configuring a
 // Step registers one private association instead of two.
 type ImplementationSource = ((...args: never[]) => unknown) | Readonly<Record<string, (...args: never[]) => unknown>>
 export function rememberRuntime<S extends RuntimeStep>(step: S, operation: symbol, direct?: DirectExecution, source?: ImplementationSource): S {
-	const prior = runtimeReferences.get(step.definition)
+	const prior = RuntimeSlot.get(step.definition)
 	if (prior && (prior.run !== step.run || prior.operation !== operation || prior.direct !== direct))
 		throw new TypeError('conflicting runtime')
 	if (!prior) {
 		initializeReferences(step.definition)
-		runtimeReferences.set(step.definition, Object.freeze(direct ? source ? { run: step.run, operation, direct, source } : { run: step.run, operation, direct } : source ? { run: step.run, operation, source } : { run: step.run, operation }))
+		RuntimeSlot.set(step.definition, Object.freeze(direct ? source ? { run: step.run, operation, direct, source } : { run: step.run, operation, direct } : source ? { run: step.run, operation, source } : { run: step.run, operation }))
 	}
 	else { requireConfigurableReference(step.definition) }
 	return Object.freeze(StepBrand.stamp(step))
@@ -121,13 +120,13 @@ export function requireOwnedStep(step: RuntimeStep): void {
 	requireConfigurableReference(step.definition)
 }
 export function getRuntime(definition: Definition): Execution | undefined {
-	return runtimeReferences.get(definition)?.run
+	return RuntimeSlot.get(definition)?.run
 }
 export function getDirectRuntime(definition: Definition): DirectExecution | undefined {
-	return runtimeReferences.get(definition)?.direct
+	return RuntimeSlot.get(definition)?.direct
 }
 export function getImplementationSource(definition: Definition): Readonly<Record<string, string>> | undefined {
-	const source = runtimeReferences.get(definition)?.source
+	const source = RuntimeSlot.get(definition)?.source
 	const callbacks = typeof source === 'function' ? { execute: source } : source
 	return callbacks && Object.freeze(Object.fromEntries(Object.entries(callbacks)
 		.map(([name, fn]) => [name, Function.prototype.toString.call(fn)])))
@@ -215,6 +214,10 @@ export function bindInternalLeafHelpers<F extends (...params: never[]) => unknow
 	return factory
 }
 
+// The two bound leaf executors repeat the same reference check and run
+// wrapper on purpose. Sharing them through one helper that calls the kernel
+// step made trim/min about 14% slower in a paired measurement.
+
 // An own kernel keeps the generic own-policy checks: the Result is verified
 // and a failure must carry a declared code. Only the helper context is shared.
 function createBoundOwnLeafExecutor(definition: Definition, codes: readonly string[], execute: (ctx: any) => any): BoundLeafExecutor {
@@ -292,7 +295,7 @@ function createSyncProjectChildrenExecutor(definition: Definition, codes: readon
 	let reference: symbol | null | undefined = null
 	let contextFreeChildren: ReturnType<typeof makeProjectChildHandles> | undefined
 	// Owned children are already registered; their runtime record is final.
-	const directs = roles.map(role => runtimeReferences.get(kids[role]!.definition)?.direct)
+	const directs = roles.map(role => RuntimeSlot.get(kids[role]!.definition)?.direct)
 	return (r, context) => {
 		if (reference !== undefined)
 			reference = checkExecutionReference(definition, reference, context)

@@ -69,6 +69,9 @@ function createPipelineExecutor(mode: Mode, definition: PipelineDefinition, runs
 	}
 	// When the first run exposes direct(value), it performs exactly what
 	// run(success(value)) performs, so the incoming Result is never built.
+	// The direct and ordinary branches below are kept apart on purpose:
+	// routing both through one start function made trim/min about 19% and
+	// flat-10 about 7% slower in a paired measurement.
 	const first = runs[0]!
 	if (firstDirect) {
 		if (runs.length === 1) {

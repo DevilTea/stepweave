@@ -1184,6 +1184,32 @@ Bundles changed by -1 to +206 B gzip. Full local pnpm check passed.
   first bound leaf without building the incoming Result; trim/min about
   41% faster, construction not separable.
 
+## Refactor passes
+
+After a batch of retained rounds, a refactor pass tidies the code those
+rounds touched without changing behavior. Each pass must leave unit
+tests, the 981-case Result comparison and `pnpm check` unchanged, and a
+paired measurement against main decides whether a simplification stays.
+
+### Pass 1: after Rounds 16 to 23
+
+Kept: each ownership mark class (runtime slot, Step and Pipeline) has
+its own comment, and `RuntimeSlot.get` and `set` are called directly
+instead of through the `runtimeReferences` object left from the
+WeakMap. Results were identical and the paired measurement was neutral
+(every scenario within the control).
+
+Measured and not kept, because both simplifications slowed hot paths:
+
+| Candidate | trim-min | flat-10 | Faster rounds (trim-min) |
+|---|---:|---:|---:|
+| One shared bound leaf helper | +14.0% | +4.5% | 1/16 |
+| Also one start function for both Pipeline branches | +18.8% | +7.2% | 1/16 |
+
+The control moved -3.3% and +2.8%. The duplicated bound leaf executors
+and Pipeline branches now carry a comment that says why they stay
+separate. [Samples](experiments/valchecker-refactor-1.json).
+
 ## Next experiment
 
 The remaining per-field work is the bound leaf invocation (a fresh helper
