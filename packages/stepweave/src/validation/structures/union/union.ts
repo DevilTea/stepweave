@@ -1,7 +1,7 @@
 import type { ArgumentsDependent, FinalError, Output, Step } from '../../../index'
-import type { Issues, ValidationContract } from '../../../validation-authoring'
+import type { Issues, NonEmpty, ValidationContract } from '../../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
-import { defineValidationStepFactory, flattenIssues, prependBranch } from '../../../validation-authoring'
+import { defineValidationStepFactory, joinIssueGroups, prependBranch } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
 
 type Branches = readonly [ValidationChild, ...ValidationChild[]]
@@ -38,11 +38,10 @@ export const union = /* @__PURE__ */ defineValidationStepFactory('union', { mode
 					return success(r.value)
 				errors.push(prependBranch(Number(key), r.error))
 			}
-			const [first, ...rest] = errors
-			if (!first)
+			if (errors.length === 0)
 				throw new TypeError('Expected nonempty branches')
 			// Conditional never remains unresolved for generic C; a nonempty failure proves this branch is inhabited.
-			return failWith(flattenIssues([first, ...rest]) as FinalError<UnionContract & { args: A }>)
+			return failWith(joinIssueGroups(errors as unknown as NonEmpty<Issues<C>>) as FinalError<UnionContract & { args: A }>)
 		} })
 	})
 	.build()

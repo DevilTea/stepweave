@@ -5,7 +5,7 @@ import type { Issue, Issues, ValidationContract } from '../../../validation-auth
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
 import { failure } from '../../../index'
 import { requirePolicy, visitIndexed } from '../../../internal/visit'
-import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
+import { defineValidationStepFactory, joinIssueGroups, prependPath } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
 
 interface SegmentWidth { readonly kind: 'stepweave.validation/segment-width', readonly take: number | 'rest' }
@@ -140,7 +140,7 @@ export const tuple = /* @__PURE__ */ defineValidationStepFactory('tuple', { mode
 				}
 				return { ok: true, value: undefined } as const
 			}, policy)
-			return visited.ok ? success(out as TupleOutput<S>) : failWith(flattenIssues(visited.error))
+			return visited.ok ? success(out as TupleOutput<S>) : failWith(joinIssueGroups(visited.error))
 		} })
 	})
 	.build()

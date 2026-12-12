@@ -6,7 +6,7 @@ import type { Cause, ChildStep, ValidationChild } from '../../shared'
 import type { Marker } from '../shared'
 import { failure } from '../../../index'
 import { requirePolicy, visitIndexed } from '../../../internal/visit'
-import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
+import { defineValidationStepFactory, joinIssueGroups, prependPath } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
 import { claim } from '../shared'
 
@@ -71,7 +71,7 @@ export const set = /* @__PURE__ */ defineValidationStepFactory('set', { mode: 's
 				out.add(r.value)
 				return { ok: true, value: undefined } as const
 			}, evidence.policy)
-			return visited.ok ? success(out) : failWith(flattenIssues(visited.error))
+			return visited.ok ? success(out) : failWith(joinIssueGroups(visited.error))
 		} })
 		// The captured policy controls the only duplicate failure site; child causes remain intact.
 		return configured as SetStep<S, A>

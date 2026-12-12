@@ -6,7 +6,7 @@ import type { ConflictPayload } from '../merge-graphs'
 import { failure, success } from '../../../index'
 import { factoryMode, getOperationIdentity, registerOperationFactory } from '../../../internal/core'
 import { visitIndexed } from '../../../internal/visit'
-import { defineValidationStepFactory, flattenIssues } from '../../../validation-authoring'
+import { defineValidationStepFactory, joinIssueGroups } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
 import { mergeGraphs } from '../merge-graphs'
 
@@ -48,7 +48,7 @@ const normalizedIntersection = /* @__PURE__ */ defineValidationStepFactory('inte
 				return success(undefined)
 			}, policy)
 			if (!visited.ok)
-				return failWith(flattenIssues(visited.error))
+				return failWith(joinIssueGroups(visited.error))
 			const [first, ...rest] = outputs
 			const merged = mergeGraphs([first, ...rest])
 			if (!merged.ok) {

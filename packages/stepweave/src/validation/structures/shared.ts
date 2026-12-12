@@ -2,7 +2,7 @@ import type { Result } from '../../index'
 import type { Policy } from '../../internal/visit'
 import type { Issues } from '../../validation-authoring'
 import { failure, success } from '../../index'
-import { flattenIssues } from '../../validation-authoring'
+import { joinIssueGroups } from '../../validation-authoring'
 
 export interface Marker<S> { source: S, index: number }
 
@@ -30,6 +30,6 @@ export function pair<K, V, C>(
 		return k
 	const v = value()
 	if (!k.ok)
-		return v.ok ? k : failure(flattenIssues([k.error, v.error]))
+		return v.ok ? k : failure(joinIssueGroups([k.error, v.error]))
 	return v.ok ? success([k.value, v.value]) : v
 }

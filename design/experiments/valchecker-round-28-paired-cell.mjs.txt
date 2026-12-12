@@ -1,0 +1,79 @@
+// Round 28 paired harness: the Round 10 cell.mjs with four structure failure scenarios added, and the same pair.mjs.
+// cell.mjs
+// Usage: node cell.mjs <distDir> <scenario> [warmupMs sampleMs samples]
+import { pathToFileURL } from 'node:url'
+import { join } from 'node:path'
+const [dist, scenario, warmupMs = '150', sampleMs = '100', samples = '5'] = process.argv.slice(2)
+const imp = f => import(pathToFileURL(join(dist, f)).href)
+const { createBuilder } = await imp('index.mjs')
+const { string, array, object, minLength, union, number, record, strictObject, tuple } = await imp('validation.mjs')
+const { trim } = await imp('steps.mjs')
+const builder = createBuilder({ string, array, object, minLength, trim })
+const xb = createBuilder({ string, number, union, record, strictObject, tuple })
+const api = {
+  string: () => builder.string(),
+  trimMin: () => builder.string().trim().minLength(3),
+  array: item => builder.array(item, 'collect-all'),
+  object: shape => builder.object(shape, 'collect-all'),
+}
+const keys = Array.from({ length: 10 }, (_, i) => `f${i}`)
+const flat = a => a.object(Object.fromEntries(keys.map(k => [k, a.string()])))
+const nested = a => a.object({ name: a.trimMin(), items: a.array(a.object({ id: a.string(), label: a.trimMin() })) })
+const flatInput = i => ({ ...Object.fromEntries(keys.map(k => [k, `value-${i}-${k}`])), extra: 1 })
+const nestedInput = i => ({ name: ` name${i} `, extra: 1, items: [{ id: 'one', label: ' abc ', extra: 1 }, { id: 'two', label: ' def ' }] })
+const S = {
+  'union-failure': [() => xb.union([string(), number()]), i => (i % 2 ? true : null)],
+  'record-failure': [() => xb.record({ key: string(), value: number() }, 'collect-all'), i => ({ a: 'x', b: i, c: 'y', d: 'z' })],
+  'strict-failure': [() => xb.strictObject({ a: string(), b: string(), c: string() }, 'collect-all'), i => ({ a: 1, b: 'x', c: i, extra: 1 })],
+  'tuple-failure': [() => xb.tuple([string(), number(), string()], 'collect-all'), i => [1, 'x', i]],
+  'string': [a => a.string(), i => `value${i}`],
+  'string-failure': [a => a.string(), i => i],
+  'trim-min': [a => a.trimMin(), i => ` abc${i} `],
+  'trim-min-failure': [a => a.trimMin(), i => i % 2 ? ' x ' : ' y '],
+  'flat-10': [flat, flatInput],
+  'flat-10-failure': [flat, i => ({ ...flatInput(i), f0: 1, f9: null })],
+  'nested-array': [nested, nestedInput],
+  'nested-array-failure': [nested, i => ({ ...nestedInput(i), items: [{ id: 1, label: ' x ' }, { id: 'two', label: ' def ' }] })],
+}
+const construct = scenario.startsWith('construct-')
+const [make, input] = S[construct ? scenario.slice(10) : scenario]
+const inputs = Array.from({ length: 64 }, (_, i) => input(i))
+const retained = new Array(256)
+let sink = 0
+let op
+if (construct) op = n => { for (let i = 0; i < n; i++) { const s = make(api); retained[i & 255] = s } }
+else { const s = make(api); op = n => { for (let i = 0; i < n; i++) { const r = s.execute(inputs[i & 63]); retained[i & 255] = r } } }
+function run(ms) { let n = 0, batch = construct ? 16 : 1024; const t0 = performance.now(); let t; do { op(batch); n += batch } while ((t = performance.now()) - t0 < ms); return (t - t0) * 1e6 / n }
+run(+warmupMs)
+const out = []
+for (let i = 0; i < +samples; i++) out.push(run(+sampleMs))
+for (const r of retained) if (r && (r.ok === true || r.execute)) sink++
+out.sort((a, b) => a - b)
+process.stdout.write(JSON.stringify({ median: out[out.length >> 1], samples: out, sink }) + '\n')
+
+// pair.mjs
+// Usage: node pair.mjs <rounds> <scenarios,comma> <name=dist> <name=dist> ...
+import { execFileSync } from 'node:child_process'
+const [rounds, scen, ...vs] = process.argv.slice(2)
+const variants = vs.map(v => v.split('='))
+const res = {}
+for (let r = 0; r < +rounds; r++) {
+  for (const s of scen.split(',')) {
+    const k = r % variants.length; const order = [...variants.slice(k), ...variants.slice(0, k)]
+    for (const [name, dist] of order) {
+      const o = JSON.parse(execFileSync(process.execPath, ['/home/user/scripts/cell.mjs', dist, s]).toString())
+      ;((res[s] ??= {})[name] ??= []).push(o.median)
+    }
+  }
+}
+const med = a => { const b = [...a].sort((x, y) => x - y); return b.length % 2 ? b[b.length >> 1] : (b[b.length / 2 - 1] + b[b.length / 2]) / 2 }
+const base = variants[0][0]
+const rows = []
+for (const s of Object.keys(res)) {
+  const row = { scenario: s }
+  for (const [name] of variants) row[name] = +med(res[s][name]).toFixed(1)
+  for (const [name] of variants.slice(1)) row[`${name}Δ%`] = +((med(res[s][name]) / med(res[s][base]) - 1) * 100).toFixed(1)
+  rows.push(row)
+}
+console.table(rows)
+if (process.env.OUT) (await import('node:fs')).writeFileSync(process.env.OUT, JSON.stringify({ rounds: +rounds, raw: res, rows }, null, 1))

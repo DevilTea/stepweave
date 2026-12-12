@@ -1,6 +1,6 @@
 import type { ObjectContract, ObjectFailures, ShapeOutput } from '../object-fields'
 import { requirePolicy } from '../../../internal/visit'
-import { defineValidationStepFactory, flattenIssues } from '../../../validation-authoring'
+import { defineValidationStepFactory, joinIssueGroups } from '../../../validation-authoring'
 import { isObjectValue, normalizeObjectShape, validateDeclaredFields } from '../object-fields'
 
 interface StrictObjectFailures extends ObjectFailures {
@@ -30,7 +30,7 @@ export const strictObject = /* @__PURE__ */ defineValidationStepFactory('strictO
 				return unexpected
 			const r = validateDeclaredFields(value, keys, children, key => fail('missingKey', { key }).error, policy)
 			if (unexpected)
-				return r.ok ? unexpected : failWith(flattenIssues([unexpected.error, r.error]))
+				return r.ok ? unexpected : failWith(joinIssueGroups([unexpected.error, r.error]))
 			return r.ok ? success(r.value as ShapeOutput<A[0]>) : failWith(r.error)
 		} })
 	})
