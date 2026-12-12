@@ -198,7 +198,23 @@ function createSyncLeafExecutor(definition: Definition, codes: readonly string[]
 		return result
 	}
 }
-let boundLeafOperations: Set<symbol> | undefined
+// Trusted built-in factories opt in to setup-bound executors by their
+// operation identity. Each opt-in keeps its own set.
+function trustedOperations() {
+	let identities: Set<symbol> | undefined
+	return {
+		add<F extends (...params: never[]) => unknown>(factory: F): F {
+			const identity = getOperationIdentity(factory)
+			if (!identity)
+				throw new TypeError('unregistered factory')
+			identities ??= new Set()
+			identities.add(identity)
+			return factory
+		},
+		has: (identity: symbol) => identities?.has(identity) === true,
+	}
+}
+const boundLeafOperations = trustedOperations()
 // A bound leaf also exposes direct(value), which performs exactly what
 // run(success(value)) performs without allocating the incoming Result.
 interface BoundLeafExecutor { readonly run: Execution, readonly direct: DirectExecution }
@@ -206,12 +222,7 @@ interface BoundLeafExecutor { readonly run: Execution, readonly direct: DirectEx
 // Only closed own or projected kernels that return exactly one fresh result
 // from success or fail may bind their helpers outside the invocation.
 export function bindInternalLeafHelpers<F extends (...params: never[]) => unknown>(factory: F): F {
-	const identity = getOperationIdentity(factory)
-	if (!identity)
-		throw new TypeError('unregistered factory')
-	boundLeafOperations ??= new Set()
-	boundLeafOperations.add(identity)
-	return factory
+	return boundLeafOperations.add(factory)
 }
 
 // The two bound leaf executors repeat the same reference check and run
@@ -269,17 +280,11 @@ function createBoundProjectLeafExecutor(definition: Definition, codes: readonly 
 		},
 	}
 }
-let reusableChildOperations: Set<symbol> | undefined
+const reusableChildOperations = trustedOperations()
 
 // Only trusted built-in factories that never expose their handles opt in.
 export function reuseInternalChildHandles<F extends (...params: never[]) => unknown>(factory: F): F {
-	const identity = getOperationIdentity(factory)
-	if (!identity) {
-		throw new TypeError('unregistered factory')
-	}
-	reusableChildOperations ??= new Set()
-	reusableChildOperations.add(identity)
-	return factory
+	return reusableChildOperations.add(factory)
 }
 
 function makeProjectChildHandles(roles: readonly PropertyKey[], kids: Readonly<Record<PropertyKey, RuntimeStep>>, directs: readonly (DirectExecution | undefined)[], context?: ExecutionContext) {
@@ -517,9 +522,9 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 								const verify = verifyResult
 								let reference: symbol | null | undefined = null
 								const leaf = mode === 'sync' && channel === 'success' && !caseMeta && roles.length === 0 && (policy === 'own' || policy === 'project')
-								const reuse = roles.length > 0 && reusableChildOperations?.has(operationIdentity) === true
+								const reuse = roles.length > 0 && reusableChildOperations.has(operationIdentity)
 								const multiProject = mode === 'sync' && channel === 'success' && !caseMeta && (roles.length > 1 || (roles.length === 1 && reuse)) && policy === 'project'
-								const boundLeaf = leaf && boundLeafOperations?.has(operationIdentity)
+								const boundLeaf = leaf && boundLeafOperations.has(operationIdentity)
 									? policy === 'project'
 										? createBoundProjectLeafExecutor(definition, codes, execute, projectOwn)
 										: createBoundOwnLeafExecutor(definition, codes, execute)
