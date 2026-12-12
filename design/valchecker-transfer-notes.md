@@ -582,6 +582,81 @@ tarball matched the measured SHA-256. An initial lint failure in the
 recovered Round 7 profile JSON was corrected by indentation-only
 serialization (parsed values unchanged); the entire check was rerun.
 
+### Round 10: cached reference checks and direct nested Pipeline children
+
+Status: retained candidate; full local check and six-adapter verification passed.
+The Round 10 profile of warm flat execution showed `requireExecutionReference`
+at about 5% of self time, even though almost every node has no free
+recursive reference. A configured node's unresolved binding is recorded once
+in `initializeReferences` and never changes afterwards, and executors become
+reachable only after that initialization. Factor A
+(`internal/references.ts` `checkExecutionReference`, `internal/core.ts` and
+`internal/pipeline.ts` executors) lets each executor resolve the binding on
+first use and skip later `freeReferences` lookups when the node has none. A
+node that has a binding still checks the context id and `liveContexts` on
+every call, so escaped references and child handles keep failing.
+
+Factor B follows Valchecker's setup-time child capture. A nested synchronous
+Pipeline Step now records its Pipeline executor next to its runtime record
+(`rememberRuntime`), and `createSyncProjectChildrenExecutor` captures it
+when building the child handle map. For a fresh successful value,
+`run(success(value), context)` and `direct(value, context)` perform the
+same reference check and the same Pipeline execution, so each handle calls
+`direct` and still passes the Result through `verifyResult`. Async
+Pipelines, opaque Steps and incoming failures keep the existing path.
+
+Two new recursive tests cover repeated bound and unbound executions in
+both orders (leaked reference, partial Object, Array child and wrapped
+Step), and a projected multi-child factory whose children are nested
+Pipelines that contain the reference, including escaped child handles.
+They pass on the base commit, and each fails against a deliberately
+broken variant (A: stop checking after one bound execution; B: drop the
+execution context on the direct path). The existing case, ownership,
+projection and multi-child ordering tests are unchanged and pass. A
+differential run over recursive, flat and nested success and failure
+inputs produced byte-identical Results for base and candidate.
+
+The paired experiment ran on a 4 vCPU cloud VM (Node 24.20.0), not the
+Ryzen host of earlier rounds, with 15 rounds rotating base, an identical
+base copy as a control, and the candidate (495 process cells):
+
+| Scenario | Base ns | Control | Candidate | Change | Faster rounds |
+|---|---:|---:|---:|---:|---:|
+| string | 49.0 | +0.8% | 27.6 | -43.6% | 15/15 |
+| string-failure | 75.1 | +3.5% | 57.1 | -24.0% | 15/15 |
+| trim-min | 300.8 | -1.8% | 257.3 | -14.5% | 15/15 |
+| trim-min-failure | 416.1 | -0.7% | 363.6 | -12.6% | 12/15 |
+| flat-10 | 1533.5 | +1.4% | 1137.3 | -25.8% | 15/15 |
+| flat-10-failure | 2303.5 | -3.5% | 1909.1 | -17.1% | 15/15 |
+| nested-array | 2550.4 | -1.0% | 2023.5 | -20.7% | 15/15 |
+| nested-array-failure | 4860.3 | +3.1% | 4449.6 | -8.4% | 14/15 |
+| construct-trim-min | 17731.9 | +1.6% | 18054.7 | +1.8% | 7/15 |
+| construct-flat-10 | 91367.5 | -0.0% | 90343.8 | -1.1% | 5/15 |
+| construct-nested-array | 87138.6 | +4.4% | 90896.5 | +4.3% | 4/15 |
+
+An earlier separate pass measured B on top of A at -9.5% for flat success
+and -11.3% for flat failure, with string unchanged. Construction medians
+stay within the control's spread, but the candidate was faster in only
+5/15 and 4/15 flat and nested rounds; B adds one runtime-record lookup per
+child at configuration. Treat construction as unchanged but watched.
+[Paired samples, controls and bundle deltas](experiments/valchecker-round-10-reference-and-direct-child.json),
+measured with the [cell and rotation harness](experiments/valchecker-round-10-paired-cell.mjs.txt).
+
+The [six-adapter suite](experiments/valchecker-round-10-validator-suite.json)
+verified all 132 cells against the exact candidate on the same VM. Warm
+Stepweave success medians were 30 ns (string), 244 ns (trim/min), 1,058 ns
+(flat) and 1,775 ns (nested), against 55, 276, 1,424 and 2,234 ns in the
+same-host Round 9 suite. Valchecker measured 441 ns and Valibot 442 ns for
+flat success, so a several-fold warm gap remains on structures. Stepweave
+construction medians were 15.3, 82.9 and 82.6 microseconds against
+Valchecker's 7.3 microseconds for flat. These are same-host observations,
+not a parity claim.
+
+The measured artifact SHA-256 is
+`f4350d845f3383cb9f5f41f82515150c350c7d65fb60c9bfaa5a2399bc33794d`.
+Compared with Round 9, selective-import bundles grew 64 B gzip
+(inline-one) to 217 B (all-public). Full local pnpm check passed.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -610,23 +685,23 @@ serialization (parsed values unchanged); the entire check was rerun.
 - **7. Local ownership.** Reject lazy additional-Step WeakSet.
 - **8. Child normalization.** Reject empty-map/key enumeration shortcut.
 - **9. Definition shape.** Retain fixed literal for ordinary metadata subject to full validation.
+- **10. Reference checks and nested children.** Retain the cached
+  binding check and direct nested synchronous Pipeline children, subject
+  to full validation.
 
 ## Next experiment
 
-Profile the retained fixed-shape path before changing further factors.
-Measure the single-callback diagnostic source record separately: store
-the callback directly in the private WeakMap and preserve the fresh
-frozen getImplementationSource output, including case/asUnion/selected
-views and inline Steps. Then isolate the private runtime reference
-record and reference initialization; both are in the remaining profile.
-Valchecker's key/executor snapshot remains a useful construction
-reference. A separate child normalization path for trusted built-in
-structural kernels may reduce duplicate shape copying, but only after
-documenting the exact ownership and getter/snapshot invariants. Measure
-the dependent/evidence/case Definition fallback and consider its own
-fixed shapes only if evidence warrants. Continue to measure construction
-and execution separately; no weakening of ownership, Result checks,
-immutability or public metadata is authorized.
+Warm structure execution is now dominated by `validateDeclaredFields`
+(about 43% of flat self time) and `verifyResult` (about 16%). First,
+measure setup-bound helpers for the remaining trusted leaves, such as
+trim and minLength, which still use the generic leaf wrapper. Then build a
+construction harness with a longer, controlled run before testing any
+construction factor: a flat Object construction performs about 32 WeakMap
+sets, 43 WeakSet adds and 213 freezes, and the private runtime record and
+reference initialization remain the largest attributable costs. Keep the
+Round 9 single-callback and Definition-fallback ideas in that queue.
+Continue to measure construction and execution separately; no weakening
+of ownership, Result checks, immutability or public metadata is authorized.
 
 These rounds are experiments. Each recorded outcome should identify its
 source pointers, correctness checks, measured impact and adoption status.

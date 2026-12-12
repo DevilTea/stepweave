@@ -164,3 +164,65 @@ it('keeps contextual input and rejects incompatible bodies at compile time', () 
 			.recursive<string, never>(() => v.input<string>())
 	}
 })
+
+it('keeps rejecting escaped references after earlier checks and bound executions', () => {
+	let leaked!: Step<unknown, Tree, TreeError>
+	let partial!: Pipeline<unknown, Tree, TreeError, 'sync'>
+	let children!: Pipeline<unknown, Tree[], TreeError, 'sync'>
+	let wrapped!: Step<unknown, Tree, TreeError>
+	const closed = v.object({ name: v.string(), children: v.array(v.unknown()) })
+	const tree = v.recursive<Tree, TreeError>((self) => {
+		leaked = self
+		children = v.array(self)
+		partial = v.object({ name: v.string(), children })
+		wrapped = partial.asStep()
+		return partial
+	})
+	const deep: Tree = { name: 'root', children: [{ name: 'mid', children: [leaf] }] }
+	// Each executor may remember its binding after the first check; repeated
+	// bound and unbound executions must keep the same outcome in either order.
+	for (let round = 0; round < 3; round++) {
+		assert.throws(() => leaked.run(success(leaf)), /Unbound/)
+		assert.throws(() => partial.execute(leaf), /Unbound/)
+		assert.throws(() => children.execute([leaf]), /Unbound/)
+		assert.throws(() => wrapped.run(success(leaf)), /Unbound/)
+		assert.throws(() => wrapped.run(failure('prior')), /Unbound/)
+		assert.deepEqual(tree.execute(deep), success(deep))
+		assert.deepEqual(closed.execute(leaf), success(leaf))
+	}
+})
+
+it('checks nested synchronous Pipeline children of projected multi-child steps', () => {
+	const handles: ((input: unknown) => unknown)[] = []
+	const pair = defineStepFactory('test/recursive-pair', { mode: 'sync' })
+		.description('Run two projected children in order')
+		.contract<{ input: unknown, output: Tree, children: { left: Step<unknown, Tree, TreeError>, right: Step<unknown, Tree, TreeError> }, failureOutput: { kind: 'project', error: TreeError }, params: [left: Step<unknown, Tree, TreeError>, right: Step<unknown, Tree, TreeError>] }>()
+		.failureOutput('project')
+		.implement(({ step }) => (left, right) => step({ children: { left, right }, execute: ({ value, children, success: accept, failWith }) => {
+			handles.push(children.left, children.right)
+			const l = children.left(value)
+			if (!l.ok)
+				return failWith(l.error)
+			const r = children.right(l.value)
+			return r.ok ? accept(r.value) : failWith(r.error)
+		} }))
+		.build()
+	let leakedPair!: Step<unknown, Tree, TreeError>
+	const tree = v.recursive<Tree, TreeError>((self) => {
+		const node = v.object({ name: v.string(), children: v.array(self) })
+		const grandchildren = v.object({ name: v.string(), children: v.array(node) })
+		leakedPair = pair(node.asStep(), grandchildren.asStep())
+		return leakedPair
+	})
+	const deep: Tree = { name: 'root', children: [{ name: 'mid', children: [leaf] }] }
+	for (let round = 0; round < 2; round++) {
+		assert.deepEqual(tree.execute(deep), success(deep))
+		const bad = tree.execute({ name: 'root', children: [{ name: 'mid', children: [{ name: 1, children: [] }] }] })
+		assert(!bad.ok)
+		assert.deepEqual(bad, tree.execute({ name: 'root', children: [{ name: 'mid', children: [{ name: 1, children: [] }] }] }))
+		assert.throws(() => leakedPair.run(success(deep)), /Unbound/)
+	}
+	assert(handles.length > 0)
+	for (const handle of handles)
+		assert.throws(() => handle(leaf), /Unbound/)
+})
