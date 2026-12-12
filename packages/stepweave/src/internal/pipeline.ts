@@ -127,15 +127,21 @@ function createPipelineExecutor(mode: Mode, definition: PipelineDefinition, runs
 function configurePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]) {
 	if (mode !== 'sync' && mode !== 'async')
 		throw new TypeError('invalid pipeline mode')
-	const snapshot = Object.freeze([...steps])
-	for (const s of snapshot) {
+	// One pass over a private copy checks each Step and collects its
+	// Definition and runtime; the copy itself is never exposed.
+	const definitions: Definition[] = []
+	const runtimes: NonNullable<ReturnType<typeof getRuntime>>[] = []
+	for (const s of [...steps]) {
 		requireOwnedStep(s)
 		if (mode === 'sync' && s.mode !== 'sync')
 			throw new TypeError('async in sync')
+		const stepDefinition = s.definition
+		definitions.push(stepDefinition)
+		runtimes.push(getRuntime(stepDefinition)!)
 	}
-	const definition: PipelineDefinition = Object.freeze({ kind: 'pipeline', mode, steps: Object.freeze(snapshot.map(s => s.definition)) })
+	const definition: PipelineDefinition = Object.freeze({ kind: 'pipeline', mode, steps: Object.freeze(definitions) })
 	initializeReferences(definition)
-	const runs = Object.freeze(definition.steps.map(d => getRuntime(d)!))
+	const runs = Object.freeze(runtimes)
 	const execute = createPipelineExecutor(mode, definition, runs, mode === 'sync' && definition.steps.length > 0 ? getDirectRuntime(definition.steps[0]!) : undefined)
 	const boundary = summarizeBoundary(definition.steps)
 	let reference: symbol | null | undefined = null

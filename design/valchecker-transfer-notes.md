@@ -1313,6 +1313,44 @@ artifact SHA-256 is
 The core chunk grew by 9 B gzip and two entry chunks shrank by 1 B each.
 Full local pnpm check passed.
 
+### Round 30: one pass when a Pipeline is configured
+
+Status: retained; full local check and six-adapter verification passed.
+`configurePipeline` froze a snapshot of the Steps, looped over it for
+ownership and mode checks, mapped it to Definitions and then mapped the
+Definitions to runtimes. The snapshot is private and never exposed, so it
+is now an unfrozen copy, and one loop checks each Step and collects its
+Definition and runtime. The order of checks and errors is the same, the
+public `steps` list is still a fresh frozen array, and
+`initializeReferences` still runs before the executor is made.
+
+Results were identical across the 981 cases and the existing 366 tests
+pass. Mutants that skip the ownership check (6 failures), reverse the
+Definitions (16) or the runtimes (47), or leave `steps` unfrozen (1) are
+all caught.
+
+Main ran 5% to 6% slower than its identical copy on construct-trim-min in
+both 16-round runs, so the change is also compared with the copy round by
+round:
+
+| Scenario | Change vs main | vs main copy | Faster than copy |
+|---|---:|---:|---:|
+| construct-trim-min (run A) | -12.2% | -6.6% | 15/16 |
+| construct-trim-min (run B) | -12.4% | -8.8% | 15/16 |
+| construct-nested-array | -4.3% | -4.3% | 14/16 |
+| construct-flat-10 | -1.1% | -0.9% | 9/16 |
+| trim-min (A, B) | +2.5%, +0.2% | +2.3%, +1.6% | 6/16, 5/16 |
+| flat-10 | +2.2% | +2.8% | 6/16 |
+| nested-array | -2.0% | -3.4% | 9/16 |
+
+The runtime path is unchanged and its numbers stay within the control
+(the copy itself moved by up to 4.4%).
+[Paired samples](experiments/valchecker-round-30-pipeline-single-pass.json).
+The [six-adapter suite](experiments/valchecker-round-30-validator-suite.json)
+verified all 132 cells. The measured artifact SHA-256 is
+`f99426dfeb624b94120f6932d6c63209c2d6f6bce7caefd59c44f2cadca5b339`.
+The core chunk grew by 17 B gzip. Full local pnpm check passed.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1381,6 +1419,8 @@ Full local pnpm check passed.
   strictObject and record failures 17% to 30% faster.
 - **29. Child roles replaced in place.** Retain, small: flat ten-field
   construction 4% to 6% faster, everything else within the control.
+- **30. One pass when a Pipeline is configured.** Retain: trim/min
+  construction about 7% to 9% and nested construction about 4% faster.
 
 ## Refactor passes
 

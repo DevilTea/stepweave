@@ -1,0 +1,2158 @@
+{
+	"format": 1,
+	"mode": "timing",
+	"host": {
+		"node": "v24.20.0",
+		"platform": "linux",
+		"architecture": "x64",
+		"cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+	},
+	"versions": {
+		"stepweave": {
+			"version": "0.0.0",
+			"sha256": "f99426dfeb624b94120f6932d6c63209c2d6f6bce7caefd59c44f2cadca5b339"
+		},
+		"zod": "4.6.7",
+		"valibot": "1.6.0",
+		"valchecker": {
+			"version": "0.0.33",
+			"commit": "38a71630495b4a0f23bcc04d501810cfcd9e7b6c",
+			"lockSha256": "a994fc2ff6043e3ab0b3f1a30d08008230fe4660b8aab9747054aaadc1ca470c"
+		},
+		"consumerLockSha256": "834f3c85a74d1566518124714c3ae96cfffb2491a84734e5c6ad3ec12225d4f0"
+	},
+	"measurement": {
+		"inputs": 64,
+		"retained": 256,
+		"warmupMs": 150,
+		"sampleMs": 100,
+		"samples": 5,
+		"batches": 2
+	},
+	"adapters": [
+		"stepweave",
+		"zod-classic",
+		"zod-mini",
+		"zod-compile",
+		"valibot",
+		"valchecker"
+	],
+	"scenarios": [
+		"string",
+		"string-failure",
+		"trim-min",
+		"trim-min-failure",
+		"flat-10",
+		"flat-10-failure",
+		"nested-array",
+		"nested-array-failure",
+		"construct-trim-min",
+		"construct-flat-10",
+		"construct-nested-array"
+	],
+	"summary": [
+		{
+			"scenario": "string",
+			"medianNsPerBatchMean": {
+				"stepweave": 20.65002835463687,
+				"zod-classic": 12.937006543618192,
+				"zod-mini": 12.604957670998825,
+				"zod-compile": 13.820112592868696,
+				"valibot": 12.253985562583148,
+				"valchecker": 10.945666971200954
+			}
+		},
+		{
+			"scenario": "string-failure",
+			"medianNsPerBatchMean": {
+				"stepweave": 33.26454894518957,
+				"zod-classic": 2098.604890111816,
+				"zod-mini": 1863.8145433918653,
+				"zod-compile": 2094.5537365206865,
+				"valibot": 82.74246684230837,
+				"valchecker": 28.77337316806812
+			}
+		},
+		{
+			"scenario": "trim-min",
+			"medianNsPerBatchMean": {
+				"stepweave": 70.81841833709697,
+				"zod-classic": 73.48520082811211,
+				"zod-mini": 67.6079890766216,
+				"zod-compile": 34.125288623888224,
+				"valibot": 55.43959208900618,
+				"valchecker": 40.367382377157696
+			}
+		},
+		{
+			"scenario": "trim-min-failure",
+			"medianNsPerBatchMean": {
+				"stepweave": 86.20421758567221,
+				"zod-classic": 2580.2149124094153,
+				"zod-mini": 2381.3417758480155,
+				"zod-compile": 2566.3594469585205,
+				"valibot": 92.53151997609129,
+				"valchecker": 42.34200437331129
+			}
+		},
+		{
+			"scenario": "flat-10",
+			"medianNsPerBatchMean": {
+				"stepweave": 664.552063949547,
+				"zod-classic": 102.56463100151143,
+				"zod-mini": 567.7505680566037,
+				"zod-compile": 31.846288046102536,
+				"valibot": 435.13362815285944,
+				"valchecker": 458.23590516729024
+			}
+		},
+		{
+			"scenario": "flat-10-failure",
+			"medianNsPerBatchMean": {
+				"stepweave": 796.8684021419781,
+				"zod-classic": 2893.046492065731,
+				"zod-mini": 3566.220051110177,
+				"zod-compile": 3275.157287837009,
+				"valibot": 860.3119376445778,
+				"valchecker": 423.7220683498107
+			}
+		},
+		{
+			"scenario": "nested-array",
+			"medianNsPerBatchMean": {
+				"stepweave": 939.9063328690847,
+				"zod-classic": 282.42762421588264,
+				"zod-mini": 726.9648031603444,
+				"zod-compile": 90.13353111987061,
+				"valibot": 506.8401954314644,
+				"valchecker": 390.84975167082837
+			}
+		},
+		{
+			"scenario": "nested-array-failure",
+			"medianNsPerBatchMean": {
+				"stepweave": 1764.0235226360398,
+				"zod-classic": 4374.961129886468,
+				"zod-mini": 4506.920813602473,
+				"zod-compile": 4215.183764270509,
+				"valibot": 1324.7909723153848,
+				"valchecker": 1050.486967275975
+			}
+		},
+		{
+			"scenario": "construct-trim-min",
+			"medianNsPerBatchMean": {
+				"stepweave": 4322.728248654487,
+				"zod-classic": 7721.464609374998,
+				"zod-mini": 2605.506073465884,
+				"zod-compile": 25288.615012519014,
+				"valibot": 175.99304655199103,
+				"valchecker": 1025.7879146841456
+			}
+		},
+		{
+			"scenario": "construct-flat-10",
+			"medianNsPerBatchMean": {
+				"stepweave": 36707.731192129635,
+				"zod-classic": 17683.516427865605,
+				"zod-mini": 13590.387526210769,
+				"zod-compile": 74043.77663352274,
+				"valibot": 1499.065995618214,
+				"valchecker": 7429.240495917319
+			}
+		},
+		{
+			"scenario": "construct-nested-array",
+			"medianNsPerBatchMean": {
+				"stepweave": 30373.26428013393,
+				"zod-classic": 31336.80871616809,
+				"zod-mini": 15816.852098651962,
+				"zod-compile": 81738.06523437498,
+				"valibot": 772.3850768827162,
+				"valchecker": 4976.017051002311
+			}
+		}
+	],
+	"rows": [
+		{
+			"batch": 0,
+			"adapter": "stepweave",
+			"scenario": "string",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				20.598564014382518,
+				20.195400550924138,
+				20.203074290470646,
+				21.085566831633074,
+				21.194074563574954
+			],
+			"medianNs": 20.598564014382518,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-classic",
+			"scenario": "string",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				13.623623895956127,
+				13.919890451002226,
+				13.52483148316455,
+				13.277850495632157,
+				11.450437474351077
+			],
+			"medianNs": 13.52483148316455,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-mini",
+			"scenario": "string",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				13.513970122831124,
+				12.91224808383604,
+				12.533593386528807,
+				12.36205774616687,
+				11.70555272542028
+			],
+			"medianNs": 12.533593386528807,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-compile",
+			"scenario": "string",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				13.755388158705566,
+				14.558181608014689,
+				13.125042393614345,
+				13.284116704358023,
+				14.806542161795926
+			],
+			"medianNs": 13.755388158705566,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valibot",
+			"scenario": "string",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				12.027589533138325,
+				12.375462470694924,
+				11.213143900793707,
+				11.406638395008105,
+				11.577368537069683
+			],
+			"medianNs": 11.577368537069683,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valchecker",
+			"scenario": "string",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				11.606675543373298,
+				11.003912962336967,
+				10.474436836345477,
+				11.607485773928033,
+				10.875378025947633
+			],
+			"medianNs": 11.003912962336967,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-classic",
+			"scenario": "string-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				2361.900231306646,
+				3186.4687817581307,
+				2121.499174288617,
+				1780.1775163724378,
+				2048.0011043848162
+			],
+			"medianNs": 2121.499174288617,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-mini",
+			"scenario": "string-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				2262.0154443641627,
+				2268.6197306315107,
+				1577.3336063508061,
+				1742.702115812917,
+				1614.5375000000006
+			],
+			"medianNs": 1742.702115812917,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-compile",
+			"scenario": "string-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				2328.9278506324404,
+				2204.5593089788727,
+				2591.2050134519864,
+				2032.2769480519466,
+				1712.3652899343542
+			],
+			"medianNs": 2204.5593089788727,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valibot",
+			"scenario": "string-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				80.31918162717179,
+				77.90174976941871,
+				73.29201014305818,
+				109.9200427775042,
+				107.14737040592428
+			],
+			"medianNs": 80.31918162717179,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valchecker",
+			"scenario": "string-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				33.191960871781795,
+				27.728721439662817,
+				27.933985951619825,
+				27.429499613804726,
+				27.00717244106055
+			],
+			"medianNs": 27.728721439662817,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "stepweave",
+			"scenario": "string-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				34.033013563991986,
+				36.947960880231726,
+				33.10391651218219,
+				35.40787764842512,
+				33.55223084872236
+			],
+			"medianNs": 34.033013563991986,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-mini",
+			"scenario": "trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				68.6314022147312,
+				72.28308657715792,
+				74.29933131241081,
+				64.98802910809353,
+				65.91616573863153
+			],
+			"medianNs": 68.6314022147312,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-compile",
+			"scenario": "trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				34.74905379898146,
+				43.669518717511615,
+				37.48971404150672,
+				35.524168556472475,
+				34.73905624722098
+			],
+			"medianNs": 35.524168556472475,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valibot",
+			"scenario": "trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				55.93980358549332,
+				59.1869560842803,
+				54.1571062014765,
+				52.3039522674029,
+				51.56010721886757
+			],
+			"medianNs": 54.1571062014765,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valchecker",
+			"scenario": "trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				52.428469647530534,
+				50.33376568338486,
+				43.70154126111764,
+				36.128884211408625,
+				35.32876585534049
+			],
+			"medianNs": 43.70154126111764,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "stepweave",
+			"scenario": "trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				91.9853379959383,
+				75.3200255747542,
+				85.20865910268294,
+				74.89471847440564,
+				71.1291167835033
+			],
+			"medianNs": 75.3200255747542,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-classic",
+			"scenario": "trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				80.90266003572168,
+				78.27611680943794,
+				75.58847342752848,
+				69.75005510110705,
+				79.00423091506578
+			],
+			"medianNs": 78.27611680943794,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-compile",
+			"scenario": "trim-min-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				2819.7881829470193,
+				3215.3858667695463,
+				2131.5464705381473,
+				2642.6140471813724,
+				2215.5227292847026
+			],
+			"medianNs": 2642.6140471813724,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valibot",
+			"scenario": "trim-min-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				131.61993029818055,
+				118.70427634077788,
+				90.40650222026149,
+				92.68630527790964,
+				88.25640840200947
+			],
+			"medianNs": 92.68630527790964,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valchecker",
+			"scenario": "trim-min-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				45.64750812518258,
+				50.27354056064991,
+				41.55917493949146,
+				47.20882398483288,
+				42.204846949111335
+			],
+			"medianNs": 45.64750812518258,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "stepweave",
+			"scenario": "trim-min-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				83.0650964169944,
+				80.24871289543962,
+				95.9949634859934,
+				88.03060262328304,
+				88.86981714253214
+			],
+			"medianNs": 88.03060262328304,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-classic",
+			"scenario": "trim-min-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				2593.8785440811266,
+				3237.92181372549,
+				2130.612355245232,
+				2186.1277714734624,
+				3740.3898255813942
+			],
+			"medianNs": 2593.8785440811266,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-mini",
+			"scenario": "trim-min-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				2303.2541590073524,
+				2435.1919781931474,
+				2590.9758122930452,
+				2284.620526361733,
+				1815.3726435614833
+			],
+			"medianNs": 2303.2541590073524,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valibot",
+			"scenario": "flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				646.7358689466058,
+				472.7031628100425,
+				402.0473773469651,
+				433.2373414980598,
+				492.61471132640185
+			],
+			"medianNs": 472.7031628100425,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valchecker",
+			"scenario": "flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				439.51531742125997,
+				456.1264867921777,
+				478.9399557674631,
+				464.0629128934089,
+				423.5771087398374
+			],
+			"medianNs": 456.1264867921777,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "stepweave",
+			"scenario": "flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				683.5384069055945,
+				688.5575509361237,
+				665.216768617021,
+				631.5704893391272,
+				643.0968595805925
+			],
+			"medianNs": 665.216768617021,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-classic",
+			"scenario": "flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				104.27583348625383,
+				110.24205962501766,
+				94.53758962064376,
+				97.8242065231001,
+				102.89572529797184
+			],
+			"medianNs": 102.89572529797184,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-mini",
+			"scenario": "flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				600.6465699461952,
+				543.5860461578582,
+				572.7944006598243,
+				561.0251480617369,
+				553.9239649681526
+			],
+			"medianNs": 561.0251480617369,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-compile",
+			"scenario": "flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				33.055266655930566,
+				38.190549078555016,
+				32.60414438746764,
+				32.65615431940729,
+				36.42882086111633
+			],
+			"medianNs": 33.055266655930566,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valchecker",
+			"scenario": "flat-10-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				453.94858232584903,
+				447.6071959120847,
+				404.2896715281362,
+				380.72930372807014,
+				383.1602386280039
+			],
+			"medianNs": 404.2896715281362,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "stepweave",
+			"scenario": "flat-10-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				777.9052705223882,
+				759.5836142492714,
+				719.0364966651333,
+				872.9132332402241,
+				737.2018499410378
+			],
+			"medianNs": 759.5836142492714,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-classic",
+			"scenario": "flat-10-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				3218.227237654321,
+				3459.2340293141588,
+				2835.0832201086946,
+				2812.924348021583,
+				2836.5745584239135
+			],
+			"medianNs": 2836.5745584239135,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-mini",
+			"scenario": "flat-10-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				4124.49621710526,
+				4100.506626308901,
+				3503.609725336322,
+				3513.5759529147986,
+				3080.9194143700774
+			],
+			"medianNs": 3513.5759529147986,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-compile",
+			"scenario": "flat-10-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				3500.0858360389607,
+				3914.469101562499,
+				3127.9010416666656,
+				2793.1129743303586,
+				3288.717830882353
+			],
+			"medianNs": 3288.717830882353,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valibot",
+			"scenario": "flat-10-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				1004.4784905205657,
+				979.0548735119045,
+				743.0961561311789,
+				846.2121043019484,
+				1004.2541271690222
+			],
+			"medianNs": 979.0548735119045,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "stepweave",
+			"scenario": "nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				827.103687169312,
+				886.9719335272421,
+				999.9723165760871,
+				970.649835015528,
+				855.319090194201
+			],
+			"medianNs": 886.9719335272421,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-classic",
+			"scenario": "nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				269.65068312198065,
+				290.6056038490146,
+				261.6876125041862,
+				268.4481707317073,
+				275.452700916461
+			],
+			"medianNs": 269.65068312198065,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-mini",
+			"scenario": "nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				777.7355643656717,
+				950.113167475728,
+				883.2283260440182,
+				768.9216983161258,
+				649.5730140793851
+			],
+			"medianNs": 777.7355643656717,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-compile",
+			"scenario": "nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				93.8374084414025,
+				96.77585586213303,
+				85.24144426412828,
+				85.66029886388556,
+				86.46190855982765
+			],
+			"medianNs": 86.46190855982765,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valibot",
+			"scenario": "nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				475.79828810140083,
+				500.3992577624839,
+				479.80133517495415,
+				466.4425699626864,
+				461.14505899705006
+			],
+			"medianNs": 475.79828810140083,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valchecker",
+			"scenario": "nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				368.5798791273584,
+				362.3398383171072,
+				377.18591638513504,
+				415.666909075798,
+				415.51543839570047
+			],
+			"medianNs": 377.18591638513504,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-classic",
+			"scenario": "nested-array-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				4847.815012792398,
+				4406.991660814605,
+				3957.7588383838397,
+				4079.3965657552103,
+				4807.9779524539845
+			],
+			"medianNs": 4406.991660814605,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-mini",
+			"scenario": "nested-array-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				4933.52363404088,
+				5143.240172955972,
+				3949.95618718593,
+				5411.061745689655,
+				4394.642380617976
+			],
+			"medianNs": 4933.52363404088,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-compile",
+			"scenario": "nested-array-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				4470.657276785713,
+				4191.029411764704,
+				4329.621605039268,
+				4178.786096256683,
+				3984.564125951774
+			],
+			"medianNs": 4191.029411764704,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valibot",
+			"scenario": "nested-array-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				1112.0155805476531,
+				1202.0377764423079,
+				1356.559244791667,
+				1301.3686174084862,
+				1278.3576162316467
+			],
+			"medianNs": 1278.3576162316467,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valchecker",
+			"scenario": "nested-array-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				798.179855081716,
+				841.6130499865449,
+				968.4919938816602,
+				1212.677244582043,
+				1098.337791871489
+			],
+			"medianNs": 968.4919938816602,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "stepweave",
+			"scenario": "nested-array-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				1472.6136270009417,
+				1428.736574497258,
+				1797.322647270115,
+				1785.8092077164006,
+				1803.4753744239642
+			],
+			"medianNs": 1785.8092077164006,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-mini",
+			"scenario": "construct-trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				3043.491822714008,
+				2573.537700452303,
+				2700.329202586207,
+				2645.8448057432433,
+				2513.013816318328
+			],
+			"medianNs": 2645.8448057432433,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-compile",
+			"scenario": "construct-trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				30677.563078703693,
+				27126.499461206906,
+				23234.570542279413,
+				21152.476562500004,
+				20109.30048076923
+			],
+			"medianNs": 23234.570542279413,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valibot",
+			"scenario": "construct-trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				170.97501538566743,
+				189.25976562499997,
+				206.4883762222516,
+				212.79531122344758,
+				209.88128483413905
+			],
+			"medianNs": 206.4883762222516,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valchecker",
+			"scenario": "construct-trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				1032.639685848745,
+				1477.5399043005673,
+				1242.0943089228933,
+				1068.9347533344737,
+				1073.4057241586536
+			],
+			"medianNs": 1073.4057241586536,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "stepweave",
+			"scenario": "construct-trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				5108.296316964285,
+				4608.7492647058825,
+				4623.86279585799,
+				4420.172757768365,
+				4148.950314153439
+			],
+			"medianNs": 4608.7492647058825,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-classic",
+			"scenario": "construct-trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				8712.430729166665,
+				7613.542930825241,
+				7417.724277712261,
+				7849.882343749997,
+				8188.843831380207
+			],
+			"medianNs": 7849.882343749997,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-compile",
+			"scenario": "construct-flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				79729.03046875,
+				71205.06676136363,
+				92015.91319444447,
+				76877.82812499999,
+				69585.26822916667
+			],
+			"medianNs": 76877.82812499999,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valibot",
+			"scenario": "construct-flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				1547.0967607460477,
+				1440.8994877992634,
+				1721.0567696861233,
+				1612.295264175257,
+				1717.6564882897603
+			],
+			"medianNs": 1612.295264175257,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valchecker",
+			"scenario": "construct-flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				8262.9109375,
+				8062.667284149487,
+				7225.30612098624,
+				7522.709059495194,
+				7175.302322247708
+			],
+			"medianNs": 7522.709059495194,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "stepweave",
+			"scenario": "construct-flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				33841.695963541664,
+				31814.540312499987,
+				29842.441550925934,
+				29080.94936342591,
+				28616.806640625
+			],
+			"medianNs": 29842.441550925934,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-classic",
+			"scenario": "construct-flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				20326.696113782044,
+				17862.60546875,
+				19283.69531250001,
+				18126.97443181817,
+				16680.22921875
+			],
+			"medianNs": 18126.97443181817,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-mini",
+			"scenario": "construct-flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				14401.642897727275,
+				16369.081380208336,
+				13164.388612689396,
+				11360.634624094204,
+				10651.235219594597
+			],
+			"medianNs": 13164.388612689396,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valibot",
+			"scenario": "construct-nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				702.9730988646583,
+				745.240245535714,
+				834.3527631403412,
+				758.5982630461166,
+				765.5258019098922
+			],
+			"medianNs": 758.5982630461166,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "valchecker",
+			"scenario": "construct-nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				5287.1972128378375,
+				4904.639501953126,
+				5010.803435496795,
+				5170.149765114378,
+				5291.667500000005
+			],
+			"medianNs": 5170.149765114378,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "stepweave",
+			"scenario": "construct-nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				32046.688437500005,
+				32936.709309895836,
+				32670.052083333343,
+				26696.871875,
+				27319.19585129311
+			],
+			"medianNs": 32046.688437500005,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-classic",
+			"scenario": "construct-nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				35933.67223011365,
+				49572.59912109374,
+				29835.51506696428,
+				31360.048828125025,
+				31836.501446759277
+			],
+			"medianNs": 31836.501446759277,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-mini",
+			"scenario": "construct-nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				15579.612898284313,
+				15614.205829326924,
+				13797.450794956141,
+				15801.070312499998,
+				13526.21511314654
+			],
+			"medianNs": 15579.612898284313,
+			"sink": 0
+		},
+		{
+			"batch": 0,
+			"adapter": "zod-compile",
+			"scenario": "construct-nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				93558.76562500003,
+				93647.65885416664,
+				82358.56953125,
+				76878.14843749997,
+				71286.45241477269
+			],
+			"medianNs": 82358.56953125,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-classic",
+			"scenario": "string",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				12.916094057400763,
+				13.9408731043711,
+				12.18525159868986,
+				12.349181604071834,
+				12.120407498875242
+			],
+			"medianNs": 12.349181604071834,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-mini",
+			"scenario": "string",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				12.676321955468843,
+				13.515536743780709,
+				12.78649127966449,
+				11.431880007133447,
+				11.639980728902822
+			],
+			"medianNs": 12.676321955468843,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-compile",
+			"scenario": "string",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				13.884837027031828,
+				14.460021469951316,
+				13.672630920580934,
+				14.043871024095846,
+				13.458345580318694
+			],
+			"medianNs": 13.884837027031828,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valibot",
+			"scenario": "string",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				12.380592295532702,
+				13.113821076374315,
+				14.195662277414373,
+				12.930602588096614,
+				12.802059777799624
+			],
+			"medianNs": 12.930602588096614,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valchecker",
+			"scenario": "string",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				12.041845926648064,
+				11.830411207373027,
+				10.857555286290038,
+				10.804820506769833,
+				10.887420980064938
+			],
+			"medianNs": 10.887420980064938,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "stepweave",
+			"scenario": "string",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				22.198502852048648,
+				20.701492694891222,
+				22.424408456515497,
+				19.55328963834314,
+				19.255399663269564
+			],
+			"medianNs": 20.701492694891222,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-mini",
+			"scenario": "string-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				2406.826971153845,
+				2348.3450638138142,
+				1984.9269709708133,
+				1815.363272186774,
+				1710.7157754376383
+			],
+			"medianNs": 1984.9269709708133,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-compile",
+			"scenario": "string-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				2402.705928872699,
+				3582.515727347161,
+				1903.1559648722623,
+				1984.5481640625005,
+				1784.8347781107307
+			],
+			"medianNs": 1984.5481640625005,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valibot",
+			"scenario": "string-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				85.16575205744495,
+				77.14267608980056,
+				76.96778642498279,
+				109.30667341389199,
+				112.3161906088268
+			],
+			"medianNs": 85.16575205744495,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valchecker",
+			"scenario": "string-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				32.88239884096553,
+				28.99865794699528,
+				29.81802489647342,
+				27.649364017819238,
+				32.5487888232721
+			],
+			"medianNs": 29.81802489647342,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "stepweave",
+			"scenario": "string-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				35.94642816065514,
+				35.94142511903667,
+				32.34908363007742,
+				32.2628788817311,
+				32.49608432638715
+			],
+			"medianNs": 32.49608432638715,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-classic",
+			"scenario": "string-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				2267.8147418478266,
+				2339.583200785928,
+				1980.1555775316467,
+				2075.7106059350153,
+				1915.726562500001
+			],
+			"medianNs": 2075.7106059350153,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-compile",
+			"scenario": "trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				31.953737218813902,
+				33.6417610639237,
+				32.52304398051787,
+				34.41989760937085,
+				32.72640869130397
+			],
+			"medianNs": 32.72640869130397,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valibot",
+			"scenario": "trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				59.6044650690418,
+				57.24507654509817,
+				56.722077976535864,
+				53.522684990922755,
+				52.603375176743896
+			],
+			"medianNs": 56.722077976535864,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valchecker",
+			"scenario": "trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				38.863435339252845,
+				36.49186819795413,
+				37.03322349319776,
+				46.14097766006448,
+				33.07460952383472
+			],
+			"medianNs": 37.03322349319776,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "stepweave",
+			"scenario": "trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				66.12472095852729,
+				66.20618022307431,
+				66.31681109943976,
+				71.74558009067954,
+				68.79921888759243
+			],
+			"medianNs": 66.31681109943976,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-classic",
+			"scenario": "trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				70.85770706738616,
+				65.68544539263493,
+				71.61854532381521,
+				68.69428484678627,
+				66.11443722497249
+			],
+			"medianNs": 68.69428484678627,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-mini",
+			"scenario": "trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				66.33792163751377,
+				66.58457593851203,
+				66.61851978171897,
+				64.60037970791304,
+				72.3320185920285
+			],
+			"medianNs": 66.58457593851203,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valibot",
+			"scenario": "trim-min-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				106.27206032372146,
+				92.60985286273115,
+				87.02603760581422,
+				92.37673467427295,
+				88.2157112665123
+			],
+			"medianNs": 92.37673467427295,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valchecker",
+			"scenario": "trim-min-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				47.32986042752,
+				46.02094455039468,
+				39.03650062144,
+				38.133546542488304,
+				38.54842462500617
+			],
+			"medianNs": 39.03650062144,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "stepweave",
+			"scenario": "trim-min-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				86.33785242153827,
+				94.42299322834887,
+				84.37783254806136,
+				78.90000915219144,
+				77.0114342040414
+			],
+			"medianNs": 84.37783254806136,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-classic",
+			"scenario": "trim-min-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				2566.551280737704,
+				3347.243656517094,
+				2293.4220124633425,
+				2765.593970848057,
+				2490.8863704219743
+			],
+			"medianNs": 2566.551280737704,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-mini",
+			"scenario": "trim-min-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				3867.967821782177,
+				2966.081960227273,
+				2459.429392688679,
+				1695.107019387201,
+				2229.5934383903123
+			],
+			"medianNs": 2459.429392688679,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-compile",
+			"scenario": "trim-min-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				2490.1048467356686,
+				3328.5683843085103,
+				2150.3286830357138,
+				2293.7103647360696,
+				2601.62666112957
+			],
+			"medianNs": 2490.1048467356686,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valchecker",
+			"scenario": "flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				464.41999498663114,
+				416.086661341853,
+				460.3453235424028,
+				465.9457084824092,
+				443.7868487365132
+			],
+			"medianNs": 460.3453235424028,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "stepweave",
+			"scenario": "flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				663.887359282073,
+				657.74006339436,
+				679.5291236413046,
+				637.9821938775508,
+				678.3653835720486
+			],
+			"medianNs": 663.887359282073,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-classic",
+			"scenario": "flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				102.23353670505102,
+				113.8543438957301,
+				102.73858583990798,
+				97.83992348935503,
+				92.81666913946583
+			],
+			"medianNs": 102.23353670505102,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-mini",
+			"scenario": "flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				582.6266836782253,
+				574.4759880514705,
+				552.384640017668,
+				578.519065738342,
+				564.3916121389891
+			],
+			"medianNs": 574.4759880514705,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-compile",
+			"scenario": "flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				32.371740370880254,
+				33.30302136173751,
+				30.043179496731412,
+				30.63730943627451,
+				30.374355892385143
+			],
+			"medianNs": 30.63730943627451,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valibot",
+			"scenario": "flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				397.15432466336375,
+				391.1195687875375,
+				422.07722177201515,
+				397.5640934956764,
+				397.6667938931294
+			],
+			"medianNs": 397.5640934956764,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "stepweave",
+			"scenario": "flat-10-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				757.5736964026162,
+				1035.4819329470201,
+				834.1531900346849,
+				834.2833844717181,
+				756.0798552345259
+			],
+			"medianNs": 834.1531900346849,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-classic",
+			"scenario": "flat-10-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				3329.062466896187,
+				4144.122726521164,
+				2703.4469615051894,
+				2832.7511888586946,
+				2949.5184257075484
+			],
+			"medianNs": 2949.5184257075484,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-mini",
+			"scenario": "flat-10-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				3811.7680640243916,
+				3618.864149305555,
+				4027.83674291237,
+				3423.258218344155,
+				3417.467146561133
+			],
+			"medianNs": 3618.864149305555,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-compile",
+			"scenario": "flat-10-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				3314.8296021533615,
+				3947.336174242425,
+				3111.695586089495,
+				3261.596744791665,
+				3117.9825697211145
+			],
+			"medianNs": 3261.596744791665,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valibot",
+			"scenario": "flat-10-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				715.384091948765,
+				682.5484375000002,
+				741.5690017772512,
+				960.0188498157245,
+				981.7689816268846
+			],
+			"medianNs": 741.5690017772512,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valchecker",
+			"scenario": "flat-10-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				442.5060916265571,
+				511.4343453452224,
+				443.1544651714851,
+				446.53435267857157,
+				429.3504593063191
+			],
+			"medianNs": 443.1544651714851,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-classic",
+			"scenario": "nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				295.20456530978464,
+				332.0840715310243,
+				340.9626929264833,
+				281.45828175639167,
+				279.3185667679658
+			],
+			"medianNs": 295.20456530978464,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-mini",
+			"scenario": "nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				641.635692477422,
+				627.3403767054572,
+				799.8488037359268,
+				737.7883542847027,
+				676.1940419550172
+			],
+			"medianNs": 676.1940419550172,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-compile",
+			"scenario": "nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				101.41864049318622,
+				112.349635776172,
+				93.31382027797679,
+				93.80515367991356,
+				92.17417745693722
+			],
+			"medianNs": 93.80515367991356,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valibot",
+			"scenario": "nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				493.27995284880035,
+				541.5586830821206,
+				554.2866578014183,
+				537.8821027615279,
+				491.4416420990565
+			],
+			"medianNs": 537.8821027615279,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valchecker",
+			"scenario": "nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				465.1046084449404,
+				447.09619475829504,
+				404.51358695652164,
+				382.5239843367598,
+				398.91011437595716
+			],
+			"medianNs": 404.51358695652164,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "stepweave",
+			"scenario": "nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				967.0543490872525,
+				846.7661497833149,
+				992.8407322109273,
+				1028.3461491141738,
+				1321.3964975717918
+			],
+			"medianNs": 992.8407322109273,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-mini",
+			"scenario": "nested-array-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				4540.379109465317,
+				5471.111942744753,
+				4059.9178479381444,
+				4080.317993164065,
+				3711.5960085900483
+			],
+			"medianNs": 4080.317993164065,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-compile",
+			"scenario": "nested-array-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				4832.235532407408,
+				4861.677503881989,
+				3546.35520361991,
+				4048.851483585855,
+				4239.338116776314
+			],
+			"medianNs": 4239.338116776314,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valibot",
+			"scenario": "nested-array-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				1175.5035361842104,
+				1164.620633848733,
+				1371.2243283991231,
+				1415.7232223731883,
+				1468.5916793937972
+			],
+			"medianNs": 1371.2243283991231,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valchecker",
+			"scenario": "nested-array-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				1288.1029782743,
+				1132.4819406702898,
+				959.5246261503071,
+				940.8858961341751,
+				1142.6818462171052
+			],
+			"medianNs": 1132.4819406702898,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "stepweave",
+			"scenario": "nested-array-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				1557.7394484561755,
+				1360.0200543478256,
+				1742.237837555679,
+				1950.8591606920206,
+				1854.2788988447878
+			],
+			"medianNs": 1742.237837555679,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-classic",
+			"scenario": "nested-array-failure",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				5301.122580645163,
+				4342.930598958332,
+				4102.511984620418,
+				3976.253767449239,
+				4351.838975694442
+			],
+			"medianNs": 4342.930598958332,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-compile",
+			"scenario": "construct-trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				31669.217499999995,
+				29089.73755787037,
+				25669.12323588711,
+				20197.507211538465,
+				27342.659482758616
+			],
+			"medianNs": 27342.659482758616,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valibot",
+			"scenario": "construct-trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				186.622423199785,
+				145.49771688173047,
+				99.16916769801982,
+				107.98803235141673,
+				153.5898191823899
+			],
+			"medianNs": 145.49771688173047,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valchecker",
+			"scenario": "construct-trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				860.9152326541853,
+				959.6264187116565,
+				978.1701052096373,
+				981.0934363237131,
+				1053.8521310646895
+			],
+			"medianNs": 978.1701052096373,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "stepweave",
+			"scenario": "construct-trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				4416.5368555790965,
+				4169.616605718084,
+				3947.64283459596,
+				3844.8231081495082,
+				4036.707232603092
+			],
+			"medianNs": 4036.707232603092,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-classic",
+			"scenario": "construct-trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				8557.375509510868,
+				7550.442533052884,
+				7893.709753787879,
+				7593.046874999998,
+				7542.648137019232
+			],
+			"medianNs": 7593.046874999998,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-mini",
+			"scenario": "construct-trim-min",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				2839.7348278985496,
+				2467.147722791798,
+				2543.736776901296,
+				2565.167341188525,
+				2589.59398282285
+			],
+			"medianNs": 2565.167341188525,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valibot",
+			"scenario": "construct-flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				1337.2307291666664,
+				1363.212393837108,
+				1440.4400466160216,
+				1748.33772021812,
+				1385.8367270611707
+			],
+			"medianNs": 1385.8367270611707,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valchecker",
+			"scenario": "construct-flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				7883.116484375001,
+				6598.311186974789,
+				7013.573190789473,
+				7375.96565448113,
+				7335.771932339444
+			],
+			"medianNs": 7335.771932339444,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "stepweave",
+			"scenario": "construct-flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				51119.79345703124,
+				43573.02083333334,
+				54431.33593749997,
+				29174.32204861111,
+				29193.76504629632
+			],
+			"medianNs": 43573.02083333334,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-classic",
+			"scenario": "construct-flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				19871.214843749996,
+				17853.35688920455,
+				15489.81387867647,
+				17240.05842391304,
+				13828.032346491225
+			],
+			"medianNs": 17240.05842391304,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-mini",
+			"scenario": "construct-flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				14016.386439732143,
+				14136.770368303567,
+				11507.752987132359,
+				14050.279575892855,
+				12366.377283653841
+			],
+			"medianNs": 14016.386439732143,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-compile",
+			"scenario": "construct-flat-10",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				83459.68749999999,
+				71209.72514204547,
+				89866.7855902778,
+				70087.12239583333,
+				66809.48763020833
+			],
+			"medianNs": 71209.72514204547,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valchecker",
+			"scenario": "construct-nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				6133.656188964842,
+				4781.884336890243,
+				5063.299848790322,
+				4657.475957961309,
+				4659.3396577381
+			],
+			"medianNs": 4781.884336890243,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "stepweave",
+			"scenario": "construct-nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				28715.669921874996,
+				32633.605794270825,
+				28699.840122767862,
+				26468.305989583325,
+				27726.346713362076
+			],
+			"medianNs": 28699.840122767862,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-classic",
+			"scenario": "construct-nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				39338.61210937502,
+				30558.31730769231,
+				29462.9247685185,
+				30837.115985576904,
+				34757.178328804366
+			],
+			"medianNs": 30837.115985576904,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-mini",
+			"scenario": "construct-nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				17375.802604166667,
+				15746.962171052632,
+				16075.180325255102,
+				16054.091299019608,
+				13881.527145127107
+			],
+			"medianNs": 16054.091299019608,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "zod-compile",
+			"scenario": "construct-nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				90224.40364583333,
+				85181.58124999999,
+				81117.56093749998,
+				81056.06718749998,
+				67517.51562500001
+			],
+			"medianNs": 81117.56093749998,
+			"sink": 0
+		},
+		{
+			"batch": 1,
+			"adapter": "valibot",
+			"scenario": "construct-nested-array",
+			"verifiedInputs": 64,
+			"samplesNs": [
+				425.77612433862436,
+				804.7229821060761,
+				786.171890719316,
+				782.033721221221,
+				794.3413205030492
+			],
+			"medianNs": 786.171890719316,
+			"sink": 0
+		}
+	]
+}
