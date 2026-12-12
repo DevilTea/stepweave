@@ -1,0 +1,45 @@
+diff --git a/packages/stepweave/src/internal/core.ts b/packages/stepweave/src/internal/core.ts
+index 57842cc..ec72f27 100644
+--- a/packages/stepweave/src/internal/core.ts
++++ b/packages/stepweave/src/internal/core.ts
+@@ -425,11 +425,14 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
+ 					return { dependent: () => policyPhase(policy, true), implement(make: (ctx: { step: any }) => (...args: any[]) => unknown) {
+ 						const completion = { build() {
+ 							const operationIdentity = Symbol(operation)
+-							let frame: { params: readonly unknown[], owned: WeakSet<object> } | undefined
++							// A factory call usually configures one Step. The frame keeps that Step
++							// directly and allocates a WeakSet only for further Steps.
++							let frame: { params: readonly unknown[], first: object | undefined, more: WeakSet<object> | undefined } | undefined
+ 							const step = (arg: any) => {
+ 								if (!frame)
+ 									throw new TypeError('outside configuration')
+-								const { params, owned } = frame
++								const current = frame
++								const { params } = current
+ 								const execute = typeof arg === 'function' ? arg : arg.execute
+ 								if (caseMeta && (Object.keys(arg).length !== caseEntries.length || caseEntries.some(c => !Object.hasOwn(arg, c.name) || typeof arg[c.name] !== 'function')))
+ 									throw new TypeError('incomplete case implementation')
+@@ -550,17 +553,20 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
+ 											return rememberRuntime({ ...base, definition: selectedDefinition, run: (r: Result<unknown, unknown>, context?: ExecutionContext) => run(r, context, name) }, operationIdentity, undefined, handlers[name])
+ 										} }
+ 									: dependent ? { ...base, forInput: () => rememberRuntime(base, operationIdentity) } : base, operationIdentity, undefined, caseMeta ? Object.freeze({ ...handlers }) : execute)
+-								owned.add(configured)
++								if (current.first === undefined)
++									current.first = configured
++								else
++									(current.more ??= new WeakSet<object>()).add(configured)
+ 								return configured
+ 							}
+ 							const factory = make({ step })
+ 							const wrapped = (...params: unknown[]) => {
+ 								const previous = frame
+-								const current = { params: Object.freeze([...params]), owned: new WeakSet<object>() }
++								const current: { params: readonly unknown[], first: object | undefined, more: WeakSet<object> | undefined } = { params: Object.freeze([...params]), first: undefined, more: undefined }
+ 								frame = current
+ 								try {
+ 									const result = factory(...params)
+-									if (typeof result !== 'object' || result === null || !current.owned.has(result))
++									if (typeof result !== 'object' || result === null || (result !== current.first && current.more?.has(result) !== true))
+ 										throw new TypeError('foreign configured Step')
+ 									return result
+ 								}

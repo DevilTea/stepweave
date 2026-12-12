@@ -1,0 +1,75 @@
+diff --git a/packages/stepweave/src/builder-root.unit.test.ts b/packages/stepweave/src/builder-root.unit.test.ts
+index 0acb02c..9b04395 100644
+--- a/packages/stepweave/src/builder-root.unit.test.ts
++++ b/packages/stepweave/src/builder-root.unit.test.ts
+@@ -218,3 +218,38 @@ it('retains empty receiver construction when fluent prototype assignment is obse
+ 	expect(b.string().execute('value')).toEqual(success('value'))
+ 	expect(writes).toBe(4)
+ })
++
++it('assigns fluent Pipeline properties in key order onto the shared prototype', () => {
++	const b = createBuilder({ string })
++	const proto = Object.getPrototypeOf(b.input())
++	const keys = ['mode', 'definition', 'execute', 'asStep', 'use'] as const
++	const writes: string[] = []
++	for (const key of keys) {
++		Object.defineProperty(proto, key, {
++			configurable: true,
++			get() { return undefined },
++			set(value: unknown) {
++				writes.push(key)
++				Object.defineProperty(this, key, { value, enumerable: true, configurable: true, writable: true })
++			},
++		})
++	}
++	try {
++		const pipeline = b.input<string>()
++		expect(writes).toEqual(keys)
++		expect(Object.getPrototypeOf(pipeline)).toBe(proto)
++		expect(Object.keys(pipeline)).toEqual(keys)
++	}
++	finally {
++		for (const key of keys)
++			Reflect.deleteProperty(proto, key)
++	}
++	const pipeline = b.input<string>()
++	expect(Object.getPrototypeOf(pipeline)).toBe(proto)
++	expect(Reflect.ownKeys(pipeline)).toEqual(keys)
++	expect(Object.isFrozen(pipeline)).toBe(true)
++	expect(pipeline.use.name).toBe('use')
++	expect(Object.hasOwn(pipeline.use, 'prototype')).toBe(false)
++	expect(() => Reflect.construct(pipeline.use, [string()])).toThrow(TypeError)
++	expect(pipeline.use(string()).execute('value')).toEqual(success('value'))
++})
+diff --git a/packages/stepweave/src/internal/pipeline.ts b/packages/stepweave/src/internal/pipeline.ts
+index 15fc9d2..91615b1 100644
+--- a/packages/stepweave/src/internal/pipeline.ts
++++ b/packages/stepweave/src/internal/pipeline.ts
+@@ -179,12 +179,24 @@ function createBuilderCore<M extends Mode, R extends RuntimeRegistry>(mode: M, r
+ 	function asStep(s: AnyStep | Pipeline<any, any, any, Mode>): AnyStep {
+ 		return isOwnedPipeline(s) ? (s as Pipeline<any, any, any, Mode>).asStep() : s as AnyStep
+ 	}
++	// Every fluent Pipeline is built by one constructor whose prototype is
++	// the shared method table. Its own properties are assigned in the same
++	// order, with the same [[Set]] semantics, as the former Object.assign
++	// onto Object.create(proto), but each Pipeline is one allocation with
++	// one shape.
++	const FluentPipeline = function (this: Record<string, unknown>, record: ReturnType<typeof configurePipeline>, use: (s: AnyStep | Pipeline<any, any, any, Mode>) => unknown) {
++		this.mode = record.mode
++		this.definition = record.definition
++		this.execute = record.execute
++		this.asStep = record.asStep
++		this.use = use
++	} as unknown as new (record: ReturnType<typeof configurePipeline>, use: (s: AnyStep | Pipeline<any, any, any, Mode>) => unknown) => object
++	FluentPipeline.prototype = proto
+ 	function build(steps: readonly AnyStep[]): any {
+ 		// Only the final fluent object escapes. Do not freeze or register the
+ 		// temporary property record used to configure it.
+-		return rememberPipeline(Object.assign(Object.create(proto), configurePipeline(mode, steps), { use(s: AnyStep | Pipeline<any, any, any, Mode>) {
+-			return build([...steps, asStep(s)])
+-		} }))
++		const use = (s: AnyStep | Pipeline<any, any, any, Mode>) => build([...steps, asStep(s)])
++		return rememberPipeline(new FluentPipeline(configurePipeline(mode, steps), use))
+ 	}
+ 	const input = <I = unknown>(): Builder<I, I, never, M, R, unknown, EmptyBoundary> => build([])
+ 	// Native root invocation uses an actual empty Pipeline, not the registry root.
