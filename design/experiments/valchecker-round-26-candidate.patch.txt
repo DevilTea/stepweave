@@ -1,0 +1,147 @@
+diff --git a/packages/stepweave/src/validation/structures/looseObject/looseObject.ts b/packages/stepweave/src/validation/structures/looseObject/looseObject.ts
+index 7cf06d3..ccf7d91 100644
+--- a/packages/stepweave/src/validation/structures/looseObject/looseObject.ts
++++ b/packages/stepweave/src/validation/structures/looseObject/looseObject.ts
+@@ -1,7 +1,7 @@
+ import type { ObjectContract, ObjectShape, ShapeOutput } from '../object-fields'
+ import { requirePolicy } from '../../../internal/visit'
+ import { defineValidationStepFactory } from '../../../validation-authoring'
+-import { isObjectValue, normalizeObjectShape, validateDeclaredFields, writeObjectField } from '../object-fields'
++import { declaredOutput, isObjectValue, normalizeObjectShape, validateDeclaredFields, writeObjectField } from '../object-fields'
+ 
+ type LooseOutput<S extends ObjectShape> = ShapeOutput<S> & Record<PropertyKey, unknown>
+ interface LooseObjectContract extends ObjectContract {
+@@ -17,10 +17,11 @@ export const looseObject = /* @__PURE__ */ defineValidationStepFactory('looseObj
+ 		const snapshot = normalizeObjectShape<A[0]>(shape)
+ 		const keys = Reflect.ownKeys(snapshot)
+ 		const known = new Set(keys)
++		const createOutput = declaredOutput(keys)
+ 		return step<A>({ children: snapshot, execute: ({ value, success, fail, failWith, children }) => {
+ 			if (!isObjectValue(value))
+ 				return fail('notObject', { value })
+-			const r = validateDeclaredFields(value, keys, children, key => fail('missingKey', { key }).error, policy)
++			const r = validateDeclaredFields(value, keys, children, key => fail('missingKey', { key }).error, policy, createOutput)
+ 			if (!r.ok)
+ 				return failWith(r.error)
+ 			// Observe extras only on success, against the original receiver.
+diff --git a/packages/stepweave/src/validation/structures/object-fields.ts b/packages/stepweave/src/validation/structures/object-fields.ts
+index e09c67f..1ed4e29 100644
+--- a/packages/stepweave/src/validation/structures/object-fields.ts
++++ b/packages/stepweave/src/validation/structures/object-fields.ts
+@@ -33,16 +33,11 @@ export function writeObjectField(out: Record<PropertyKey, unknown>, key: Propert
+ 	Object.defineProperty(out, key, { value, enumerable, writable: true, configurable: true })
+ }
+ 
+-// The private key arrays belong to configured shapes. Cache only an
+-// immutable-by-convention template; each invocation receives a fresh copy.
+-const outputTemplates = new WeakMap<readonly (string | symbol)[], Record<PropertyKey, unknown>>()
+-function createDeclaredOutput(keys: readonly (string | symbol)[]): Record<PropertyKey, unknown> {
+-	let template = outputTemplates.get(keys)
+-	if (!template) {
+-		template = Object.fromEntries(keys.map(key => [key, undefined]))
+-		outputTemplates.set(keys, template)
+-	}
+-	return { ...template }
++// Each configured shape builds its output factory once. The template is
++// made on first use and never exposed; each invocation receives a fresh copy.
++export function declaredOutput(keys: readonly (string | symbol)[]): () => Record<PropertyKey, unknown> {
++	let template: Record<PropertyKey, unknown> | undefined
++	return () => ({ ...(template ??= Object.fromEntries(keys.map(key => [key, undefined]))) })
+ }
+ 
+ export function validateDeclaredFields<C>(
+@@ -51,6 +46,7 @@ export function validateDeclaredFields<C>(
+ 	children: Readonly<Record<PropertyKey, (value: unknown) => Result<unknown, Issues<C>>>>,
+ 	missing: (key: PropertyKey) => Issues<C>,
+ 	policy: Policy,
++	createOutput: () => Record<PropertyKey, unknown>,
+ ): Result<Record<PropertyKey, unknown>, Issues<C>> {
+ 	// Copy own slots lazily before any writes. Even __proto__ and numeric
+ 	// keys already exist as writable data properties on the fresh output.
+@@ -66,7 +62,7 @@ export function validateDeclaredFields<C>(
+ 			const result = children[key]!((value as Record<PropertyKey, unknown>)[key])
+ 			if (result.ok) {
+ 				if (!issues) {
+-					out ??= createDeclaredOutput(keys)
++					out ??= createOutput()
+ 					out[key] = result.value
+ 				}
+ 				continue
+diff --git a/packages/stepweave/src/validation/structures/object/object.ts b/packages/stepweave/src/validation/structures/object/object.ts
+index 9eb2f2f..90915a4 100644
+--- a/packages/stepweave/src/validation/structures/object/object.ts
++++ b/packages/stepweave/src/validation/structures/object/object.ts
+@@ -9,7 +9,7 @@ import { registerLowering } from '../../../internal/lowering'
+ import { requirePolicy } from '../../../internal/visit'
+ import { defineValidationStepFactory } from '../../../validation-authoring'
+ import { projectedFailure } from '../../lowering'
+-import { isObjectValue, normalizeObjectShape, validateDeclaredFields } from '../object-fields'
++import { declaredOutput, isObjectValue, normalizeObjectShape, validateDeclaredFields } from '../object-fields'
+ 
+ type OwnCause = Own<ObjectFailures>
+ type RejectArgs = [code: 'notObject', payload: ObjectFailures['notObject']] | [code: 'missingKey', payload: ObjectFailures['missingKey']]
+@@ -21,13 +21,14 @@ function evaluate<O, C, S, F extends Failure<Issues<C | OwnCause>>>(
+ 	keys: readonly (string | symbol)[],
+ 	children: Readonly<Record<PropertyKey, (input: unknown) => Result<unknown, Issues<C>>>>,
+ 	policy: Policy,
++	createOutput: () => Record<PropertyKey, unknown>,
+ 	accept: (output: O) => S,
+ 	reject: (...args: RejectArgs) => F,
+ 	rejectWith: (issues: Issues<C | OwnCause>) => F,
+ ): S | F {
+ 	if (!isObjectValue(value))
+ 		return reject('notObject', { value })
+-	const r = validateDeclaredFields<C | OwnCause>(value, keys, children, key => reject('missingKey', { key }).error, policy)
++	const r = validateDeclaredFields<C | OwnCause>(value, keys, children, key => reject('missingKey', { key }).error, policy, createOutput)
+ 	return r.ok ? accept(r.value as O) : rejectWith(r.error)
+ }
+ const objectFactory = /* @__PURE__ */ defineValidationStepFactory('object', { mode: 'sync' })
+@@ -39,7 +40,8 @@ const objectFactory = /* @__PURE__ */ defineValidationStepFactory('object', { mo
+ 		requirePolicy(policy)
+ 		const snapshot = normalizeObjectShape<A[0]>(shape)
+ 		const keys = Reflect.ownKeys(snapshot)
+-		const configured = step<A>({ children: snapshot, execute: ({ value, success, fail, failWith, children }) => evaluate(value, keys, children, policy, success, fail, failWith) })
++		const createOutput = declaredOutput(keys)
++		const configured = step<A>({ children: snapshot, execute: ({ value, success, fail, failWith, children }) => evaluate(value, keys, children, policy, createOutput, success, fail, failWith) })
+ 		return registerLowering(configured, (context) => {
+ 			type C = Cause<A[0][keyof A[0]]>
+ 			const entries: [PropertyKey, (value: unknown) => Result<unknown, Issues<C>>][] = []
+@@ -50,7 +52,7 @@ const objectFactory = /* @__PURE__ */ defineValidationStepFactory('object', { mo
+ 				entries.push([key, run])
+ 			}
+ 			const children = Object.freeze(Object.fromEntries(entries))
+-			return value => evaluate(value, keys, children, policy, success<ShapeOutput<A[0]>>, rejectObject, failure)
++			return value => evaluate(value, keys, children, policy, createOutput, success<ShapeOutput<A[0]>>, rejectObject, failure)
+ 		})
+ 	})
+ 	.build()
+diff --git a/packages/stepweave/src/validation/structures/strictObject/strictObject.ts b/packages/stepweave/src/validation/structures/strictObject/strictObject.ts
+index c849434..13163de 100644
+--- a/packages/stepweave/src/validation/structures/strictObject/strictObject.ts
++++ b/packages/stepweave/src/validation/structures/strictObject/strictObject.ts
+@@ -1,7 +1,7 @@
+ import type { ObjectContract, ObjectFailures, ShapeOutput } from '../object-fields'
+ import { requirePolicy } from '../../../internal/visit'
+ import { defineValidationStepFactory, flattenIssues } from '../../../validation-authoring'
+-import { isObjectValue, normalizeObjectShape, validateDeclaredFields } from '../object-fields'
++import { declaredOutput, isObjectValue, normalizeObjectShape, validateDeclaredFields } from '../object-fields'
+ 
+ interface StrictObjectFailures extends ObjectFailures {
+ 	unexpectedKeys: { keys: readonly (string | symbol)[], expectedKeys: readonly (string | symbol)[] }
+@@ -20,6 +20,7 @@ export const strictObject = /* @__PURE__ */ defineValidationStepFactory('strictO
+ 		const snapshot = normalizeObjectShape<A[0]>(shape)
+ 		const keys = Object.freeze(Reflect.ownKeys(snapshot))
+ 		const known = new Set(keys)
++		const createOutput = declaredOutput(keys)
+ 		return step<A>({ children: snapshot, execute: ({ value, success, fail, failWith, children }) => {
+ 			if (!isObjectValue(value))
+ 				return fail('notObject', { value })
+@@ -28,7 +29,7 @@ export const strictObject = /* @__PURE__ */ defineValidationStepFactory('strictO
+ 			const unexpected = extras.length ? fail('unexpectedKeys', { keys: Object.freeze(extras), expectedKeys: keys }) : undefined
+ 			if (unexpected && policy === 'fail-fast')
+ 				return unexpected
+-			const r = validateDeclaredFields(value, keys, children, key => fail('missingKey', { key }).error, policy)
++			const r = validateDeclaredFields(value, keys, children, key => fail('missingKey', { key }).error, policy, createOutput)
+ 			if (unexpected)
+ 				return r.ok ? unexpected : failWith(flattenIssues([unexpected.error, r.error]))
+ 			return r.ok ? success(r.value as ShapeOutput<A[0]>) : failWith(r.error)

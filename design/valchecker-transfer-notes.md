@@ -1175,6 +1175,20 @@ measured artifact SHA-256 is
 `6a678e4df8d3285a3d7c43725a507a5db5f959ae0e6023361c9135660ef187aa`.
 Bundles changed by -3 to +72 B gzip. Full local pnpm check passed.
 
+### Round 26: an output factory per configured Object shape
+
+Status: rejected. Object, looseObject and strictObject built a factory at
+configuration that copies a private template, so the per-call WeakMap
+lookup for that template went away. Results were identical across the
+981 cases, and returning the template itself instead of a copy fails an
+existing Object test and three recursive tests. A warm flat-10 profile
+had put the template lookup at about 2% of the time, and the paired run
+stayed within the identical control: flat-10 +0.5% (7/16), nested-array
+-4.4% (12/16) while the control moved +8.3%, and nested-array-failure
++4.4% (7/16). See the
+[samples](experiments/valchecker-round-26-output-factory.json) and
+[candidate patch](experiments/valchecker-round-26-candidate.patch.txt).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1236,6 +1250,7 @@ Bundles changed by -3 to +72 B gzip. Full local pnpm check passed.
   control.
 - **25. Bound structural failure helpers, again.** Retain: nested failure
   15% faster, construction within the control.
+- **26. Output factory per Object shape.** Reject: within the control.
 
 ## Refactor passes
 
