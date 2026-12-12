@@ -55,6 +55,11 @@ function createPipelineExecutor(mode: Mode, definition: PipelineDefinition, runs
 			})()
 		}
 	}
+	// Every synchronous owned runtime (leaf, structural, generic, inline,
+	// nested Pipeline and recursive) verifies its own Result and returns a
+	// verified incoming Result unchanged. A synchronous Pipeline feeds each run
+	// only success(input) or the previous run's Result, so it need not verify
+	// those Results again. Asynchronous runs still verify each awaited Result.
 	if (runs.length === 0) {
 		return (input: unknown, context?: ExecutionContext) => {
 			if (reference !== undefined)
@@ -67,7 +72,7 @@ function createPipelineExecutor(mode: Mode, definition: PipelineDefinition, runs
 		return (input: unknown, context?: ExecutionContext) => {
 			if (reference !== undefined)
 				reference = checkExecutionReference(definition, reference, context)
-			return verifyResult(first(success(input), context))
+			return first(success(input), context) as Result<any, any>
 		}
 	}
 	const second = runs[1]!
@@ -75,7 +80,7 @@ function createPipelineExecutor(mode: Mode, definition: PipelineDefinition, runs
 		return (input: unknown, context?: ExecutionContext) => {
 			if (reference !== undefined)
 				reference = checkExecutionReference(definition, reference, context)
-			return verifyResult(second(verifyResult(first(success(input), context)), context))
+			return second(first(success(input), context) as Result<any, any>, context) as Result<any, any>
 		}
 	}
 	return (input: unknown, context?: ExecutionContext) => {
@@ -83,7 +88,7 @@ function createPipelineExecutor(mode: Mode, definition: PipelineDefinition, runs
 			reference = checkExecutionReference(definition, reference, context)
 		let r: Result<any, any> = success(input)
 		for (const run of runs)
-			r = verifyResult(run(r, context))
+			r = run(r, context) as Result<any, any>
 		return r
 	}
 }

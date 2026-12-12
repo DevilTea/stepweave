@@ -657,6 +657,76 @@ The measured artifact SHA-256 is
 Compared with Round 9, selective-import bundles grew 64 B gzip
 (inline-one) to 217 B (all-public). Full local pnpm check passed.
 
+### Rounds 11 and 12: verified Results are not verified again
+
+Status: both retained; full local check and six-adapter verification passed.
+After Round 10 the warm flat profile still spent about 16% of self time in
+`verifyResult`. Valchecker's object step calls each property executor and
+uses its Result as is. A Stepweave field of a fluent Object verified the
+same Result three times: in the bound leaf executor, again in the
+one-step Pipeline executor, and again in the projected child handle.
+Every owned synchronous runtime already verifies the Result it produces:
+the leaf, bound leaf and structural executors, the generic configured
+run, inline Steps through `completeResult`, the nested Pipeline Step and
+the recursive binding and reference. Each also returns a verified
+incoming failure unchanged. Only the user callback boundary needs the
+check, and it keeps it.
+
+Round 11 (`makeProjectChildHandles` in `internal/core.ts`) stops verifying
+the Result of a direct nested synchronous Pipeline executor in projected
+child handles. Round 12 (`createPipelineExecutor` in
+`internal/pipeline.ts`) stops verifying the Result of each owned run in a
+synchronous Pipeline, which only ever passes `success(input)` or the
+previous run's Result. Asynchronous Pipelines still verify each awaited
+Result, and opaque child handles still verify.
+
+A new test places a malformed or thenable callback Result at every
+position of one-, two- and three-step Pipelines, for inline Steps,
+own-policy factory leaves, recovery and raw Steps. It passes on the base
+commit, and it fails when the inline Steps' or the own leaf executor's
+check is removed, which shows where the remaining check lives. A second
+test covers malformed and thenable Results from nested Pipeline and
+opaque children of Object and Array. A differential run produced
+byte-identical Results for base and candidate.
+
+Each round was measured against its own base with an identical base copy
+as a control (12 rounds, 396 process cells each):
+
+| Scenario | Round 11 change | Faster rounds | Round 12 change | Faster rounds |
+|---|---:|---:|---:|---:|
+| string | -0.1% | 6/12 | -31.4% | 12/12 |
+| string-failure | +0.6% | 5/12 | -20.6% | 11/12 |
+| trim-min | -1.4% | 7/12 | -14.1% | 12/12 |
+| trim-min-failure | -1.6% | 6/12 | -9.3% | 12/12 |
+| flat-10 | -6.2% | 12/12 | -12.2% | 11/12 |
+| flat-10-failure | -7.2% | 10/12 | -9.9% | 11/12 |
+| nested-array | -5.8% | 11/12 | -14.1% | 12/12 |
+| nested-array-failure | -0.2% | 6/12 | -8.9% | 11/12 |
+| construct-trim-min | -7.1% | 6/12 | +8.6% | 1/12 |
+| construct-flat-10 | -1.2% | 6/12 | -0.7% | 6/12 |
+| construct-nested-array | +1.6% | 4/12 | +2.9% | 5/12 |
+
+Controls moved between -6.0% and +4.3%. The Round 12 trim/min construction
+result was rechecked with two copies of each candidate over 16 rounds:
+the copies of one build differed by more than the builds did, and a
+direct 12-round main versus Round 12 run measured +3.6% (control +4.0%),
+-0.8% and -6.0%. Construction is treated as unchanged.
+[Paired samples, controls and rechecks](experiments/valchecker-round-11-12-verified-results.json).
+
+The [six-adapter suite](experiments/valchecker-round-12-validator-suite.json)
+verified all 132 cells against the exact candidate. This unpaired run was
+slower across adapters than the Round 10 run on the same VM (Valchecker
+flat construction 8.5 versus 7.3 microseconds, Valibot flat success 482
+versus 442 ns), and the two Stepweave flat construction batches differed
+by 19%, so use the paired results above for attribution. Warm Stepweave
+success medians were 25.5 ns (string), 224 ns (trim/min), 979 ns (flat)
+and 1,842 ns (nested). Valchecker measured 13.6, 44.0, 514 and 512 ns.
+
+The measured artifact SHA-256 is
+`6bcd17ff1f2d71a4fbaa28add1ea5f5c0456e9f21bea5645833a2c85741bbec1`.
+Selective-import bundles changed by -5 to +1 B gzip. Full local pnpm check
+passed with 357 runtime tests.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -688,20 +758,25 @@ Compared with Round 9, selective-import bundles grew 64 B gzip
 - **10. Reference checks and nested children.** Retain the cached
   binding check and direct nested synchronous Pipeline children, subject
   to full validation.
+- **11. Child handle verification.** Retain: direct nested Pipeline
+  Results are already verified.
+- **12. Pipeline verification.** Retain: owned synchronous runs verify
+  their own Results; asynchronous Pipelines are unchanged.
 
 ## Next experiment
 
-Warm structure execution is now dominated by `validateDeclaredFields`
-(about 43% of flat self time) and `verifyResult` (about 16%). First,
-measure setup-bound helpers for the remaining trusted leaves, such as
-trim and minLength, which still use the generic leaf wrapper. Then build a
-construction harness with a longer, controlled run before testing any
-construction factor: a flat Object construction performs about 32 WeakMap
-sets, 43 WeakSet adds and 213 freezes, and the private runtime record and
-reference initialization remain the largest attributable costs. Keep the
-Round 9 single-callback and Definition-fallback ideas in that queue.
-Continue to measure construction and execution separately; no weakening
-of ownership, Result checks, immutability or public metadata is authorized.
+The remaining per-field work is the bound leaf invocation (a fresh helper
+context and the kernel Result check, which stays), the multi-child
+executor's per-call `fail` and `failWith` closures and helper context, and
+`validateDeclaredFields` (keyed handle lookup and the declared output
+copy). Valchecker calls a prepared array of property executors and writes
+into a plain object. First measure whether the multi-child executor can
+create its failure helpers lazily without changing failure provenance.
+Then measure setup-bound helpers for trim and minLength, which still use
+the generic leaf wrapper. Construction remains 10 to 20 times slower than
+Valchecker; build a longer construction harness before testing a
+construction factor. No weakening of ownership, callback Result checks,
+immutability or public metadata is authorized.
 
 These rounds are experiments. Each recorded outcome should identify its
 source pointers, correctness checks, measured impact and adoption status.
