@@ -81,7 +81,7 @@ function createPipelineExecutor(mode: Mode, definition: PipelineDefinition, runs
 		return r
 	}
 }
-function makePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]): Pipeline<any, any, any, M> {
+function configurePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]) {
 	if (mode !== 'sync' && mode !== 'async')
 		throw new TypeError('invalid pipeline mode')
 	const snapshot = Object.freeze([...steps])
@@ -99,7 +99,10 @@ function makePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]): Pipel
 		requireExecutionReference(definition, context)
 		return mode === 'async' ? (async () => r.ok ? await execute(r.value, context) : r)() : r.ok ? execute(r.value, context) : r
 	} }), nestedPipelineOperation) as unknown as Step<any, any, any, M>
-	return rememberPipeline(Object.freeze({ mode, definition, execute, asStep })) as Pipeline<any, any, any, M>
+	return { mode, definition, execute, asStep }
+}
+function makePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]): Pipeline<any, any, any, M> {
+	return rememberPipeline(Object.freeze(configurePipeline(mode, steps))) as Pipeline<any, any, any, M>
 }
 type FoldBoundary<S extends readonly AnyStep[], B = EmptyBoundary> = S extends readonly [infer H extends AnyStep, ...infer T extends AnyStep[]] ? FoldBoundary<T, AdvanceBoundary<B, H>> : B
 type FoldFacts<S extends readonly AnyStep[], Q = unknown> = S extends readonly [infer H extends AnyStep, ...infer T extends AnyStep[]] ? FoldFacts<T, AdvanceOutput<Q, H>> : Q
@@ -158,7 +161,9 @@ function createBuilderCore<M extends Mode, R extends Registry>(mode: M, registry
 			Object.defineProperty(proto, key, { value: entry.method })
 	}
 	function build(steps: readonly AnyStep[]): any {
-		return rememberPipeline(Object.freeze(Object.assign(Object.create(proto), makePipeline(mode, steps), { use(s: AnyStep | Pipeline<any, any, any, Mode>) {
+		// Only the final fluent object escapes. Do not freeze or register the
+		// temporary property record used to configure it.
+		return rememberPipeline(Object.freeze(Object.assign(Object.create(proto), configurePipeline(mode, steps), { use(s: AnyStep | Pipeline<any, any, any, Mode>) {
 			return build([...steps, isOwnedPipeline(s) ? (s as Pipeline<any, any, any, Mode>).asStep() : s as AnyStep])
 		} })))
 	}

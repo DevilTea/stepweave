@@ -270,6 +270,92 @@ remains the applicable runtime comparison. The retained package was
 rebuilt by the package-smoke check and its tarball SHA-256 was identical
 to the Round 3 artifact (153c0232...d713).
 
+### Round 5: private Pipeline configuration record
+
+Status: retained candidate, subject to full package and CI checks. Non-JIT
+only. The [construction preflight](valchecker-construction-preflight.md)
+isolated setup costs rather than attributing the difference between direct
+and fluent workloads to one cause. Valchecker's
+[buildInstance](https://github.com/DevilTea/valchecker/blob/38a71630495b4a0f23bcc04d501810cfcd9e7b6c/packages/internal/src/core/core.ts#L1115-L1141)
+creates one runtime object with the shared prototype. Stepweave's fluent
+builder previously constructed a frozen, owned ordinary Pipeline and
+copied all of its own properties to another frozen, owned fluent object.
+The ordinary intermediate never escapes.
+
+Separate private configuration from finalization. The temporary property
+record remains unfrozen and unregistered; only the actual public Pipeline
+or fluent object is frozen and registered. Definition, executor, asStep
+closure, snapshot and recursive checks are unchanged. The public fluent
+receiver continues to be allocated on each invocation of a native registry
+method. Added a regression for native receiver identity, frozen property
+descriptors, detached execution, asStep's Definition link and copied
+Pipeline rejection. Focused checks: 20 tests, build, typecheck, lint and
+bundle. The nested-structure gzip size changed -1 byte; string-only -2 B.
+
+Four rotated batches, exact packed artifacts, 72 construction cells
+(mean of per-batch medians in ns/op):
+
+| Scenario | Round 3 | Candidate | Change |
+|---|---:|---:|---:|
+| step-string | 3239.8 | 3008.6 | -7.1% |
+| empty-pipeline | 1109.7 | 861.0 | -22.4% |
+| root-string | 6517.3 | 5804.6 | -10.9% |
+| root-use-cached | 2378.9 | 1803.9 | -24.2% |
+| append-cached | 1145.4 | 914.3 | -20.2% |
+| as-step | 1339.2 | 1340.9 | +0.1% |
+| direct-flat-steps | 48122.8 | 45449.8 | -5.6% |
+| root-flat | 147527.7 | 132138.7 | -10.4% |
+| root-flat-cached-shape | 40333.4 | 35158.0 | -12.8% |
+
+The construction improvements on empty, root-use-cached and append-cached
+were present in all four batches. Direct string and direct-flat-steps
+controls varied -7.1% and -5.6% (one high baseline for direct-flat-steps);
+do not attribute those to the change. The as-step control was unchanged.
+
+80 separately measured execution/control cells:
+
+| Scenario | Round 3 | Candidate | Change |
+|---|---:|---:|---:|
+| string | 52.5 | 54.0 | +2.9% |
+| string-failure | 84.8 | 83.0 | -2.1% |
+| text | 368.0 | 367.8 | -0.1% |
+| flat | 1683.5 | 1682.0 | -0.1% |
+| flat-failure | 2227.8 | 2201.3 | -1.2% |
+| nested | 2526.3 | 2525.5 | -0.0% |
+| nested-failure | 4108.0 | 4163.3 | +1.3% |
+| first-flat | 11626.0 | 10619.8 | -8.7% |
+| first-wide | 71362.0 | 60677.5 | -15.0% |
+| construct-text | 20355.8 | 16491.3 | -19.0% |
+
+Warm execution showed no large change in these cases. Fresh-schema
+first-execution observations include GC, not construction timing;
+the candidate shows no obvious first-use penalty in this run.
+
+Candidate SHA-256:
+12dc857b589f69425e0d61c8df6756950cb0e3d32bd9e97a2bf4986df44882be.
+Evidence: [paired measurements](experiments/valchecker-round-05-pipeline-configuration.json),
+[construction cell](experiments/construction-decomposition.mjs.txt),
+[comparison runner](experiments/construction-comparison-run.mjs.txt);
+extract packed dist directories as round3 and parts, copy the two
+scripts without .txt suffix and run node construction-comparison-run.mjs
+round3 parts.
+The execution probe and paired runner are the same as
+Round 4 with SCENARIOS set to the report's execution scenarios.
+
+The [six-adapter suite](experiments/valchecker-round-05-validator-suite.json)
+independently verified 132 cells. Stepweave construction medians were
+17,278 ns (trim/min), 144,785 ns (flat-10), and 107,015 ns (nested),
+versus Valchecker's 664, 4,048, and 2,688 ns respectively. Relative to
+the independent Round 3 suite, trim/min and nested construction improved
+while flat-10 was essentially unchanged. The latter did not independently
+reproduce the paired root-flat construction gain; the suite has a
+different registry and returns a runner wrapper rather than a schema.
+Do not treat changes between independent suite runs as isolated causal
+effects. The paired cached-step and empty-builder improvements justify
+retaining the private-record change, not a claim that the full flat
+workload is now competitive. Warm flat and nested success medians were
+1,710 and 2,498 ns.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -289,10 +375,17 @@ to the Round 3 artifact (153c0232...d713).
   focusing on tail failure and nested failure. Consider lazy storage once
   the cost has been isolated. Round 4 rejected the tested variants;
   the runtime remains the Round 3 version.
+- **5. Pipeline configuration.** Remove duplicate ownership registration
+  and freezing of the private intermediate Pipeline property record.
+  Retain the measured candidate subject to full validation.
 
 ## Next experiment
 
-Measure construction before another execution specialization. The six-adapter
+Measure construction before another execution specialization. The next
+factor is root dispatch: benchmark skipping the empty Pipeline only for
+framework-generated methods whose receiver never escapes. Native registry
+methods can observe and retain that receiver, so keep their current
+behavior. The six-adapter
 suite still shows a large setup gap: profile Definition snapshot/normalization,
 node ownership registration and builder composition separately. Inspect the
 Valchecker runtime-instance initialization cited above; avoid weakening public

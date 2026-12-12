@@ -123,3 +123,41 @@ it('registration snapshots native entries and rejects duplicates/reserved names'
 	}) as unknown as typeof string
 	expect(b.string().execute('a')).toEqual(success('a'))
 })
+
+it('retains distinct owned frozen fluent receivers and detached execution', () => {
+	const receivers: Context<unknown, unknown, never, 'sync', Registry>[] = []
+	function inspect(this: unknown) {
+		const ctx = this as Context<unknown, unknown, never, 'sync', Registry>
+		receivers.push(ctx)
+		expect(ctx.execute(1)).toEqual(success(1))
+		return ctx.use(transform(() => 'observed' as const))
+	}
+	const b = createBuilder({ inspect: { mode: 'sync', method: inspect } })
+	const first = b.inspect()
+	const second = b.inspect()
+	expect(receivers).toHaveLength(2)
+	expect(receivers[0]).not.toBe(receivers[1])
+	expect(first).not.toBe(second)
+	expect(first.definition).not.toBe(second.definition)
+	expect(first.definition.steps[0]).not.toBe(second.definition.steps[0])
+	for (const p of [...receivers, first, second]) {
+		expect(Object.getPrototypeOf(p)).toBe(Object.getPrototypeOf(first))
+		expect(Object.keys(p)).toEqual(['mode', 'definition', 'execute', 'asStep', 'use'])
+		expect(Object.isFrozen(p)).toBe(true)
+		expect(Object.isFrozen(p.definition)).toBe(true)
+		expect(Object.isFrozen(p.definition.steps)).toBe(true)
+		for (const key of Object.keys(p)) {
+			expect(Object.getOwnPropertyDescriptor(p, key)).toMatchObject({
+				enumerable: true,
+				writable: false,
+				configurable: false,
+			})
+		}
+	}
+	const { execute, asStep } = first
+	expect(execute(1)).toEqual(success('observed'))
+	expect(asStep().definition.children[0]!.definition).toBe(first.definition)
+	expect(createBuilder().use(first).execute(1)).toEqual(success('observed'))
+	expect(() => createBuilder().use({ ...first })).toThrow(/unowned configured Step/)
+	expect(receivers[0]!.definition.steps).toEqual([])
+})

@@ -1,0 +1,16 @@
+import {spawnSync} from 'node:child_process'
+import {cpus} from 'node:os'
+const scenarios=process.env.SCENARIOS?.split(',')??['step-string','empty-pipeline','root-string','root-use-cached','append-cached','as-step','direct-flat-steps','root-flat','root-flat-cached-shape']
+const variants=process.argv.slice(2)
+if(variants.length<2)throw Error('pass baseline and candidate')
+const rows=[]
+for(let batch=0;batch<Number(process.env.BATCHES??4);batch++)
+ for(const [i,scenario] of scenarios.entries()){
+ const shift=(i+batch)%variants.length
+ for(const impl of [...variants.slice(shift),...variants.slice(0,shift)]){
+ const p=spawnSync(process.execPath,['construction-decomposition.mjs',scenario],{encoding:'utf8',env:{...process.env,STEPWEAVE_DIST:'./'+impl}})
+ if(p.status!==0)throw Error(impl+' '+scenario+': '+p.stderr)
+ rows.push({batch,impl,...JSON.parse(p.stdout)})
+ }
+ }
+console.log(JSON.stringify({node:process.version,cpu:cpus()[0].model,rows},null,2))

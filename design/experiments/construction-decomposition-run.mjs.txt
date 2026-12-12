@@ -1,0 +1,13 @@
+import {spawnSync} from 'node:child_process'
+import {cpus} from 'node:os'
+const scenarios=['step-string','empty-pipeline','root-string','root-use-cached','append-cached','as-step','direct-flat-steps','root-flat','root-flat-cached-shape']
+const rows=[]
+for(let batch=0;batch<4;batch++){
+ const shift=batch%scenarios.length
+ for(const s of [...scenarios.slice(shift),...scenarios.slice(0,shift)]){
+ const p=spawnSync(process.execPath,['construction-decomposition.mjs',s],{encoding:'utf8'})
+ if(p.status!==0)throw Error(s+': '+p.stderr)
+ rows.push({batch,...JSON.parse(p.stdout)})
+ }
+}
+console.log(JSON.stringify({node:process.version,cpu:cpus()[0].model,rows},null,2))
