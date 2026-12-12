@@ -1,11 +1,14 @@
+import type { Result } from './index'
+import type { ValidationContract } from './validation-authoring'
 import assert from 'node:assert/strict'
 import { it } from 'vitest'
 import { createBuilder, defineStepFactory, getImplementationSource, success } from './index'
-import { getOperationIdentity, getRuntime, verifyResult } from './internal/core'
+import { bindInternalLeafHelpers, getOperationIdentity, getRuntime, verifyResult } from './internal/core'
 import { transform } from './internal/inline'
 import { createPipeline } from './internal/pipeline'
 import { recursive } from './steps'
 import { array, literal, minLength, object, string, union } from './validation'
+import { defineValidationStepFactory } from './validation-authoring'
 
 it('resolves owned runtime from configured definitions without pipeline construction', () => {
 	const item = string()
@@ -194,4 +197,51 @@ it('recognizes only Steps configured here, not proxies, heirs or primitives', ()
 	assert.deepEqual(Reflect.ownKeys(string()), ['mode', 'channel', 'retainFailure', 'definition', 'run'])
 	assert.throws(() => accept(1 as never), TypeError)
 	assert.throws(() => array(undefined as never), TypeError)
+})
+
+it('runs a first bound leaf once and returns what its run returns', () => {
+	let calls = 0
+	interface CountedText extends ValidationContract { input: unknown, output: string, failures: { notText: { value: unknown } } }
+	const countedText = bindInternalLeafHelpers(defineValidationStepFactory('counted-text', { mode: 'sync' })
+		.description('Counted text')
+		.contract<CountedText>()
+		.failureDocs({ notText: { description: 'Expected string' } })
+		.implement(({ step }) => () => step(({ value, success, fail }) => {
+			calls++
+			return typeof value === 'string' ? success(value) : fail('notText', { value })
+		}))
+		.build())
+	const countedTrim = bindInternalLeafHelpers(defineStepFactory('counted-trim', { mode: 'sync' })
+		.description('Counted trim')
+		.contract<{ input: string, output: string }>()
+		.implement(({ step }) => () => step(({ value, success }) => {
+			calls++
+			return success(value.trim())
+		}))
+		.build())
+	const text = countedText()
+	const trimmed = countedTrim()
+	const atLeastOne = minLength(1)
+		.forInput<string>()
+	const runAll = (steps: readonly { run: (r: Result<any, any>) => unknown }[], input: unknown) => steps.reduce<unknown>((r, s) => r && typeof r === 'object' && 'ok' in r ? s.run(r as Result<any, any>) : r, success(input))
+	const cases = [
+		{ pipeline: createPipeline({ mode: 'sync', steps: [text] }), steps: [text], inputs: ['a', 1], calls: [1, 1] },
+		{ pipeline: createPipeline({ mode: 'sync', steps: [text, atLeastOne] }), steps: [text, atLeastOne], inputs: ['a', '', 1], calls: [1, 1, 1] },
+		{ pipeline: createPipeline({ mode: 'sync', steps: [trimmed] }), steps: [trimmed], inputs: [' a '], calls: [1] },
+		{ pipeline: createPipeline({ mode: 'sync', steps: [trimmed, atLeastOne] }), steps: [trimmed, atLeastOne], inputs: [' a ', '  '], calls: [1, 1] },
+		{ pipeline: createPipeline({ mode: 'sync', steps: [text, trimmed] }), steps: [text, trimmed], inputs: [' a ', 1], calls: [2, 1] },
+		{ pipeline: createPipeline({ mode: 'sync', steps: [text, trimmed, atLeastOne] }), steps: [text, trimmed, atLeastOne], inputs: [' a ', '  ', 1], calls: [2, 2, 1] },
+	]
+	for (const { pipeline, steps, inputs, calls: expected } of cases) {
+		inputs.forEach((input, index) => {
+			calls = 0
+			const result = pipeline.execute(input as never)
+			assert.equal(calls, expected[index])
+			calls = 0
+			assert.deepEqual(result, runAll(steps, input))
+			assert.equal(calls, expected[index])
+			assert.equal(verifyResult(result), result)
+			assert.notEqual(pipeline.execute(input as never), result)
+		})
+	}
 })

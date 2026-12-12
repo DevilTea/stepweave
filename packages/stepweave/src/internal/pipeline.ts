@@ -1,6 +1,6 @@
 import type { AcceptedArgs, AdvanceBoundary, AdvanceFact, AdvanceOutput, AdvanceState, AppendBoundary, ArgMeta, ArgumentsDependent, At, AtArgs, AutoMeta, BoundaryOf, CaseStep, Channel, ComposedEvidence, Configured, Definition, Dependent, DependentStep, EmptyBoundary, EvidenceCarrier, EvidenceOf, FactOf, FactoryMeta, FinalError, FluentMeta, inputBoundary, InputOf, Mode, NextEvidence, PipelineDefinition, RawStep, RecoveryStep, Result, Spec, StartBoundary, Step, stepEvidence, TerminalOf } from './core'
 import type { ExecutionContext } from './references'
-import { factoryMode, freezeDefinition, getOperationIdentity, getRuntime, isOwnedPipeline, rememberPipeline, rememberRuntime, requireOwnedStep, success, verifyResult } from './core'
+import { factoryMode, freezeDefinition, getDirectRuntime, getOperationIdentity, getRuntime, isOwnedPipeline, rememberPipeline, rememberRuntime, requireOwnedStep, success, verifyResult } from './core'
 import * as helpers from './inline'
 import { checkExecutionReference, initializeReferences } from './references'
 
@@ -42,7 +42,7 @@ function summarizeBoundary(steps: readonly Definition[]): RuntimeBoundary | Empt
 	}
 	return summary && Object.freeze(summary)
 }
-function createPipelineExecutor(mode: Mode, definition: PipelineDefinition, runs: readonly NonNullable<ReturnType<typeof getRuntime>>[]) {
+function createPipelineExecutor(mode: Mode, definition: PipelineDefinition, runs: readonly NonNullable<ReturnType<typeof getRuntime>>[], firstDirect?: ReturnType<typeof getDirectRuntime>) {
 	let reference: symbol | null | undefined = null
 	if (mode === 'async') {
 		return (input: unknown, context?: ExecutionContext) => {
@@ -67,7 +67,36 @@ function createPipelineExecutor(mode: Mode, definition: PipelineDefinition, runs
 			return success(input)
 		}
 	}
+	// When the first run exposes direct(value), it performs exactly what
+	// run(success(value)) performs, so the incoming Result is never built.
 	const first = runs[0]!
+	if (firstDirect) {
+		if (runs.length === 1) {
+			return (input: unknown, context?: ExecutionContext) => {
+				if (reference !== undefined)
+					reference = checkExecutionReference(definition, reference, context)
+				return firstDirect(input, context)
+			}
+		}
+		const next = runs[1]!
+		if (runs.length === 2) {
+			return (input: unknown, context?: ExecutionContext) => {
+				if (reference !== undefined)
+					reference = checkExecutionReference(definition, reference, context)
+				return next(firstDirect(input, context), context) as Result<any, any>
+			}
+		}
+		// Index from the frozen run list; slicing a frozen array is slow.
+		const count = runs.length
+		return (input: unknown, context?: ExecutionContext) => {
+			if (reference !== undefined)
+				reference = checkExecutionReference(definition, reference, context)
+			let r: Result<any, any> = firstDirect(input, context)
+			for (let index = 1; index < count; index++)
+				r = runs[index]!(r, context) as Result<any, any>
+			return r
+		}
+	}
 	if (runs.length === 1) {
 		return (input: unknown, context?: ExecutionContext) => {
 			if (reference !== undefined)
@@ -104,7 +133,7 @@ function configurePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]) {
 	const definition: PipelineDefinition = Object.freeze({ kind: 'pipeline', mode, steps: Object.freeze(snapshot.map(s => s.definition)) })
 	initializeReferences(definition)
 	const runs = Object.freeze(definition.steps.map(d => getRuntime(d)!))
-	const execute = createPipelineExecutor(mode, definition, runs)
+	const execute = createPipelineExecutor(mode, definition, runs, mode === 'sync' && definition.steps.length > 0 ? getDirectRuntime(definition.steps[0]!) : undefined)
 	const boundary = summarizeBoundary(definition.steps)
 	let reference: symbol | null | undefined = null
 	const asStep = () => rememberRuntime({ mode, channel: 'success', definition: freezeDefinition({ ...(definition.steps.at(-1)?.evidence === undefined ? {} : { evidence: definition.steps.at(-1)!.evidence }), boundary, operation: 'use', mode, channel: 'success' as const, retainFailure: false, failureInventory: 'declared' as const, failures: Object.freeze([]), failurePolicy: 'forward' as const, params: Object.freeze([]), children: Object.freeze([Object.freeze({ role: 'pipeline', definition })]) }), run: (r: Result<unknown, unknown>, context?: ExecutionContext) => {

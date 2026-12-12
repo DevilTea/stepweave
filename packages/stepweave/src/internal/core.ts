@@ -15,11 +15,13 @@ type Policy = 'own' | 'forward' | 'project'
 export type Definition = { readonly operation: string, readonly recursive?: RecursiveMetadata, readonly evidence?: unknown, readonly boundary?: unknown, readonly mode: Mode, readonly description?: string, readonly failureDocs?: Readonly<Record<string, { readonly description: string }>>, readonly caseFailureDocs?: Readonly<Record<string, Readonly<Record<string, { readonly description: string }>>>>, readonly channel: Channel, readonly retainFailure: boolean, readonly dependent?: true, readonly failurePolicy?: Policy, readonly inline?: 'value' | 'result', readonly cases?: Readonly<Record<string, readonly string[]>>, readonly selectedCase?: string, readonly params: readonly unknown[], readonly children: readonly { readonly role: PropertyKey, readonly definition: Definition | PipelineDefinition }[] }&({ readonly failureInventory: 'opaque', readonly failures?: never } | { readonly failureInventory: 'declared', readonly failures: readonly string[] })
 type Execution = (result: Result<any, any>, context?: ExecutionContext) => Result<any, any> | Promise<Result<any, any>>
 interface RuntimeStep { readonly definition: Definition, readonly run: Execution }
-// A nested synchronous Pipeline Step may also expose its Pipeline executor.
+// A nested synchronous Pipeline Step may also expose its Pipeline executor,
+// and a bound leaf Step its leaf body.
 // For a fresh successful input, run(success(value)) and direct(value) perform
-// the same reference check and the same Pipeline execution. Every synchronous
-// Pipeline executor returns success(input) or the Result of an owned run that
-// verified it, so callers of direct need not verify the Result again.
+// the same reference check and the same execution. Every synchronous Pipeline
+// executor returns success(input) or the Result of an owned run that verified
+// it, and a bound leaf verifies its own Result, so callers of direct need not
+// verify the Result again.
 type DirectExecution = (value: unknown, context?: ExecutionContext) => Result<any, any>
 interface RuntimeReference { readonly run: Execution, readonly operation: symbol, readonly direct?: DirectExecution, readonly source?: ImplementationSource }
 // Configured nodes have one immutable execution reference. Public descriptors remain metadata.
@@ -108,7 +110,7 @@ export function rememberRuntime<S extends RuntimeStep>(step: S, operation: symbo
 		throw new TypeError('conflicting runtime')
 	if (!prior) {
 		initializeReferences(step.definition)
-		runtimeReferences.set(step.definition, Object.freeze(direct ? { run: step.run, operation, direct } : source ? { run: step.run, operation, source } : { run: step.run, operation }))
+		runtimeReferences.set(step.definition, Object.freeze(direct ? source ? { run: step.run, operation, direct, source } : { run: step.run, operation, direct } : source ? { run: step.run, operation, source } : { run: step.run, operation }))
 	}
 	else { requireConfigurableReference(step.definition) }
 	return Object.freeze(StepBrand.stamp(step))
@@ -120,6 +122,9 @@ export function requireOwnedStep(step: RuntimeStep): void {
 }
 export function getRuntime(definition: Definition): Execution | undefined {
 	return runtimeReferences.get(definition)?.run
+}
+export function getDirectRuntime(definition: Definition): DirectExecution | undefined {
+	return runtimeReferences.get(definition)?.direct
 }
 export function getImplementationSource(definition: Definition): Readonly<Record<string, string>> | undefined {
 	const source = runtimeReferences.get(definition)?.source
@@ -195,6 +200,9 @@ function createSyncLeafExecutor(definition: Definition, codes: readonly string[]
 	}
 }
 let boundLeafOperations: Set<symbol> | undefined
+// A bound leaf also exposes direct(value), which performs exactly what
+// run(success(value)) performs without allocating the incoming Result.
+interface BoundLeafExecutor { readonly run: Execution, readonly direct: DirectExecution }
 
 // Only closed own or projected kernels that return exactly one fresh result
 // from success or fail may bind their helpers outside the invocation.
@@ -209,30 +217,36 @@ export function bindInternalLeafHelpers<F extends (...params: never[]) => unknow
 
 // An own kernel keeps the generic own-policy checks: the Result is verified
 // and a failure must carry a declared code. Only the helper context is shared.
-function createBoundOwnLeafExecutor(definition: Definition, codes: readonly string[], execute: (ctx: any) => any): Execution {
+function createBoundOwnLeafExecutor(definition: Definition, codes: readonly string[], execute: (ctx: any) => any): BoundLeafExecutor {
 	let reference: symbol | null | undefined = null
 	const fail = (...args: [string, unknown?]) => failure(declaredError(codes, args))
-	return (r, context) => {
+	const direct: DirectExecution = (value, context) => {
 		if (reference !== undefined)
 			reference = checkExecutionReference(definition, reference, context)
-		if (!r.ok)
-			return r
-		const result = verifyResult(execute({ success, fail, value: r.ok ? r.value : undefined }))
+		const result = verifyResult(execute({ success, fail, value }))
 		if (!result.ok)
 			requireDeclaredCode(codes, result.error)
 		return result
 	}
+	return {
+		direct,
+		run: (r, context) => {
+			if (r.ok)
+				return direct(r.value, context)
+			if (reference !== undefined)
+				reference = checkExecutionReference(definition, reference, context)
+			return r
+		},
+	}
 }
 
-function createBoundProjectLeafExecutor(definition: Definition, codes: readonly string[], execute: (ctx: any) => any, projectOwn: (error: unknown) => unknown): Execution {
+function createBoundProjectLeafExecutor(definition: Definition, codes: readonly string[], execute: (ctx: any) => any, projectOwn: (error: unknown) => unknown): BoundLeafExecutor {
 	let reference: symbol | null | undefined = null
 	const fail = (...args: [string, unknown?]) => failure(projectOwn(declaredError(codes, args)))
-	return (r, context) => {
+	const direct: DirectExecution = (value, context) => {
 		if (reference !== undefined)
 			reference = checkExecutionReference(definition, reference, context)
-		if (!r.ok)
-			return r
-		const result = execute({ success, fail, value: r.ok ? r.value : undefined })
+		const result = execute({ success, fail, value })
 		// Both branches mint their own Result. Record which one before the
 		// checked then lookup can invoke user code and rewrite the Result.
 		const producedFailure = result.ok === false
@@ -240,6 +254,16 @@ function createBoundProjectLeafExecutor(definition: Definition, codes: readonly 
 		if (!result.ok && !producedFailure)
 			throw new TypeError('unrecognized failure result')
 		return result
+	}
+	return {
+		direct,
+		run: (r, context) => {
+			if (r.ok)
+				return direct(r.value, context)
+			if (reference !== undefined)
+				reference = checkExecutionReference(definition, reference, context)
+			return r
+		},
 	}
 }
 let reusableChildOperations: Set<symbol> | undefined
@@ -470,77 +494,81 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 								const leaf = mode === 'sync' && channel === 'success' && !caseMeta && roles.length === 0 && (policy === 'own' || policy === 'project')
 								const reuse = roles.length > 0 && reusableChildOperations?.has(operationIdentity) === true
 								const multiProject = mode === 'sync' && channel === 'success' && !caseMeta && (roles.length > 1 || (roles.length === 1 && reuse)) && policy === 'project'
-								const run: (r: Result<unknown, unknown>, context?: ExecutionContext, selected?: string) => ReturnType<Execution> = leaf
-									? boundLeafOperations?.has(operationIdentity)
-										? policy === 'project'
-											? createBoundProjectLeafExecutor(definition, codes, execute, projectOwn)
-											: createBoundOwnLeafExecutor(definition, codes, execute)
-										: createSyncLeafExecutor(definition, codes, policy, execute, projectOwn)
-									: multiProject
-										? createSyncProjectChildrenExecutor(definition, codes, execute, projectOwn, roles, kids, reuse)
-										: (r, context, selected) => {
-												if (reference !== undefined)
-													reference = checkExecutionReference(definition, reference, context)
-												return runChannel(mode, channel, r, () => {
-													const matches = caseMeta ? caseEntries.filter(c => c.match(r.ok ? r.value : undefined)) : []
-													if (caseMeta && (matches.length !== 1 || (selected !== undefined && matches[0]!.name !== selected)))
-														throw new TypeError('invalid case selection')
-													const chosen = matches[0]
-													const checkCode = (e: any) => {
-														if (!e || !(chosen?.codes ?? codes).includes(e.code))
-															throw new TypeError('undeclared own failure')
-													}
-													// Only special policy allocates an execution-local origin set.
-													let observed: WeakSet<object> | undefined
-													const mark = (r: any) => {
-														if (policy !== 'own')
-															(observed ??= new WeakSet<object>()).add(r)
-														return r
-													}
-													const failWith = (error: unknown) => mark(failure(error))
-													const fail = (...args: [string, unknown?]) => {
-														const error = args.length === 1 ? { code: args[0] } : { code: args[0], payload: args[1] }
-														checkCode(error)
-														return policy === 'project' ? failWith(projectOwn(error)) : mark(failure(error))
-													}
-													const handles = roles.length === 0
-														? Object.freeze({})
-														: Object.freeze(Object.fromEntries(roles.map(role => [role, (value: unknown) => {
-																const collect = (result: any) => {
-																	verify(result)
-																	if (policy === 'forward' && !result.ok)
-																		mark(result)
-																	return result
-																}
-																const result = (kids[role]!.run as Execution)(success(value), context)
-																return mode === 'async'
-																	? Promise.resolve(result)
-																			.then(collect)
-																	: collect(result)
-															}])))
-													const check = (result: any) => {
-														verify(result)
-														if (!result.ok) {
-															if (keep && !r.ok && result === r)
-																return result
-															if (policy === 'own')
-																checkCode(result.error)
-															else if (!observed?.has(result))
-																throw new TypeError('unrecognized failure result')
+								const boundLeaf = leaf && boundLeafOperations?.has(operationIdentity)
+									? policy === 'project'
+										? createBoundProjectLeafExecutor(definition, codes, execute, projectOwn)
+										: createBoundOwnLeafExecutor(definition, codes, execute)
+									: undefined
+								const direct = boundLeaf?.direct
+								const run: (r: Result<unknown, unknown>, context?: ExecutionContext, selected?: string) => ReturnType<Execution> = boundLeaf
+									? boundLeaf.run
+									: leaf
+										? createSyncLeafExecutor(definition, codes, policy, execute, projectOwn)
+										: multiProject
+											? createSyncProjectChildrenExecutor(definition, codes, execute, projectOwn, roles, kids, reuse)
+											: (r, context, selected) => {
+													if (reference !== undefined)
+														reference = checkExecutionReference(definition, reference, context)
+													return runChannel(mode, channel, r, () => {
+														const matches = caseMeta ? caseEntries.filter(c => c.match(r.ok ? r.value : undefined)) : []
+														if (caseMeta && (matches.length !== 1 || (selected !== undefined && matches[0]!.name !== selected)))
+															throw new TypeError('invalid case selection')
+														const chosen = matches[0]
+														const checkCode = (e: any) => {
+															if (!e || !(chosen?.codes ?? codes).includes(e.code))
+																throw new TypeError('undeclared own failure')
 														}
-														return result
-													}
-													const ctx = { success, fail, children: handles, ...(channel === 'success' ? { value: r.ok ? r.value : undefined } : channel === 'failure' ? { error: r.ok ? undefined : r.error, result: r } : { result: r }), ...(keep
-														? { retainFailure: (candidate: unknown) => {
-																if (r.ok || candidate !== r)
-																	throw new TypeError('not incoming failure')
-																return r
-															} }
-														: {}), ...(policy === 'project' ? { failWith } : {}) }
-													const result = caseMeta ? handlers[chosen!.name](ctx) : execute(ctx)
-													return completeResult(mode, result, check)
-												})
-											}
+														// Only special policy allocates an execution-local origin set.
+														let observed: WeakSet<object> | undefined
+														const mark = (r: any) => {
+															if (policy !== 'own')
+																(observed ??= new WeakSet<object>()).add(r)
+															return r
+														}
+														const failWith = (error: unknown) => mark(failure(error))
+														const fail = (...args: [string, unknown?]) => {
+															const error = args.length === 1 ? { code: args[0] } : { code: args[0], payload: args[1] }
+															checkCode(error)
+															return policy === 'project' ? failWith(projectOwn(error)) : mark(failure(error))
+														}
+														const handles = roles.length === 0
+															? Object.freeze({})
+															: Object.freeze(Object.fromEntries(roles.map(role => [role, (value: unknown) => {
+																	const collect = (result: any) => {
+																		verify(result)
+																		if (policy === 'forward' && !result.ok)
+																			mark(result)
+																		return result
+																	}
+																	const result = (kids[role]!.run as Execution)(success(value), context)
+																	return mode === 'async'
+																		? Promise.resolve(result)
+																				.then(collect)
+																		: collect(result)
+																}])))
+														const check = (result: any) => {
+															verify(result)
+															if (!result.ok) {
+																if (keep && !r.ok && result === r)
+																	return result
+																if (policy === 'own')
+																	checkCode(result.error)
+																else if (!observed?.has(result))
+																	throw new TypeError('unrecognized failure result')
+															}
+															return result
+														}
+														const ctx = { success, fail, children: handles, ...(channel === 'success' ? { value: r.ok ? r.value : undefined } : channel === 'failure' ? { error: r.ok ? undefined : r.error, result: r } : { result: r }), ...(keep
+															? { retainFailure: (candidate: unknown) => {
+																	if (r.ok || candidate !== r)
+																		throw new TypeError('not incoming failure')
+																	return r
+																} }
+															: {}), ...(policy === 'project' ? { failWith } : {}) }
+														const result = caseMeta ? handlers[chosen!.name](ctx) : execute(ctx)
+														return completeResult(mode, result, check)
+													})
+												}
 								const base = { mode, channel, retainFailure: keep, definition, run: leaf || multiProject ? run : (r: Result<unknown, unknown>, context?: ExecutionContext) => run(r, context) }
 								const configured = rememberRuntime(caseMeta
 									? { ...base, asUnion: () => rememberRuntime(base, operationIdentity), case: (name: string) => {
@@ -549,7 +577,7 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 											const selectedDefinition = freezeDefinition({ ...definition, selectedCase: name, failures: caseCodes[name]!, failureDocs: caseDocs[name]! })
 											return rememberRuntime({ ...base, definition: selectedDefinition, run: (r: Result<unknown, unknown>, context?: ExecutionContext) => run(r, context, name) }, operationIdentity, undefined, handlers[name])
 										} }
-									: dependent ? { ...base, forInput: () => rememberRuntime(base, operationIdentity) } : base, operationIdentity, undefined, caseMeta ? Object.freeze({ ...handlers }) : execute)
+									: dependent ? { ...base, forInput: () => rememberRuntime(base, operationIdentity, direct) } : base, operationIdentity, direct, caseMeta ? Object.freeze({ ...handlers }) : execute)
 								owned.add(configured)
 								return configured
 							}

@@ -1045,6 +1045,87 @@ against 1.5, 7.7 and 5.4 for Valchecker. The measured artifact SHA-256
 is `c00b9bcd04ad51c5138f2a7834a8c20d58ef09eab75e1e139b9d052131842da1`.
 Bundles changed by -1 to +65 B gzip. Full local pnpm check passed.
 
+### Round 21: constructor for fluent Pipelines
+
+Status: rejected. Each fluent `use` builds its Pipeline object with
+`Object.assign(Object.create(proto), ...)`. The candidate used a private
+constructor whose prototype is the registry prototype, so the object is
+created in one step with the same own keys in the same order. A new test
+checked setter order, that `use` is not constructible and the prototype
+identity; it caught two mutants.
+
+In 24 construction-only rounds against main with an identical control,
+the candidate measured +5.5%, -0.5% and -4.2% for trim/min, flat and
+nested, faster in 13 to 14 rounds, while the control was faster in 9 to
+12. That is not separable from noise. The
+[samples](experiments/valchecker-round-21-fluent-constructor.json) and
+[candidate patch](experiments/valchecker-round-21-candidate.patch.txt)
+are kept.
+
+### Round 22: factory frame keeps its first Step directly
+
+Status: rejected. This retried Round 7 after Rounds 18 to 20 removed
+most other construction costs. A factory frame held its first configured
+Step in a field and allocated the WeakSet only for a second Step. The
+existing factory-frame tests failed on mutants of the candidate. Against
+main, construction changed by +16.2%, +5.9% and -19.0%, faster in 9, 5
+and 8 of 16 rounds: no signal. See the
+[samples](experiments/valchecker-round-22-frame-first-step.json) and
+[candidate patch](experiments/valchecker-round-22-candidate.patch.txt).
+
+### Round 23: direct execution of a first bound leaf
+
+Status: retained; full local check and six-adapter verification passed.
+A warm flat-10 profile showed each field Pipeline building
+`success(input)` only to pass it to its first Step, which then unwrapped
+it. Bound own and projected leaves (`string`, `number`, `trim`,
+`minLength`) now return a `direct(value)` beside `run`, and `step`
+records it in the runtime record, as nested synchronous Pipelines
+already did in Round 10. `direct(value)` performs exactly what
+`run(success(value))` performs: the same reference check, the same
+kernel call, the same Result verification and code check. `run` calls
+`direct` for a successful Result and keeps the reference check before
+returning a failure unchanged. A synchronous Pipeline whose first Step
+has `direct` calls it with the input. Asynchronous Pipelines, generic
+leaves and any other first Step are unchanged. Child handle maps
+already prefer `direct`, so Object and Array fields whose child is a
+bound leaf use it too.
+
+A new test builds counted own and projected bound leaves and checks, for
+one-, two- and three-Step Pipelines with success and failure inputs,
+that each kernel runs exactly once, that the Pipeline returns what the
+Steps' `run` chain returns, and that Results are verified and fresh. It
+fails when the first Step runs twice, when `direct` skips the kernel,
+and when `run` calls the kernel twice.
+
+The first candidate sliced the frozen run list at configuration time,
+which slowed construct-trim-min by about 52% (1 of 16 rounds faster).
+Slicing a frozen array takes a slow path; the final candidate indexes
+the frozen list. Measured against main with an identical main copy:
+
+| Scenario | Change | Faster rounds | Main copy |
+|---|---:|---:|---:|
+| trim-min | -41.2% | 14/16 | +1.4% (7/16) |
+| trim-min-failure (first candidate) | -42.1% | 15/16 | -1.2% (9/16) |
+| flat-10 | -34.8% | 15/16 | -23.8% (13/16) |
+| nested-array | -17.5% | 12/16 | -11.3% (10/16) |
+| string | +0.6% | 8/16 | +3.7% (7/16) |
+| construct-trim-min (24 rounds) | +17.3% | 10/24 | +11.3% (12/24) |
+| construct-flat-10 (24 rounds) | -16.7% | 12/24 | +0.6% (11/24) |
+| construct-nested-array (24 rounds) | +6.8% | 9/24 | -5.6% (17/24) |
+
+Only trim/min separates clearly from the control. Flat and nested lean
+faster in both runs but the control moved too. Construction is not
+separable; each bound leaf now allocates one more closure and record.
+[Paired samples](experiments/valchecker-round-23-leaf-direct.json).
+The [six-adapter suite](experiments/valchecker-round-23-validator-suite.json)
+verified all 132 cells; in this unpaired, noisier run Stepweave measured
+86 ns for trim/min against 52 for Valchecker and 56 for Valibot, and
+construction measured 6.9, 49.7 and 64.5 microseconds against 1.4, 8.3
+and 6.4 for Valchecker. The measured artifact SHA-256 is
+`c3ee99e2621859b1e4c12e58775fa214746dc9de059ec4bda8cd9945d579eced`.
+Bundles changed by -1 to +206 B gzip. Full local pnpm check passed.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1095,6 +1176,13 @@ Bundles changed by -1 to +65 B gzip. Full local pnpm check passed.
   brand makes construction 10% to 13% faster.
 - **20. Empty child records.** Retain: leaf Steps share a private empty
   child map; construction 11% to 22% faster.
+- **21. Fluent Pipeline constructor.** Reject: not separable from the
+  control.
+- **22. First Step in the factory frame.** Reject: no signal; Round 7
+  still stands.
+- **23. Direct first leaf.** Retain: a synchronous Pipeline calls its
+  first bound leaf without building the incoming Result; trim/min about
+  41% faster, construction not separable.
 
 ## Next experiment
 
@@ -1111,7 +1199,10 @@ spends most of its time in garbage collection and in the remaining
 private registrations. Round 18 moved the runtime record into a
 private slot on each Definition. Round 19 then replaced the Step
 WeakSet, and Round 20 removed per-leaf child bookkeeping. Garbage
-collection is now about 4% of construction. The next candidates are the
+collection is now about 4% of construction. Round 23 removed the incoming
+Result for a first bound leaf. Later Steps in a Pipeline still receive
+the previous Result, and generic leaves still build a helper context per
+call. The next candidates are the
 fluent builder, which rebuilds the whole Pipeline (snapshot, ownership
 checks, Definition list, runtime list and boundary summary) on every
 `use`, and the remaining per-Step allocation.
