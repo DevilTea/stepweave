@@ -91,3 +91,29 @@ it('keeps empty public Definition children and execution handles fresh and froze
 	assert.deepEqual(b.run(success(3)), success(3))
 	assert.equal(new Set(handles).size, 3)
 })
+
+it('reads absent, null and empty children once and builds the same leaf Step', () => {
+	for (const source of [undefined, null, {}]) {
+		let reads = 0
+		const make = defineStepFactory('read-children-once', { mode: 'sync' })
+			.description('Children read once')
+			.contract<{ input: number, output: number }>()
+			.implement(({ step }) => () => step({
+				execute: ({ value, children, success }: { value: number, children: object, success: (value: number) => unknown }) => {
+					assert.deepEqual(Reflect.ownKeys(children), [])
+					return success(value + 1)
+				},
+				get children() {
+					reads++
+					return source
+				},
+			} as never))
+			.build()
+		const configured = make()
+		assert.equal(reads, 1)
+		assert.deepEqual(configured.definition.children, [])
+		assert(Object.isFrozen(configured.definition.children))
+		assert.deepEqual(configured.run(success(1)), success(2))
+		assert.equal(reads, 1)
+	}
+})

@@ -1007,6 +1007,44 @@ against 1.4, 8.5 and 5.9 for Valchecker. The measured artifact SHA-256
 is `3001f6883f4cebf73230f14bfc51f4df46a7c0c6c859fafb29c420c0cdb19a3f`.
 Bundles changed by -1 to +11 B gzip. Full local pnpm check passed.
 
+### Round 20: shared private empty child records
+
+Status: retained; full local check and six-adapter verification passed.
+After Round 19, garbage collection fell from about 25% to 4% of
+construction self time, and `step` itself rose to 29%. Most of that was
+child handling that every leaf Step still paid: a spread copy of absent
+children, `Reflect.ownKeys`, `Object.fromEntries`, a freeze and a
+second `Reflect.ownKeys`, about 15% of self time in total.
+
+When `arg.children` is absent or null, `step` now uses one private
+frozen empty child map and role list shared by all such Steps. The
+getter is still read once, in the same order, and any other value takes
+the original path. Public `definition.children` stays a fresh frozen
+array, as an existing test requires, and execution handles stay fresh
+per call. A new test configures a Step whose `children` getter returns
+`undefined`, `null` or `{}`, and checks one read, a fresh frozen empty
+`definition.children`, and an empty handle map at run time. It passes
+on main and fails when the getter is read twice.
+
+Measured against main with an identical main copy (16 rounds):
+
+| Scenario | Change | Faster rounds | Main copy |
+|---|---:|---:|---:|
+| construct-trim-min | -22.1% | 15/16 | -0.6% |
+| construct-flat-10 | -12.6% | 13/16 | -2.1% |
+| construct-nested-array | -11.1% | 14/16 | -3.4% |
+| string | -1.2% | 9/16 | -0.4% |
+| flat-10 | -2.3% | 7/16 | -2.4% |
+| nested-array | +1.8% | 7/16 | +0.4% |
+
+[Paired samples](experiments/valchecker-round-20-empty-children.json).
+The [six-adapter suite](experiments/valchecker-round-20-validator-suite.json)
+verified all 132 cells; in this unpaired run Stepweave construction
+measured 6.0, 48.2 and 46.9 microseconds for trim/min, flat and nested,
+against 1.5, 7.7 and 5.4 for Valchecker. The measured artifact SHA-256
+is `c00b9bcd04ad51c5138f2a7834a8c20d58ef09eab75e1e139b9d052131842da1`.
+Bundles changed by -1 to +65 B gzip. Full local pnpm check passed.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1055,6 +1093,8 @@ Bundles changed by -1 to +11 B gzip. Full local pnpm check passed.
   replaces the runtime WeakMap; construction about 50% faster.
 - **19. Step ownership brand, again.** Retain: after Round 18 the Step
   brand makes construction 10% to 13% faster.
+- **20. Empty child records.** Retain: leaf Steps share a private empty
+  child map; construction 11% to 22% faster.
 
 ## Next experiment
 
@@ -1070,9 +1110,11 @@ wrapper and appear in common chains. After Round 15, construction still
 spends most of its time in garbage collection and in the remaining
 private registrations. Round 18 moved the runtime record into a
 private slot on each Definition. Round 19 then replaced the Step
-WeakSet. Next, profile construction again for the remaining weak tables
-(factory identities, per-call factory frames, recursive references) and
-allocation.
+WeakSet, and Round 20 removed per-leaf child bookkeeping. Garbage
+collection is now about 4% of construction. The next candidates are the
+fluent builder, which rebuilds the whole Pipeline (snapshot, ownership
+checks, Definition list, runtime list and boundary summary) on every
+`use`, and the remaining per-Step allocation.
 Construction remains about 5 to 14 times slower than Valchecker; build
 a longer construction harness before testing a construction factor. No weakening of ownership, callback Result checks,
 immutability or public metadata is authorized.
