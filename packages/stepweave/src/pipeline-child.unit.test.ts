@@ -106,3 +106,25 @@ it('retains ownership and mode boundaries', () => {
 	}
 	expect(() => array(asyncItem as unknown as typeof item)).toThrow(/async child/)
 })
+
+it('recognizes only Pipelines built here, not proxies, heirs or primitives', () => {
+	const fluent = v.input().string()
+	const functional = createPipeline({ mode: 'sync', steps: [string()] })
+	for (const pipeline of [fluent, functional]) {
+		expect(Object.isFrozen(pipeline)).toBe(true)
+		expect(Reflect.ownKeys(pipeline)).toEqual(Object.keys(pipeline))
+		expect(object({ name: pipeline }).run(success({ name: 'a' }))).toEqual(success({ name: 'a' }))
+		let traps = 0
+		const proxy = new Proxy(pipeline, { get: (target, key, receiver) => {
+			traps++
+			return Reflect.get(target, key, receiver)
+		} })
+		expect(() => array(proxy)).toThrow(/unowned configured Step/)
+		expect(() => object({ name: Object.create(pipeline) })).toThrow(/unowned configured Step/)
+		expect(traps).toBe(0)
+	}
+	expect(Reflect.ownKeys(fluent)).toEqual(['mode', 'definition', 'execute', 'asStep', 'use'])
+	expect(Reflect.ownKeys(functional)).toEqual(['mode', 'definition', 'execute', 'asStep'])
+	expect(() => object({ name: 1 as never })).toThrow(TypeError)
+	expect(() => array(null as never)).toThrow(TypeError)
+})

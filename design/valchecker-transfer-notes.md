@@ -854,6 +854,49 @@ The measured artifact SHA-256 is
 Selective-import bundles changed by -20 to +1 B gzip. Full local pnpm
 check passed.
 
+### Round 16: private brand for Pipeline ownership
+
+Status: retained; full local check and six-adapter verification passed.
+After Round 15, a line-level construction profile still placed about 7%
+of self time on `ownedPipelines.add`, the WeakSet that records every
+built Pipeline, including each intermediate fluent Pipeline. Garbage
+collection, which also scans weak tables, took about 25%.
+
+Pipeline ownership is now a private class field stamped on the Pipeline
+object just before it is frozen (`PipelineBrand` in `internal/core.ts`).
+`isOwnedPipeline` checks the brand with `#pipeline in value` after
+rejecting primitives. Like WeakSet membership, the brand cannot be
+forged, is not copied by spread, is not inherited through
+`Object.create` and is not visible through a Proxy. It adds no own key,
+so `Reflect.ownKeys` of a Pipeline is unchanged. Step ownership and the
+runtime records still use their weak tables.
+
+A new test checks fluent and functional Pipelines: they stay frozen,
+keep the same own keys, are accepted as Object children, and a Proxy or
+an `Object.create` heir of either is rejected without reading through
+the Proxy. Primitive children still throw. The test passes on main and
+fails when ownership is decided by property names.
+
+Measured against main with an identical main copy (16 rounds):
+
+| Scenario | Change | Faster rounds | Main copy |
+|---|---:|---:|---:|
+| construct-trim-min | -15.7% | 15/16 | -4.8% |
+| construct-flat-10 | -12.0% | 14/16 | -0.8% |
+| construct-nested-array | -8.2% | 13/16 | +4.4% |
+| string | -3.2% | 10/16 | -2.4% |
+| flat-10 | +1.3% | 9/16 | 0.0% |
+| nested-array | +2.0% | 9/16 | +2.1% |
+
+[Paired samples](experiments/valchecker-round-16-pipeline-brand.json).
+The [six-adapter suite](experiments/valchecker-round-16-validator-suite.json)
+verified all 132 cells; this unpaired run was noisy (Stepweave nested
+success 2,142 ns against about 1,200 ns in paired runs), so use the
+paired results for attribution. The measured artifact SHA-256 is
+`6f32342e6a26965a8616cef960ee3717b525e8485eef66bae706b64de31264a8`.
+The brand classes add 76 to 88 B gzip to selective-import bundles. Full
+local pnpm check passed.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -895,6 +938,8 @@ check passed.
   about 11%, but nested construction regressed in four of five runs.
 - **15. Implementation source storage.** Retain: one private association
   per configured Step; trim/min and nested construction 11% to 15% faster.
+- **16. Pipeline ownership brand.** Retain: a private field replaces the
+  Pipeline WeakSet; construction 8% to 16% faster.
 
 ## Next experiment
 
@@ -903,13 +948,15 @@ context and the kernel Result check, which stays), the multi-child
 executor's per-call `fail` and `failWith` closures and helper context, and
 `validateDeclaredFields` (keyed handle lookup and the declared output
 copy). Valchecker calls a prepared array of property executors and writes
-into a plain object. First measure whether the multi-child executor can
-create its failure helpers lazily without changing failure provenance.
+into a plain object. Round 14 bound the multi-child failure helpers but slowed
+nested construction; revisit it only in a construction-neutral form.
 Then look for other trusted leaves that still use the generic leaf
 wrapper and appear in common chains. After Round 15, construction still
 spends most of its time in garbage collection and in the remaining
-private registrations (runtime record, Step ownership and Pipeline
-ownership), which keep the ownership boundary and stay. Construction remains 10 to 20 times slower than
+private registrations. After Round 16 those are the runtime record and
+Step ownership. Steps are frozen before they are registered, so a brand
+would have to be stamped earlier in each Step constructor; measure that
+separately. Construction remains 10 to 20 times slower than
 Valchecker; build a longer construction harness before testing a
 construction factor. No weakening of ownership, callback Result checks,
 immutability or public metadata is authorized.

@@ -25,13 +25,29 @@ interface RuntimeReference { readonly run: Execution, readonly operation: symbol
 // Configured nodes have one immutable execution reference. Public descriptors remain metadata.
 const runtimeReferences = new WeakMap<Definition, RuntimeReference>()
 const ownedSteps = new WeakSet<object>()
-const ownedPipelines = new WeakSet<object>()
-export function rememberPipeline<P extends object>(pipeline: P): P {
-	ownedPipelines.add(pipeline)
-	return pipeline
+// Pipeline ownership is a private brand stamped before freezing. Like
+// WeakSet membership it cannot be forged, copied by spread, inherited or
+// read through a Proxy, but it keeps every built Pipeline out of a weak table.
+class PipelineBrandTarget {
+	constructor(target: object) {
+		return target
+	}
+}
+class PipelineBrand extends PipelineBrandTarget {
+	#pipeline = true
+	static stamp<P extends object>(pipeline: P): P {
+		return new PipelineBrand(pipeline) as unknown as P
+	}
+
+	static has(value: unknown): boolean {
+		return typeof value === 'object' && value !== null && #pipeline in value
+	}
+}
+export function rememberPipeline<P extends object>(pipeline: P): Readonly<P> {
+	return Object.freeze(PipelineBrand.stamp(pipeline))
 }
 export function isOwnedPipeline(value: object): boolean {
-	return ownedPipelines.has(value)
+	return PipelineBrand.has(value)
 }
 
 const factoryIdentities = new WeakMap<object, symbol>()

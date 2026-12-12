@@ -115,7 +115,7 @@ function configurePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]) {
 	return { mode, definition, execute, asStep }
 }
 function makePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]): Pipeline<any, any, any, M> {
-	return rememberPipeline(Object.freeze(configurePipeline(mode, steps))) as Pipeline<any, any, any, M>
+	return rememberPipeline(configurePipeline(mode, steps)) as Pipeline<any, any, any, M>
 }
 type FoldBoundary<S extends readonly AnyStep[], B = EmptyBoundary> = S extends readonly [infer H extends AnyStep, ...infer T extends AnyStep[]] ? FoldBoundary<T, AdvanceBoundary<B, H>> : B
 type FoldFacts<S extends readonly AnyStep[], Q = unknown> = S extends readonly [infer H extends AnyStep, ...infer T extends AnyStep[]] ? FoldFacts<T, AdvanceOutput<Q, H>> : Q
@@ -182,9 +182,9 @@ function createBuilderCore<M extends Mode, R extends RuntimeRegistry>(mode: M, r
 	function build(steps: readonly AnyStep[]): any {
 		// Only the final fluent object escapes. Do not freeze or register the
 		// temporary property record used to configure it.
-		return rememberPipeline(Object.freeze(Object.assign(Object.create(proto), configurePipeline(mode, steps), { use(s: AnyStep | Pipeline<any, any, any, Mode>) {
+		return rememberPipeline(Object.assign(Object.create(proto), configurePipeline(mode, steps), { use(s: AnyStep | Pipeline<any, any, any, Mode>) {
 			return build([...steps, asStep(s)])
-		} })))
+		} }))
 	}
 	const input = <I = unknown>(): Builder<I, I, never, M, R, unknown, EmptyBoundary> => build([])
 	// Native root invocation uses an actual empty Pipeline, not the registry root.
