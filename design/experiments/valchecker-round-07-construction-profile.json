@@ -1,0 +1,336 @@
+{
+  "format": 1,
+  "artifactSha256": "b59994105553c4b5c5944174c951b0f31fc449c483a6b86fdb2a4961035a25ca",
+  "sampleIntervalUs": 250,
+  "note": "Short sampling profiles, self time, include process setup and GC; not causal measurements",
+  "profiles": [
+    {
+      "scenario": "step-string",
+      "totalUs": 619283,
+      "samples": 1824,
+      "summary": [
+        {
+          "frame": "step src-BNkmgblQ.mjs:271",
+          "us": 259420,
+          "percent": 41.89037968101821
+        },
+        {
+          "frame": "(garbage collector) :0",
+          "us": 144446,
+          "percent": 23.324715840738403
+        },
+        {
+          "frame": "rememberRuntime src-BNkmgblQ.mjs:80",
+          "us": 128212,
+          "percent": 20.703297200149205
+        },
+        {
+          "frame": "wrapped src-BNkmgblQ.mjs:408",
+          "us": 22435,
+          "percent": 3.6227379081938307
+        },
+        {
+          "frame": "sample construction-decomposition.mjs:36",
+          "us": 11000,
+          "percent": 1.7762476928964626
+        },
+        {
+          "frame": "step validation.mjs:42",
+          "us": 10952,
+          "percent": 1.7684967938729141
+        },
+        {
+          "frame": "(program) :0",
+          "us": 10140,
+          "percent": 1.6373774187245573
+        },
+        {
+          "frame": " validation.mjs:922",
+          "us": 5448,
+          "percent": 0.8797270391727208
+        },
+        {
+          "frame": "compileSourceTextModule utils:317",
+          "us": 3951,
+          "percent": 0.6379958758758113
+        },
+        {
+          "frame": "initializeReferences src-BNkmgblQ.mjs:26",
+          "us": 3351,
+          "percent": 0.5411096380814587
+        },
+        {
+          "frame": "compileForInternalLoader realm:383",
+          "us": 2305,
+          "percent": 0.3722046301933042
+        },
+        {
+          "frame": " validation.mjs:42",
+          "us": 1985,
+          "percent": 0.32053197003631617
+        },
+        {
+          "frame": " construction-decomposition.mjs:38",
+          "us": 1788,
+          "percent": 0.28872098862717044
+        },
+        {
+          "frame": " construction-decomposition.mjs:1",
+          "us": 1019,
+          "percent": 0.16454512718740866
+        },
+        {
+          "frame": "URLContext url:176",
+          "us": 691,
+          "percent": 0.11158065052649596
+        }
+      ]
+    },
+    {
+      "scenario": "root-string",
+      "totalUs": 629070,
+      "samples": 1836,
+      "summary": [
+        {
+          "frame": "(garbage collector) :0",
+          "us": 200783,
+          "percent": 31.917433671928404
+        },
+        {
+          "frame": "step src-BNkmgblQ.mjs:271",
+          "us": 153778,
+          "percent": 24.445292256823564
+        },
+        {
+          "frame": "rememberRuntime src-BNkmgblQ.mjs:80",
+          "us": 66773,
+          "percent": 10.614557998314973
+        },
+        {
+          "frame": "configurePipeline src-BNkmgblQ.mjs:563",
+          "us": 51295,
+          "percent": 8.15410049755989
+        },
+        {
+          "frame": "rememberPipeline src-BNkmgblQ.mjs:65",
+          "us": 26602,
+          "percent": 4.228782170505667
+        },
+        {
+          "frame": "sample construction-decomposition.mjs:36",
+          "us": 19961,
+          "percent": 3.1730967936795587
+        },
+        {
+          "frame": "build src-BNkmgblQ.mjs:621",
+          "us": 18593,
+          "percent": 2.95563291843515
+        },
+        {
+          "frame": "(program) :0",
+          "us": 13220,
+          "percent": 2.101514934744941
+        },
+        {
+          "frame": "wrapped src-BNkmgblQ.mjs:408",
+          "us": 10866,
+          "percent": 1.72731174591063
+        },
+        {
+          "frame": "initializeReferences src-BNkmgblQ.mjs:26",
+          "us": 10394,
+          "percent": 1.6522803503584655
+        },
+        {
+          "frame": "step validation.mjs:42",
+          "us": 6657,
+          "percent": 1.05822881396347
+        },
+        {
+          "frame": "summarizeBoundary src-BNkmgblQ.mjs:508",
+          "us": 6360,
+          "percent": 1.0110162621011969
+        },
+        {
+          "frame": " validation.mjs:922",
+          "us": 5041,
+          "percent": 0.8013416630899581
+        },
+        {
+          "frame": "compileSourceTextModule utils:317",
+          "us": 4315,
+          "percent": 0.6859332029821801
+        },
+        {
+          "frame": "compileForInternalLoader realm:383",
+          "us": 4012,
+          "percent": 0.6377668621933965
+        }
+      ]
+    },
+    {
+      "scenario": "direct-flat-steps",
+      "totalUs": 617674,
+      "samples": 1801,
+      "summary": [
+        {
+          "frame": "step src-BNkmgblQ.mjs:271",
+          "us": 217414,
+          "percent": 35.19882656546981
+        },
+        {
+          "frame": "(garbage collector) :0",
+          "us": 167782,
+          "percent": 27.163519915036087
+        },
+        {
+          "frame": "rememberRuntime src-BNkmgblQ.mjs:80",
+          "us": 73295,
+          "percent": 11.86629192745688
+        },
+        {
+          "frame": "makeShape construction-decomposition.mjs:11",
+          "us": 31661,
+          "percent": 5.125843082273173
+        },
+        {
+          "frame": "wrapped src-BNkmgblQ.mjs:408",
+          "us": 16105,
+          "percent": 2.607362459808896
+        },
+        {
+          "frame": "normalizeObjectShape validation.mjs:1347",
+          "us": 15355,
+          "percent": 2.4859391847479415
+        },
+        {
+          "frame": "(program) :0",
+          "us": 11725,
+          "percent": 1.8982505334529216
+        },
+        {
+          "frame": "step validation.mjs:42",
+          "us": 9119,
+          "percent": 1.4763451270411252
+        },
+        {
+          "frame": "initializeReferences src-BNkmgblQ.mjs:26",
+          "us": 6439,
+          "percent": 1.0424592908233146
+        },
+        {
+          "frame": " validation.mjs:1484",
+          "us": 6383,
+          "percent": 1.0333930196187633
+        },
+        {
+          "frame": " src-BNkmgblQ.mjs:305",
+          "us": 6057,
+          "percent": 0.9806143693922684
+        },
+        {
+          "frame": " construction-decomposition.mjs:11",
+          "us": 5356,
+          "percent": 0.8671240816352963
+        },
+        {
+          "frame": " construction-decomposition.mjs:25",
+          "us": 5060,
+          "percent": 0.8192023624112396
+        },
+        {
+          "frame": "compileSourceTextModule utils:317",
+          "us": 4302,
+          "percent": 0.6964839057496349
+        },
+        {
+          "frame": "requireOwnedStep src-BNkmgblQ.mjs:93",
+          "us": 4038,
+          "percent": 0.6537429129281789
+        }
+      ]
+    },
+    {
+      "scenario": "root-flat",
+      "totalUs": 682188,
+      "samples": 1992,
+      "summary": [
+        {
+          "frame": "(garbage collector) :0",
+          "us": 167449,
+          "percent": 24.545872985159516
+        },
+        {
+          "frame": "step src-BNkmgblQ.mjs:271",
+          "us": 130962,
+          "percent": 19.19734735879259
+        },
+        {
+          "frame": "rememberRuntime src-BNkmgblQ.mjs:80",
+          "us": 124192,
+          "percent": 18.204952300538853
+        },
+        {
+          "frame": "asStep src-BNkmgblQ.mjs:578",
+          "us": 27276,
+          "percent": 3.998311315942233
+        },
+        {
+          "frame": "build src-BNkmgblQ.mjs:621",
+          "us": 27124,
+          "percent": 3.9760300679578067
+        },
+        {
+          "frame": "rememberPipeline src-BNkmgblQ.mjs:65",
+          "us": 23821,
+          "percent": 3.491852685769905
+        },
+        {
+          "frame": "configurePipeline src-BNkmgblQ.mjs:563",
+          "us": 22095,
+          "percent": 3.23884325142043
+        },
+        {
+          "frame": "initializeReferences src-BNkmgblQ.mjs:26",
+          "us": 20605,
+          "percent": 3.0204283863099324
+        },
+        {
+          "frame": "makeShape construction-decomposition.mjs:11",
+          "us": 13305,
+          "percent": 1.9503421344262872
+        },
+        {
+          "frame": "wrapped src-BNkmgblQ.mjs:408",
+          "us": 12256,
+          "percent": 1.7965722059021854
+        },
+        {
+          "frame": "normalizeObjectShape validation.mjs:1347",
+          "us": 12067,
+          "percent": 1.7688672330794444
+        },
+        {
+          "frame": "(program) :0",
+          "us": 11486,
+          "percent": 1.6837000944021296
+        },
+        {
+          "frame": "step validation.mjs:42",
+          "us": 8918,
+          "percent": 1.3072642731915542
+        },
+        {
+          "frame": " validation.mjs:1348",
+          "us": 7403,
+          "percent": 1.0851847291362497
+        },
+        {
+          "frame": "summarizeBoundary src-BNkmgblQ.mjs:508",
+          "us": 6108,
+          "percent": 0.895354359795247
+        }
+      ]
+    }
+  ]
+}
