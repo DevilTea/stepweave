@@ -17,7 +17,9 @@ type Execution = (result: Result<any, any>, context?: ExecutionContext) => Resul
 interface RuntimeStep { readonly definition: Definition, readonly run: Execution }
 // A nested synchronous Pipeline Step may also expose its Pipeline executor.
 // For a fresh successful input, run(success(value)) and direct(value) perform
-// the same reference check and the same Pipeline execution.
+// the same reference check and the same Pipeline execution. Every synchronous
+// Pipeline executor returns success(input) or the Result of an owned run that
+// verified it, so callers of direct need not verify the Result again.
 type DirectExecution = (value: unknown, context?: ExecutionContext) => Result<any, any>
 interface RuntimeReference { readonly run: Execution, readonly operation: symbol, readonly direct?: DirectExecution }
 // Configured nodes have one immutable execution reference. Public descriptors remain metadata.
@@ -185,7 +187,7 @@ function makeProjectChildHandles(roles: readonly PropertyKey[], kids: Readonly<R
 		const child = kids[role]!
 		const direct = directs[index]
 		return [role, direct
-			? (value: unknown) => verifyResult(direct(value, context))
+			? (value: unknown) => direct(value, context)
 			: (value: unknown) => verifyResult(child.run(success(value), context))]
 	})))
 }

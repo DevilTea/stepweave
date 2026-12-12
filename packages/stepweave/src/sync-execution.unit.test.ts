@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { it } from 'vitest'
 import { createBuilder, defineStepFactory, failure, success } from './index'
 import { getRuntime, verifyResult } from './internal/core'
-import { string } from './validation'
+import { array, object, string } from './validation'
 
 it('keeps per-invocation leaf context, own code checks and skipped failure identity', () => {
 	const contexts: object[] = []
@@ -206,3 +206,59 @@ it('creates a fresh single computed child role including __proto__', () => {
 })
 
 /* eslint-enable no-proto, no-restricted-properties */
+
+it('still rejects malformed Results from nested Pipeline and opaque children of structures', () => {
+	const v = createBuilder({ array, object })
+	const malformed = v.input<unknown>()
+		.transformToResult(() => ({ ok: true }) as never)
+	const thenable = v.input<unknown>()
+		.transformToResult(() => Promise.resolve(success(1)) as never)
+	const opaque = malformed.asStep()
+	for (const child of [malformed, opaque]) {
+		assert.throws(() => v.object({ a: child, b: child })
+			.execute({ a: 1, b: 2 }), /invalid Result/)
+		assert.throws(() => v.array(child)
+			.execute([1]), /invalid Result/)
+	}
+	assert.throws(() => v.object({ a: thenable, b: thenable })
+		.execute({ a: 1, b: 2 }), /thenable in sync/)
+	assert.throws(() => v.array(thenable)
+		.execute([1]), /thenable in sync/)
+})
+
+it('rejects malformed callback Results at every position of synchronous pipelines', () => {
+	const builder = createBuilder()
+		.input<number>()
+	const invalid = { ok: true } as never
+	const thenable = Promise.resolve(success(1)) as never
+	const own = defineStepFactory('test/malformed-own', { mode: 'sync' })
+		.description('Own leaf returning a supplied value')
+		.contract<{ input: number, output: number, params: [result: unknown] }>()
+		.implement(({ step }) => result => step(() => result as never))
+		.build()
+	interface Chain { use: (step: Step<number, number, never>) => Chain, execute: (value: number) => unknown }
+	const makers: ((result: unknown) => Step<number, number, never>)[] = [
+		result => builder.transformToResult(() => result as never)
+			.asStep() as Step<number, number, never>,
+		result => own(result),
+	]
+	const ok = builder.transform(n => n + 1)
+		.asStep()
+	for (const make of makers) {
+		for (const [result, message] of [[invalid, /invalid Result/], [thenable, /thenable in sync/]] as const) {
+			for (const steps of [[make(result)], [make(result), ok], [ok, make(result)], [ok, ok, make(result)], [make(result), ok, ok]]) {
+				let pipeline = builder as unknown as Chain
+				for (const step of steps)
+					pipeline = pipeline.use(step)
+				assert.throws(() => pipeline.execute(1), message)
+			}
+		}
+	}
+	const recovered = builder.transformToResult(() => failure('bad'))
+		.recoverToResult(() => invalid)
+	assert.throws(() => recovered.execute(1), /invalid Result/)
+	assert.throws(() => recovered.transform(n => n)
+		.execute(1), /invalid Result/)
+	const raw = builder.handleResult(() => thenable)
+	assert.throws(() => raw.execute(1), /thenable in sync/)
+})
