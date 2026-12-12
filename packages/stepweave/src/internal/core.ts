@@ -140,8 +140,8 @@ function createSyncLeafExecutor(definition: Definition, codes: readonly string[]
 }
 let boundLeafOperations: Set<symbol> | undefined
 
-// Only closed projected kernels that return exactly one fresh result from
-// success or fail may bind their helpers outside the invocation.
+// Only closed own or projected kernels that return exactly one fresh result
+// from success or fail may bind their helpers outside the invocation.
 export function bindInternalLeafHelpers<F extends (...params: never[]) => unknown>(factory: F): F {
 	const identity = getOperationIdentity(factory)
 	if (!identity)
@@ -149,6 +149,23 @@ export function bindInternalLeafHelpers<F extends (...params: never[]) => unknow
 	boundLeafOperations ??= new Set()
 	boundLeafOperations.add(identity)
 	return factory
+}
+
+// An own kernel keeps the generic own-policy checks: the Result is verified
+// and a failure must carry a declared code. Only the helper context is shared.
+function createBoundOwnLeafExecutor(definition: Definition, codes: readonly string[], execute: (ctx: any) => any): Execution {
+	let reference: symbol | null | undefined = null
+	const fail = (...args: [string, unknown?]) => failure(declaredError(codes, args))
+	return (r, context) => {
+		if (reference !== undefined)
+			reference = checkExecutionReference(definition, reference, context)
+		if (!r.ok)
+			return r
+		const result = verifyResult(execute({ success, fail, value: r.ok ? r.value : undefined }))
+		if (!result.ok)
+			requireDeclaredCode(codes, result.error)
+		return result
+	}
 }
 
 function createBoundProjectLeafExecutor(definition: Definition, codes: readonly string[], execute: (ctx: any) => any, projectOwn: (error: unknown) => unknown): Execution {
@@ -392,8 +409,10 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 								const reuse = roles.length > 0 && reusableChildOperations?.has(operationIdentity) === true
 								const multiProject = mode === 'sync' && channel === 'success' && !caseMeta && (roles.length > 1 || (roles.length === 1 && reuse)) && policy === 'project'
 								const run: (r: Result<unknown, unknown>, context?: ExecutionContext, selected?: string) => ReturnType<Execution> = leaf
-									? policy === 'project' && boundLeafOperations?.has(operationIdentity)
-										? createBoundProjectLeafExecutor(definition, codes, execute, projectOwn)
+									? boundLeafOperations?.has(operationIdentity)
+										? policy === 'project'
+											? createBoundProjectLeafExecutor(definition, codes, execute, projectOwn)
+											: createBoundOwnLeafExecutor(definition, codes, execute)
 										: createSyncLeafExecutor(definition, codes, policy, execute, projectOwn)
 									: multiProject
 										? createSyncProjectChildrenExecutor(definition, codes, execute, projectOwn, roles, kids, reuse)
