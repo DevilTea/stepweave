@@ -1230,6 +1230,45 @@ failure (Valchecker 955, Valibot 1238). The measured artifact SHA-256 is
 `dc51085bf9e4ffdde629e8c076d8cad8ef0a40cb29d80fe5980b4c6abc9b0d31`.
 The validation bundle grew by 103 B gzip. Full local pnpm check passed.
 
+### Round 28: the same join for the other built-in structures
+
+Status: retained; full local check and six-adapter verification passed.
+Round 27 left `flattenIssues` in union, record, tuple, map, set,
+intersection, strictObject and the shared `pair` helper. In each of
+them every group is a fresh array that the Step itself made with
+`prependPath`, `prependBranch`, `projectSpread`,
+`annotateIntersection`, `keyIssue` or a declared own issue, so they
+now use `joinIssueGroups` too. Union checks for an empty error list by
+length instead of destructuring it. The public `flattenIssues` is no
+longer called inside the package.
+
+Results were identical across the 981 cases and for the new failure
+inputs below. Joining only the first union branch fails 8 existing
+tests; dropping the value group in `pair` fails 3, including the map
+test that checks both roles.
+
+The standard scenarios do not reach these Steps, so the
+[harness](experiments/valchecker-round-28-paired-cell.mjs.txt) adds four
+collect-all or first-success failures. Measured against main with an
+identical main copy (16 rounds):
+
+| Scenario | Change | Faster rounds | Main copy |
+|---|---:|---:|---:|
+| union-failure | -29.6% | 16/16 | -1.8% (10/16) |
+| tuple-failure | -26.6% | 16/16 | +1.6% (7/16) |
+| strict-failure | -20.9% | 15/16 | -1.6% (11/16) |
+| record-failure | -17.0% | 16/16 | -0.2% (6/16) |
+| flat-10 | +0.5% | 9/16 | +0.9% (6/16) |
+
+[Paired samples](experiments/valchecker-round-28-structure-issue-groups.json).
+The [six-adapter suite](experiments/valchecker-round-28-validator-suite.json)
+verified all 132 cells; its scenarios do not reach the changed code, and
+its unpaired numbers moved within run-to-run variation (flat-10-failure
+883 ns here against 734 ns in Round 27, with the same code on that path).
+The measured artifact SHA-256 is
+`afbb23c8e31d353760bd73526e260e96f6bc7b266edb2256220641ba13b68c2d`.
+The validation bundle shrank by 12 B gzip. Full local pnpm check passed.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1294,6 +1333,8 @@ The validation bundle grew by 103 B gzip. Full local pnpm check passed.
 - **26. Output factory per Object shape.** Reject: within the control.
 - **27. Index loops for internal issue groups.** Retain: flat failure
   33% and nested failure 20% faster, 16 of 16 rounds each.
+- **28. The same join for the other structures.** Retain: union, tuple,
+  strictObject and record failures 17% to 30% faster.
 
 ## Refactor passes
 

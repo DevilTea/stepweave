@@ -4,7 +4,7 @@ import type { Issues, ValidationContract } from '../../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
 import { failure } from '../../../index'
 import { requirePolicy, visitIndexed } from '../../../internal/visit'
-import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
+import { defineValidationStepFactory, joinIssueGroups, prependPath } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
 import { claimIndex, pair } from '../shared'
 
@@ -62,7 +62,7 @@ export const map = /* @__PURE__ */ defineValidationStepFactory('map', { mode: 's
 				out.set(k, next)
 				return { ok: true, value: undefined } as const
 			}, policy)
-			return visited.ok ? success(out) : failWith(flattenIssues(visited.error))
+			return visited.ok ? success(out) : failWith(joinIssueGroups(visited.error))
 		} })
 	})
 	.build()

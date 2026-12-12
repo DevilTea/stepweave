@@ -5,7 +5,7 @@ import type { Issues, ValidationContract } from '../../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../../shared'
 import { failure } from '../../../index'
 import { requirePolicy, visitIndexed } from '../../../internal/visit'
-import { defineValidationStepFactory, flattenIssues, prependPath } from '../../../validation-authoring'
+import { defineValidationStepFactory, joinIssueGroups, prependPath } from '../../../validation-authoring'
 import { normalizeValidationChild } from '../../shared'
 import { claimIndex, pair } from '../shared'
 
@@ -104,14 +104,14 @@ export const record = /* @__PURE__ */ defineValidationStepFactory('record', { mo
 				return { ok: true, value: undefined } as const
 			}, policy)
 			if (!visited.ok && policy === 'fail-fast')
-				return failWith(flattenIssues(visited.error))
+				return failWith(joinIssueGroups(visited.error))
 			const missing = visitIndexed(requiredKeys.length, (index) => {
 				const key = requiredKeys[index]!
 				return encountered.has(key) ? { ok: true, value: undefined } as const : failure(prependPath(key, fail('missingKey', { key }).error))
 			}, policy)
 			if (!visited.ok)
-				return failWith(flattenIssues(missing.ok ? visited.error : [visited.error[0], ...visited.error.slice(1), ...missing.error]))
-			return missing.ok ? success(out) : failWith(flattenIssues(missing.error))
+				return failWith(joinIssueGroups(missing.ok ? visited.error : [visited.error[0], ...visited.error.slice(1), ...missing.error]))
+			return missing.ok ? success(out) : failWith(joinIssueGroups(missing.error))
 		} })
 	})
 	.build()

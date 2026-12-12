@@ -17,8 +17,9 @@ export function flattenIssues<C>([first, ...rest]: NonEmpty<Issues<C>>): Issues<
 	return [first[0], ...first.slice(1), ...rest.flat()]
 }
 // Same elements and order as flattenIssues, for group lists that built-in
-// Steps assemble themselves from prependPath results: fresh, dense arrays,
-// so no iterator, slice or flat call is needed. Not part of the public barrel.
+// Steps assemble themselves from groups they just made (prependPath,
+// prependBranch and similar): fresh, dense arrays, so no iterator, slice or
+// flat call is needed. Not part of the public barrel.
 export function joinIssueGroups<C>(groups: NonEmpty<Issues<C>>): Issues<C> {
 	const joined: Issue<C>[] = []
 	for (let index = 0; index < groups.length; index++) {
