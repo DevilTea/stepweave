@@ -1269,6 +1269,50 @@ The measured artifact SHA-256 is
 `afbb23c8e31d353760bd73526e260e96f6bc7b266edb2256220641ba13b68c2d`.
 The validation bundle shrank by 12 B gzip. Full local pnpm check passed.
 
+### Round 29: child roles replaced in place
+
+Status: retained; full local check and six-adapter verification passed.
+A Step with children copied `children` with a spread, then built a second
+object with `Object.fromEntries` over `Reflect.ownKeys`, turning each
+Pipeline into a Step on the way, and read the keys of that second object
+again for the role list. The spread copy is private and each role is its
+own data property, so the Step now reads the role list once, replaces
+Pipelines in that copy and freezes it. Keys, order, symbol roles and a
+`__proto__` role stay the same, and `asStep` still runs in role order.
+
+Results were identical across the 981 cases. A new test passes Pipeline
+children, including `__proto__` and symbol roles, and checks the role
+order, the wrapping `use` Definitions and the run order. It passes on
+main. Skipping the in-place replacement fails it; reading roles with
+`Object.keys` fails it and the existing ordered-roles test. Building a
+fresh object by assignment passes, because the children map is internal:
+a `__proto__` role then lands on its prototype, where lookups still find
+it, so that mutant is not observable.
+
+Measured against main with an identical main copy (same harness as
+Round 28):
+
+| Scenario | Change | Faster rounds | Main copy |
+|---|---:|---:|---:|
+| construct-flat-10 (12 rounds) | -5.6% | 11/12 | +0.7% (7/12) |
+| construct-flat-10 (16 rounds) | -3.9% | 11/16 | -0.2% (9/16) |
+| construct-nested-array (12) | -3.6% | 8/12 | -2.3% (4/12) |
+| construct-nested-array (16) | -0.3% | 7/16 | +0.8% (7/16) |
+| construct-trim-min (12) | +1.1% | 6/12 | -0.5% (3/12) |
+| flat-10 (12) | +1.7% | 5/12 | +0.7% (5/12) |
+| flat-10-failure (16) | -0.4% | 7/16 | 0.0% (8/16) |
+
+The gain is small and shows only where one Step has many children, as in
+the flat ten-field object. [Paired samples](experiments/valchecker-round-29-child-roles-in-place.json).
+The [six-adapter suite](experiments/valchecker-round-29-validator-suite.json)
+verified all 132 cells. Its unpaired construction numbers are higher than
+in Round 28 (construct-flat-10 38.9 µs against 32.1 µs), which the paired
+runs above do not show, so they are read as host variation. The measured
+artifact SHA-256 is
+`08a3dac7a8ca08ae7f9e5274dd920fb0e8d3e7c570dad0570b8b083896b91c00`.
+The core chunk grew by 9 B gzip and two entry chunks shrank by 1 B each.
+Full local pnpm check passed.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1335,6 +1379,8 @@ The validation bundle shrank by 12 B gzip. Full local pnpm check passed.
   33% and nested failure 20% faster, 16 of 16 rounds each.
 - **28. The same join for the other structures.** Retain: union, tuple,
   strictObject and record failures 17% to 30% faster.
+- **29. Child roles replaced in place.** Retain, small: flat ten-field
+  construction 4% to 6% faster, everything else within the control.
 
 ## Refactor passes
 
