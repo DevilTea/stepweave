@@ -4,6 +4,7 @@ import { createBuilder, defineStepFactory, getImplementationSource, success } fr
 import { getOperationIdentity, getRuntime, verifyResult } from './internal/core'
 import { transform } from './internal/inline'
 import { createPipeline } from './internal/pipeline'
+import { recursive } from './steps'
 import { array, literal, minLength, object, string, union } from './validation'
 
 it('resolves owned runtime from configured definitions without pipeline construction', () => {
@@ -119,4 +120,43 @@ it('reads implementation sources for factory, case, inline and Pipeline definiti
 	const pipeline = createPipeline({ mode: 'sync', steps: [own, inline] })
 	assert.equal(getImplementationSource(pipeline.asStep().definition), undefined)
 	assert.equal(typeof getImplementationSource(string().definition)?.execute, 'string')
+})
+
+it('keeps runtime records private to Definitions built here', () => {
+	const cases = defineStepFactory('slottedCases', { mode: 'sync' })
+		.description('Slotted cases')
+		.contract<{ cases: { text: { input: string, output: string }, number: { input: number, output: number } } }>()
+		.cases({ text: { match: x => typeof x === 'string' }, number: { match: x => typeof x === 'number' } })
+		.implement(({ step }) => () => step({ text: ({ value, success }) => success(value), number: ({ value, success }) => success(value) }))
+		.build()()
+	const body = createBuilder({ string })
+	const pipelineStep = createPipeline({ mode: 'sync', steps: [string()] })
+		.asStep()
+	const recursiveStep = recursive<string, unknown>(() => body.input()
+		.string())
+	const steps = [string(), minLength(2), cases, cases.case('text'), transform((value: string) => value), pipelineStep, recursiveStep]
+	for (const step of steps) {
+		const definition = step.definition
+		assert(Object.isFrozen(definition))
+		assert.deepEqual(Reflect.ownKeys(definition), Object.keys(definition))
+		assert.equal(getRuntime(definition), step.run)
+		assert.equal(typeof getOperationIdentity(definition), 'symbol')
+		let traps = 0
+		const proxy = new Proxy(definition, { get: (target, key, receiver) => {
+			traps++
+			return Reflect.get(target, key, receiver)
+		}, has: (target, key) => {
+			traps++
+			return Reflect.has(target, key)
+		} })
+		for (const copy of [proxy, Object.create(definition), { ...definition }]) {
+			assert.equal(getRuntime(copy), undefined)
+			assert.equal(getOperationIdentity(copy), undefined)
+			assert.equal(getImplementationSource(copy), undefined)
+		}
+		assert.equal(traps, 0)
+	}
+	const step = string()
+	const copied = { ...step, definition: { ...step.definition } } as unknown as typeof step
+	assert.throws(() => createPipeline({ mode: 'sync', steps: [copied] }), /unowned configured Step/)
 })

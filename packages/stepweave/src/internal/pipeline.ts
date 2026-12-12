@@ -1,6 +1,6 @@
 import type { AcceptedArgs, AdvanceBoundary, AdvanceFact, AdvanceOutput, AdvanceState, AppendBoundary, ArgMeta, ArgumentsDependent, At, AtArgs, AutoMeta, BoundaryOf, CaseStep, Channel, ComposedEvidence, Configured, Definition, Dependent, DependentStep, EmptyBoundary, EvidenceCarrier, EvidenceOf, FactOf, FactoryMeta, FinalError, FluentMeta, inputBoundary, InputOf, Mode, NextEvidence, PipelineDefinition, RawStep, RecoveryStep, Result, Spec, StartBoundary, Step, stepEvidence, TerminalOf } from './core'
 import type { ExecutionContext } from './references'
-import { factoryMode, getOperationIdentity, getRuntime, isOwnedPipeline, rememberPipeline, rememberRuntime, requireOwnedStep, success, verifyResult } from './core'
+import { factoryMode, freezeDefinition, getOperationIdentity, getRuntime, isOwnedPipeline, rememberPipeline, rememberRuntime, requireOwnedStep, success, verifyResult } from './core'
 import * as helpers from './inline'
 import { checkExecutionReference, initializeReferences } from './references'
 
@@ -107,7 +107,7 @@ function configurePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]) {
 	const execute = createPipelineExecutor(mode, definition, runs)
 	const boundary = summarizeBoundary(definition.steps)
 	let reference: symbol | null | undefined = null
-	const asStep = () => rememberRuntime(Object.freeze({ mode, channel: 'success', definition: Object.freeze({ ...(definition.steps.at(-1)?.evidence === undefined ? {} : { evidence: definition.steps.at(-1)!.evidence }), boundary, operation: 'use', mode, channel: 'success' as const, retainFailure: false, failureInventory: 'declared' as const, failures: Object.freeze([]), failurePolicy: 'forward' as const, params: Object.freeze([]), children: Object.freeze([Object.freeze({ role: 'pipeline', definition })]) }), run: (r: Result<unknown, unknown>, context?: ExecutionContext) => {
+	const asStep = () => rememberRuntime(Object.freeze({ mode, channel: 'success', definition: freezeDefinition({ ...(definition.steps.at(-1)?.evidence === undefined ? {} : { evidence: definition.steps.at(-1)!.evidence }), boundary, operation: 'use', mode, channel: 'success' as const, retainFailure: false, failureInventory: 'declared' as const, failures: Object.freeze([]), failurePolicy: 'forward' as const, params: Object.freeze([]), children: Object.freeze([Object.freeze({ role: 'pipeline', definition })]) }), run: (r: Result<unknown, unknown>, context?: ExecutionContext) => {
 		if (reference !== undefined)
 			reference = checkExecutionReference(definition, reference, context)
 		return mode === 'async' ? (async () => r.ok ? await execute(r.value, context) : r)() : r.ok ? execute(r.value, context) : r

@@ -897,6 +897,75 @@ paired results for attribution. The measured artifact SHA-256 is
 The brand classes add 76 to 88 B gzip to selective-import bundles. Full
 local pnpm check passed.
 
+### Round 17: private brand for Step ownership
+
+Status: rejected; the runtime remains the Round 16 version. A line-level
+profile put about 5% of construction self time on `ownedSteps.add`. The
+candidate replaced the `ownedSteps` WeakSet with a private brand that
+`rememberRuntime` stamps before freezing each Step; its callers stopped
+freezing Steps themselves, and the stamp is skipped when a shared case
+or dependent view is registered again. A new test (not kept) checked
+factory, dependent, case, inline, nested Pipeline and recursive Steps,
+and failed for a brand decided by property names or one stamped twice.
+
+Two paired runs did not separate the candidate from an identical copy
+of the base: 16 rounds over construction and warm execution, then 24
+construction rounds (trim/min -9.3% in 16/24 against the copy at -4.8%
+in 13/24; flat -0.6% and nested -13.5% with the copy at -2.7% and
+-11.6%). Round 18 removes the larger table first; this one can be
+measured again afterwards.
+[Candidate patch](experiments/valchecker-round-17-candidate.patch.txt),
+[paired samples](experiments/valchecker-round-17-step-brand.json).
+
+### Round 18: private runtime slot on Definitions
+
+Status: retained; full local check and six-adapter verification passed.
+The same profile put about 11% of construction self time on one line,
+`runtimeReferences.set`, which records every configured Definition's
+runtime in a WeakMap. A microbenchmark on this host made 2 million fresh
+frozen objects in 63 ns each, 714 ns with a WeakSet entry, 1,122 ns with
+a WeakMap entry and 86 ns with a private brand; most of the weak-table
+cost is garbage collection of ephemeron entries.
+
+Each Definition that can register a runtime is now built with
+`freezeDefinition`, which stamps an empty private `#runtime` slot
+(`RuntimeSlot` in `internal/core.ts`) and then freezes the Definition.
+`rememberRuntime` fills the slot once; freezing does not affect private
+fields. Reading the slot rejects primitives, and an object without a
+slot reads as unregistered, exactly as a WeakMap miss did. Factory,
+selected-case, inline, nested Pipeline and recursive binding and
+reference Definitions use the helper. The slot cannot be read, forged or
+copied from outside, a Proxy, `Object.create` heir or spread copy has
+none, and own keys are unchanged. Step ownership still uses its WeakSet.
+
+A new test checks that the Definitions of factory, dependent, case,
+selected-case, inline, nested Pipeline and recursive Steps stay frozen
+with the same own keys, resolve their run and operation, and that a
+Proxy (no traps fire), heir or spread copy resolves no runtime,
+operation or implementation source. It passes on main and fails when
+the slot is read through the prototype or stored under a symbol key.
+
+Measured against main with an identical main copy (16 rounds):
+
+| Scenario | Change | Faster rounds | Main copy |
+|---|---:|---:|---:|
+| construct-trim-min | -54.6% | 16/16 | -13.6% |
+| construct-flat-10 | -49.7% | 16/16 | -5.3% |
+| construct-nested-array | -49.7% | 16/16 | +0.9% |
+| string | -33.2% | 10/16 | -13.6% |
+| flat-10 | -11.4% | 8/16 | -24.8% |
+| nested-array | -4.4% | 8/16 | +10.7% |
+
+Warm execution does not change beyond the control.
+[Paired samples](experiments/valchecker-round-18-runtime-slot.json).
+The [six-adapter suite](experiments/valchecker-round-18-validator-suite.json)
+verified all 132 cells; in this unpaired run Stepweave construction
+measured 9.6, 61.3 and 75.3 microseconds for trim/min, flat and nested,
+against 1.3, 7.3 and 5.5 for Valchecker. The measured artifact SHA-256
+is `a7729bf7a5d174b7713aab8d88c819eec251d3793b27812c46cdf47c97ac9252`.
+The slot adds about 130 B gzip to selective-import bundles. Full local
+pnpm check passed.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -940,6 +1009,9 @@ local pnpm check passed.
   per configured Step; trim/min and nested construction 11% to 15% faster.
 - **16. Pipeline ownership brand.** Retain: a private field replaces the
   Pipeline WeakSet; construction 8% to 16% faster.
+- **17. Step ownership brand.** Reject: not separable from the control.
+- **18. Runtime slot.** Retain: a private field on each Definition
+  replaces the runtime WeakMap; construction about 50% faster.
 
 ## Next experiment
 
@@ -953,12 +1025,11 @@ nested construction; revisit it only in a construction-neutral form.
 Then look for other trusted leaves that still use the generic leaf
 wrapper and appear in common chains. After Round 15, construction still
 spends most of its time in garbage collection and in the remaining
-private registrations. After Round 16 those are the runtime record and
-Step ownership. Steps are frozen before they are registered, so a brand
-would have to be stamped earlier in each Step constructor; measure that
-separately. Construction remains 10 to 20 times slower than
-Valchecker; build a longer construction harness before testing a
-construction factor. No weakening of ownership, callback Result checks,
+private registrations. Round 18 moved the runtime record into a
+private slot on each Definition. Measure the Step ownership brand of
+Round 17 again on top of it, then the remaining reference WeakMaps.
+Construction remains about 5 to 14 times slower than Valchecker; build
+a longer construction harness before testing a construction factor. No weakening of ownership, callback Result checks,
 immutability or public metadata is authorized.
 
 These rounds are experiments. Each recorded outcome should identify its
