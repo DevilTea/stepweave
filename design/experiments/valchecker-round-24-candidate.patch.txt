@@ -1,0 +1,31 @@
+diff --git a/packages/stepweave/src/internal/core.ts b/packages/stepweave/src/internal/core.ts
+index ad95394..17d0796 100644
+--- a/packages/stepweave/src/internal/core.ts
++++ b/packages/stepweave/src/internal/core.ts
+@@ -282,12 +282,15 @@ export function reuseInternalChildHandles<F extends (...params: never[]) => unkn
+ 	return factory
+ }
+ 
+-function makeProjectChildHandles(roles: readonly PropertyKey[], kids: Readonly<Record<PropertyKey, RuntimeStep>>, directs: readonly (DirectExecution | undefined)[], context?: ExecutionContext) {
++// Context-free handles are shared only with built-in kernels that keep them
++// internal and call each with one value, so a direct child serves as its own
++// handle there: direct(value) with no context is what the wrapper would call.
++function makeProjectChildHandles(roles: readonly PropertyKey[], kids: Readonly<Record<PropertyKey, RuntimeStep>>, directs: readonly (DirectExecution | undefined)[], context?: ExecutionContext, shared = false) {
+ 	return Object.freeze(Object.fromEntries(roles.map((role, index) => {
+ 		const child = kids[role]!
+ 		const direct = directs[index]
+ 		return [role, direct
+-			? (value: unknown) => direct(value, context)
++			? shared ? direct : (value: unknown) => direct(value, context)
+ 			: (value: unknown) => verifyResult(child.run(success(value), context))]
+ 	})))
+ }
+@@ -311,7 +314,7 @@ function createSyncProjectChildrenExecutor(definition: Definition, codes: readon
+ 		// Only built-in kernels that keep child handles internal opt in.
+ 		// Recursive calls still get handles bound to the current context.
+ 		const children = reuse && context === undefined
+-			? contextFreeChildren ??= makeProjectChildHandles(roles, kids, directs)
++			? contextFreeChildren ??= makeProjectChildHandles(roles, kids, directs, undefined, true)
+ 			: makeProjectChildHandles(roles, kids, directs, context)
+ 		const result = verifyResult(execute({ success, fail, children, value: r.ok ? r.value : undefined, failWith }))
+ 		if (!result.ok && !observed?.has(result))

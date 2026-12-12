@@ -2,7 +2,7 @@ import type { Failure, Result, Step } from './index'
 import assert from 'node:assert/strict'
 import { it } from 'vitest'
 import { createBuilder, defineStepFactory, failure, success } from './index'
-import { getRuntime, verifyResult } from './internal/core'
+import { getRuntime, reuseInternalChildHandles, verifyResult } from './internal/core'
 import { trim } from './steps'
 import { array, minLength, object, string } from './validation'
 
@@ -295,4 +295,32 @@ it('binds trusted trim and minLength helpers without sharing context with same-n
 	assert.deepEqual(custom.run(success(' x ')), success('x'))
 	assert.deepEqual(custom.run(success(' y ')), success('y'))
 	assert.equal(new Set(contexts).size, contexts.length)
+})
+
+it('rejects a trusted structural Result whose ok flag changes after it is read', () => {
+	const child = createBuilder()
+		.input<number>()
+		.transformToResult(value => success(value))
+		.asStep()
+	let flip = false
+	const factory = reuseInternalChildHandles(defineStepFactory('test/trusted-structural', { mode: 'sync' })
+		.description('Trusted structure')
+		.contract<{ input: number, output: number, children: { a: typeof child, b: typeof child }, failureOutput: { kind: 'project', error: string } }>()
+		.failureOutput('project')
+		.implement(({ step }) => () => step({
+			children: { a: child, b: child },
+			execute: ({ value, success }) => {
+				if (!flip)
+					return success(value)
+				let reads = 0
+				return { get ok() {
+					return reads++ === 0
+				}, value, error: 'forged' } as never
+			},
+		}))
+		.build())
+	const parent = factory()
+	assert.deepEqual(parent.run(success(1)), success(1))
+	flip = true
+	assert.throws(() => parent.run(success(1)), /unrecognized failure result/)
 })

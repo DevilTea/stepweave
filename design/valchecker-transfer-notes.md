@@ -1126,6 +1126,55 @@ and 6.4 for Valchecker. The measured artifact SHA-256 is
 `c3ee99e2621859b1e4c12e58775fa214746dc9de059ec4bda8cd9945d579eced`.
 Bundles changed by -1 to +206 B gzip. Full local pnpm check passed.
 
+### Round 24: a direct child as its own shared handle
+
+Status: rejected. Built-in Object and Array share one context-free handle
+map, and each handle for a child with `direct` only called
+`direct(value, undefined)`. The candidate put `direct` itself in that
+shared map. Per-call maps bound to a context kept their wrappers, and the
+existing structural and recursive tests failed when the shortcut was
+applied to them too. Against main, flat-10 was faster in 13 of 16
+rounds, exactly as often as the identical control, and no scenario
+separated. See the
+[samples](experiments/valchecker-round-24-shared-direct-handles.json) and
+[candidate patch](experiments/valchecker-round-24-candidate.patch.txt).
+
+### Round 25: setup-bound failure helpers for Object and Array, again
+
+Status: retained; full local check and six-adapter verification passed.
+This retried the first Round 14 variant after Rounds 18 to 23 changed
+construction. For factories that opt in to `reuseInternalChildHandles`
+(built-in Object and Array), `fail` and `failWith` are bound once per
+executor, and the per-call `observed` WeakSet is replaced by the check
+bound leaves use: a failure must already read as a failure before the
+Result is verified. Custom multi-child kernels keep per-call provenance,
+and their path no longer carries the unreachable shared-map branch.
+
+A new test configures a trusted structural Step whose kernel returns an
+object whose `ok` reads true first and false afterwards; it must throw
+`unrecognized failure result`. It fails when that check is removed.
+Applying the bound helpers to custom kernels fails an existing test.
+
+Measured against main with an identical main copy:
+
+| Scenario | Change | Faster rounds | Main copy |
+|---|---:|---:|---:|
+| nested-array-failure (24 rounds) | -15.0% | 20/24 | +9.6% (10/24) |
+| flat-10-failure (24 rounds) | -5.8% | 15/24 | -8.6% (12/24) |
+| construct-flat-10 (24 rounds) | +4.4% | 11/24 | +1.8% (13/24) |
+| construct-nested-array (24 rounds) | -3.5% | 12/24 | +14.8% (8/24) |
+| nested-array-failure (16 rounds) | -28.4% | 14/16 | -7.8% (12/16) |
+
+Nested failure separates from the control; flat failure leans faster;
+construction is within the control this time, unlike in Round 14.
+[Paired samples](experiments/valchecker-round-25-bound-structural-helpers.json).
+The [six-adapter suite](experiments/valchecker-round-25-validator-suite.json)
+verified all 132 cells; in this unpaired run Stepweave measured 2171 ns
+for nested failure against 928 for Valchecker and 1375 for Valibot. The
+measured artifact SHA-256 is
+`6a678e4df8d3285a3d7c43725a507a5db5f959ae0e6023361c9135660ef187aa`.
+Bundles changed by -3 to +72 B gzip. Full local pnpm check passed.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1183,6 +1232,10 @@ Bundles changed by -1 to +206 B gzip. Full local pnpm check passed.
 - **23. Direct first leaf.** Retain: a synchronous Pipeline calls its
   first bound leaf without building the incoming Result; trim/min about
   41% faster, construction not separable.
+- **24. Direct child as shared handle.** Reject: not separable from the
+  control.
+- **25. Bound structural failure helpers, again.** Retain: nested failure
+  15% faster, construction within the control.
 
 ## Refactor passes
 

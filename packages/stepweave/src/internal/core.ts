@@ -293,9 +293,35 @@ function makeProjectChildHandles(roles: readonly PropertyKey[], kids: Readonly<R
 }
 function createSyncProjectChildrenExecutor(definition: Definition, codes: readonly string[], execute: (ctx: any) => any, projectOwn: (error: unknown) => unknown, roles: readonly PropertyKey[], kids: Readonly<Record<PropertyKey, RuntimeStep>>, reuse: boolean): Execution {
 	let reference: symbol | null | undefined = null
-	let contextFreeChildren: ReturnType<typeof makeProjectChildHandles> | undefined
 	// Owned children are already registered; their runtime record is final.
 	const directs = roles.map(role => RuntimeSlot.get(kids[role]!.definition)?.direct)
+	if (reuse) {
+		let contextFreeChildren: ReturnType<typeof makeProjectChildHandles> | undefined
+		// Trusted built-in kernels return exactly one fresh Result minted by
+		// success, fail or failWith, so their helpers can be bound once, as for
+		// bound leaves. Custom kernels keep per-call failure provenance below.
+		const failWith = (error: unknown) => failure(error)
+		const fail = (...args: [string, unknown?]) => failure(projectOwn(declaredError(codes, args)))
+		return (r, context) => {
+			if (reference !== undefined)
+				reference = checkExecutionReference(definition, reference, context)
+			if (!r.ok)
+				return r
+			// Only built-in kernels that keep child handles internal opt in.
+			// Recursive calls still get handles bound to the current context.
+			const children = context === undefined
+				? contextFreeChildren ??= makeProjectChildHandles(roles, kids, directs)
+				: makeProjectChildHandles(roles, kids, directs, context)
+			const result = execute({ success, fail, children, value: r.ok ? r.value : undefined, failWith })
+			// Record which helper minted the Result before the checked then
+			// lookup can invoke user code and rewrite it.
+			const producedFailure = result.ok === false
+			verifyResult(result)
+			if (!result.ok && !producedFailure)
+				throw new TypeError('unrecognized failure result')
+			return result
+		}
+	}
 	return (r, context) => {
 		if (reference !== undefined)
 			reference = checkExecutionReference(definition, reference, context)
@@ -308,11 +334,7 @@ function createSyncProjectChildrenExecutor(definition: Definition, codes: readon
 			return result
 		}
 		const fail = (...args: [string, unknown?]) => failWith(projectOwn(declaredError(codes, args)))
-		// Only built-in kernels that keep child handles internal opt in.
-		// Recursive calls still get handles bound to the current context.
-		const children = reuse && context === undefined
-			? contextFreeChildren ??= makeProjectChildHandles(roles, kids, directs)
-			: makeProjectChildHandles(roles, kids, directs, context)
+		const children = makeProjectChildHandles(roles, kids, directs, context)
 		const result = verifyResult(execute({ success, fail, children, value: r.ok ? r.value : undefined, failWith }))
 		if (!result.ok && !observed?.has(result))
 			throw new TypeError('unrecognized failure result')
