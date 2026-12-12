@@ -966,6 +966,47 @@ is `a7729bf7a5d174b7713aab8d88c819eec251d3793b27812c46cdf47c97ac9252`.
 The slot adds about 130 B gzip to selective-import bundles. Full local
 pnpm check passed.
 
+### Round 19: private brand for Step ownership, after Round 18
+
+Status: retained; full local check and six-adapter verification passed.
+This repeats the Round 17 candidate on top of Round 18. With the runtime
+WeakMap gone, `ownedSteps` was the last weak table written for every
+configured Step. `rememberRuntime` now stamps a private `#step` brand
+(`StepBrand` in `internal/core.ts`) and then freezes the Step, so its
+callers pass unfrozen Steps; a shared case or dependent view that is
+registered again is not stamped twice. `requireOwnedStep` checks the
+brand after rejecting primitives. As with Pipelines, a Proxy, an
+`Object.create` heir or a spread copy has no brand, and own keys are
+unchanged.
+
+A new test checks factory, dependent, dependent view, case, union view,
+selected-case, inline, nested Pipeline and recursive Steps: each is
+frozen with unchanged own keys and accepted, the union and dependent
+views are the same object on every call, and a Proxy (no traps fire) or
+heir is rejected. It passes on main and fails when ownership is decided
+by property names or the brand is stamped twice.
+
+Measured against Round 18 with an identical copy of it (16 rounds):
+
+| Scenario | Change | Faster rounds | Round 18 copy |
+|---|---:|---:|---:|
+| construct-trim-min | -9.8% | 15/16 | +2.4% |
+| construct-flat-10 | -13.4% | 16/16 | +4.3% |
+| construct-nested-array | -13.2% | 15/16 | +1.8% |
+| string | +0.1% | 7/16 | +1.8% |
+| flat-10 | -2.5% | 12/16 | -0.4% |
+| nested-array | +3.2% | 6/16 | +2.1% |
+
+Round 17 could not show this gain while the larger runtime WeakMap
+dominated the garbage-collection cost.
+[Paired samples](experiments/valchecker-round-19-step-brand.json).
+The [six-adapter suite](experiments/valchecker-round-19-validator-suite.json)
+verified all 132 cells; in this unpaired run Stepweave construction
+measured 7.0, 59.0 and 58.6 microseconds for trim/min, flat and nested,
+against 1.4, 8.5 and 5.9 for Valchecker. The measured artifact SHA-256
+is `3001f6883f4cebf73230f14bfc51f4df46a7c0c6c859fafb29c420c0cdb19a3f`.
+Bundles changed by -1 to +11 B gzip. Full local pnpm check passed.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1012,6 +1053,8 @@ pnpm check passed.
 - **17. Step ownership brand.** Reject: not separable from the control.
 - **18. Runtime slot.** Retain: a private field on each Definition
   replaces the runtime WeakMap; construction about 50% faster.
+- **19. Step ownership brand, again.** Retain: after Round 18 the Step
+  brand makes construction 10% to 13% faster.
 
 ## Next experiment
 
@@ -1026,8 +1069,10 @@ Then look for other trusted leaves that still use the generic leaf
 wrapper and appear in common chains. After Round 15, construction still
 spends most of its time in garbage collection and in the remaining
 private registrations. Round 18 moved the runtime record into a
-private slot on each Definition. Measure the Step ownership brand of
-Round 17 again on top of it, then the remaining reference WeakMaps.
+private slot on each Definition. Round 19 then replaced the Step
+WeakSet. Next, profile construction again for the remaining weak tables
+(factory identities, per-call factory frames, recursive references) and
+allocation.
 Construction remains about 5 to 14 times slower than Valchecker; build
 a longer construction harness before testing a construction factor. No weakening of ownership, callback Result checks,
 immutability or public metadata is authorized.

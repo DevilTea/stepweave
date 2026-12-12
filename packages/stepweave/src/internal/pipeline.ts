@@ -107,11 +107,11 @@ function configurePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]) {
 	const execute = createPipelineExecutor(mode, definition, runs)
 	const boundary = summarizeBoundary(definition.steps)
 	let reference: symbol | null | undefined = null
-	const asStep = () => rememberRuntime(Object.freeze({ mode, channel: 'success', definition: freezeDefinition({ ...(definition.steps.at(-1)?.evidence === undefined ? {} : { evidence: definition.steps.at(-1)!.evidence }), boundary, operation: 'use', mode, channel: 'success' as const, retainFailure: false, failureInventory: 'declared' as const, failures: Object.freeze([]), failurePolicy: 'forward' as const, params: Object.freeze([]), children: Object.freeze([Object.freeze({ role: 'pipeline', definition })]) }), run: (r: Result<unknown, unknown>, context?: ExecutionContext) => {
+	const asStep = () => rememberRuntime({ mode, channel: 'success', definition: freezeDefinition({ ...(definition.steps.at(-1)?.evidence === undefined ? {} : { evidence: definition.steps.at(-1)!.evidence }), boundary, operation: 'use', mode, channel: 'success' as const, retainFailure: false, failureInventory: 'declared' as const, failures: Object.freeze([]), failurePolicy: 'forward' as const, params: Object.freeze([]), children: Object.freeze([Object.freeze({ role: 'pipeline', definition })]) }), run: (r: Result<unknown, unknown>, context?: ExecutionContext) => {
 		if (reference !== undefined)
 			reference = checkExecutionReference(definition, reference, context)
 		return mode === 'async' ? (async () => r.ok ? await execute(r.value, context) : r)() : r.ok ? execute(r.value, context) : r
-	} }), nestedPipelineOperation, mode === 'sync' ? execute as (value: unknown, context?: ExecutionContext) => Result<any, any> : undefined) as unknown as Step<any, any, any, M>
+	} }, nestedPipelineOperation, mode === 'sync' ? execute as (value: unknown, context?: ExecutionContext) => Result<any, any> : undefined) as unknown as Step<any, any, any, M>
 	return { mode, definition, execute, asStep }
 }
 function makePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]): Pipeline<any, any, any, M> {

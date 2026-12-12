@@ -160,3 +160,38 @@ it('keeps runtime records private to Definitions built here', () => {
 	const copied = { ...step, definition: { ...step.definition } } as unknown as typeof step
 	assert.throws(() => createPipeline({ mode: 'sync', steps: [copied] }), /unowned configured Step/)
 })
+
+it('recognizes only Steps configured here, not proxies, heirs or primitives', () => {
+	const cases = defineStepFactory('brandedCases', { mode: 'sync' })
+		.description('Branded cases')
+		.contract<{ cases: { text: { input: string, output: string }, number: { input: number, output: number } } }>()
+		.cases({ text: { match: x => typeof x === 'string' }, number: { match: x => typeof x === 'number' } })
+		.implement(({ step }) => () => step({ text: ({ value, success }) => success(value), number: ({ value, success }) => success(value) }))
+		.build()()
+	const dependent = minLength(2)
+	assert.equal(cases.asUnion(), cases.asUnion())
+	assert.equal(dependent.forInput<string>(), dependent.forInput<string>())
+	const pipelineStep = createPipeline({ mode: 'sync', steps: [string()] })
+		.asStep()
+	const recursiveStep = recursive<string, unknown>(() => createBuilder({ string })
+		.input()
+		.string())
+	const accept = (step: object) => createPipeline({ mode: 'sync', steps: [step as ReturnType<typeof string>] })
+	const steps: object[] = [string(), dependent, dependent.forInput<string>(), cases, cases.asUnion(), cases.case('text'), transform((value: string) => value), pipelineStep, recursiveStep]
+	for (const step of steps) {
+		assert(Object.isFrozen(step))
+		assert.deepEqual(Reflect.ownKeys(step), Object.keys(step))
+		assert.doesNotThrow(() => accept(step))
+		let traps = 0
+		const proxy = new Proxy(step, { get: (target, key, receiver) => {
+			traps++
+			return Reflect.get(target, key, receiver)
+		} })
+		assert.throws(() => accept(proxy), /unowned configured Step/)
+		assert.throws(() => array(Object.create(step)), /unowned configured Step/)
+		assert.equal(traps, 0)
+	}
+	assert.deepEqual(Reflect.ownKeys(string()), ['mode', 'channel', 'retainFailure', 'definition', 'run'])
+	assert.throws(() => accept(1 as never), TypeError)
+	assert.throws(() => array(undefined as never), TypeError)
+})

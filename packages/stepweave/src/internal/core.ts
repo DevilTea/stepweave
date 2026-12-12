@@ -56,10 +56,22 @@ export function freezeDefinition<D extends object>(definition: D): Readonly<D> {
 	return Object.freeze(RuntimeSlot.stamp(definition))
 }
 const runtimeReferences = { get: RuntimeSlot.get, set: RuntimeSlot.set }
-const ownedSteps = new WeakSet<object>()
 // Pipeline ownership is a private brand stamped before freezing. Like
 // WeakSet membership it cannot be forged, copied by spread, inherited or
 // read through a Proxy, but it keeps every built Pipeline out of a weak table.
+// Step ownership is a private brand that rememberRuntime stamps before it
+// freezes the Step. A shared case or dependent view is registered again
+// without a second stamp.
+class StepBrand extends BrandTarget {
+	#step = true
+	static stamp<S extends object>(step: S): S {
+		return StepBrand.has(step) ? step : new StepBrand(step) as unknown as S
+	}
+
+	static has(value: unknown): boolean {
+		return typeof value === 'object' && value !== null && #step in value
+	}
+}
 class PipelineBrand extends BrandTarget {
 	#pipeline = true
 	static stamp<P extends object>(pipeline: P): P {
@@ -97,11 +109,10 @@ export function rememberRuntime<S extends RuntimeStep>(step: S, operation: symbo
 		runtimeReferences.set(step.definition, Object.freeze(direct ? { run: step.run, operation, direct } : source ? { run: step.run, operation, source } : { run: step.run, operation }))
 	}
 	else { requireConfigurableReference(step.definition) }
-	ownedSteps.add(step)
-	return step
+	return Object.freeze(StepBrand.stamp(step))
 }
 export function requireOwnedStep(step: RuntimeStep): void {
-	if (!ownedSteps.has(step))
+	if (!StepBrand.has(step))
 		throw new TypeError('unowned configured Step')
 	requireConfigurableReference(step.definition)
 }
@@ -523,15 +534,14 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 												})
 											}
 								const base = { mode, channel, retainFailure: keep, definition, run: leaf || multiProject ? run : (r: Result<unknown, unknown>, context?: ExecutionContext) => run(r, context) }
-								const configured = Object.freeze(caseMeta
-									? { ...base, asUnion: () => rememberRuntime(Object.freeze(base), operationIdentity), case: (name: string) => {
+								const configured = rememberRuntime(caseMeta
+									? { ...base, asUnion: () => rememberRuntime(base, operationIdentity), case: (name: string) => {
 											if (!Object.hasOwn(caseCodes, name))
 												throw new TypeError('unknown case')
 											const selectedDefinition = freezeDefinition({ ...definition, selectedCase: name, failures: caseCodes[name]!, failureDocs: caseDocs[name]! })
-											return rememberRuntime(Object.freeze({ ...base, definition: selectedDefinition, run: (r: Result<unknown, unknown>, context?: ExecutionContext) => run(r, context, name) }), operationIdentity, undefined, handlers[name])
+											return rememberRuntime({ ...base, definition: selectedDefinition, run: (r: Result<unknown, unknown>, context?: ExecutionContext) => run(r, context, name) }, operationIdentity, undefined, handlers[name])
 										} }
-									: dependent ? { ...base, forInput: () => rememberRuntime(Object.freeze(base), operationIdentity) } : base)
-								rememberRuntime(configured, operationIdentity, undefined, caseMeta ? Object.freeze({ ...handlers }) : execute)
+									: dependent ? { ...base, forInput: () => rememberRuntime(base, operationIdentity) } : base, operationIdentity, undefined, caseMeta ? Object.freeze({ ...handlers }) : execute)
 								owned.add(configured)
 								return configured
 							}
