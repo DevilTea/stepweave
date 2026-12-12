@@ -37,7 +37,7 @@ else {assert.equal(p.mode,'sync');assert.deepEqual('execute' in p?p.execute(v):p
 const ring=new Array(256)
 let sink=0
 function sample(ms){const start=performance.now();let n=0;do{for(let i=0;i<64;i++){const p=make();ring[(n+i)&255]=p;sink^=name==='create-root'?Number(typeof p.input==='function'):'steps' in p.definition?p.definition.steps.length:p.definition.children.length}n+=64}while(performance.now()-start<ms);return (performance.now()-start)*1e6/n}
-sample(150)
-const samples=Array.from({length:5},()=>sample(75))
+sample(Number(process.env.WARMUP_MS??150))
+const samples=Array.from({length:5},()=>sample(Number(process.env.SAMPLE_MS??75)))
 assert.equal(ring.filter(Boolean).length,256)
 console.log(JSON.stringify({scenario:name,medianNs:[...samples].sort((a,b)=>a-b)[2],samples,sink}))

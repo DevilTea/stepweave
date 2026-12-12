@@ -1,0 +1,23 @@
+import {readFileSync,writeFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+const variants=['root','metadata']
+const change='Use a fixed-shape Definition literal when no optional evidence, dependent or case metadata is present; preserve fallback and fresh immutable arrays'
+const artifacts=Object.fromEntries(variants.map(impl=>[impl,{sha256:createHash('sha256').update(readFileSync('../'+impl+'/stepweave-0.0.0.tgz')).digest('hex'),...(impl==='metadata'?{change}:{})}]))
+function read(name,key){
+ const {node,cpu,rows}=JSON.parse(readFileSync(name+'.json','utf8'))
+ const mean=a=>a.reduce((s,v)=>s+v,0)/a.length
+ const summary=Array.from(new Set(rows.map(r=>r.scenario))).map(scenario=>{
+  const vals=impl=>rows.filter(r=>r.impl===impl&&r.scenario===scenario).map(r=>r[key])
+  const a=vals('root'),b=vals('metadata');if(a.length!==4||b.length!==4)throw Error('incomplete cells')
+  const baselineNs=mean(a),candidateNs=mean(b)
+  return {scenario,baselineNs,candidateNs,deltaPercent:(candidateNs/baselineNs-1)*100}
+ })
+ return {node,cpu,summary,rows}
+}
+const construction=read('construction','medianNs'),execution=read('execution','ns'),confirmation=read('confirmation','medianNs')
+const report={format:1,experiment:'valchecker-round-09-fixed-definition',source:{commit:'237ef1717acbc7574d8ac30f72cb646cca08b85b'},artifacts,host:{node:construction.node,cpu:construction.cpu},measurement:{batches:4,constructionWarmupMs:150,executionWarmupMs:120,sampleMs:75,samples:5,retained:256,statistic:'mean of per-batch medians',isolation:'one child process per implementation/scenario/batch',order:'rotated',firstExecution:'established code; construct 256 schemas outside timed loop, then execute once; GC can affect timing',confirmation:{warmupMs:500,sampleMs:150,samples:5}},construction:{summary:construction.summary,rows:construction.rows},execution:{summary:execution.summary,rows:execution.rows},confirmation:{summary:confirmation.summary,rows:confirmation.rows}}
+writeFileSync('report.json',JSON.stringify(report,null,'\t')+'\n')
+for(const [kind,{summary}] of [['construction',construction],['execution',execution],['confirmation',confirmation]]) {
+ console.log(kind)
+ for(const r of summary)console.log('| '+r.scenario+' | '+r.baselineNs.toFixed(1)+' | '+r.candidateNs.toFixed(1)+' | '+r.deltaPercent.toFixed(1)+'% |')
+}
