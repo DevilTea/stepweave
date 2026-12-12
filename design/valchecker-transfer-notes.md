@@ -727,6 +727,64 @@ The measured artifact SHA-256 is
 Selective-import bundles changed by -5 to +1 B gzip. Full local pnpm check
 passed with 357 runtime tests.
 
+### Round 13: setup-bound helpers for trim and minLength
+
+Status: retained; full local check and six-adapter verification passed.
+Round 2 bound the helper context of trusted projected leaves such as
+`string`, but `trim` (own policy) and `minLength` (project policy) still
+used the generic leaf wrapper, which builds a fresh helper context and
+`fail` closure on every call. Valchecker's steps close over their helpers
+once at setup.
+
+`trim` and `minLength` now register with `bindInternalLeafHelpers`. A new
+`createBoundOwnLeafExecutor` in `internal/core.ts` serves own-policy
+kernels: it shares only the `success` and `fail` helpers, still verifies
+the kernel Result and still requires a declared failure code.
+`minLength` uses the existing bound projected executor. Binding is keyed
+by operation identity, so a custom factory with the same name keeps the
+generic wrapper.
+
+A new test checks the incoming failure identity, the trimmed output, the
+exact `notMinLength` failure, `forInput` and fluent chains, and that a
+custom factory named `trim` gets a fresh helper context, `children` and
+`fail` on every call. It fails when binding is keyed by operation name
+instead of identity. A differential run produced byte-identical Results
+for base and candidate.
+
+Measured against main with an identical main copy as a control (12
+rounds, 396 process cells):
+
+| Scenario | Change | Faster rounds | Control change |
+|---|---:|---:|---:|
+| string | -0.1% | 5/12 | -1.3% |
+| string-failure | -1.7% | 7/12 | -2.8% |
+| trim-min | -42.1% | 12/12 | -2.2% |
+| trim-min-failure | -53.1% | 12/12 | +2.9% |
+| flat-10 | -1.9% | 9/12 | -2.5% |
+| flat-10-failure | 0.0% | 4/12 | -3.8% |
+| nested-array | -24.0% | 12/12 | +3.2% |
+| nested-array-failure | -18.1% | 12/12 | +1.6% |
+| construct-trim-min | -14.1% | 12/12 | -2.8% |
+| construct-flat-10 | +0.8% | 5/12 | +2.8% |
+| construct-nested-array | +1.8% | 6/12 | +0.5% |
+
+Only the workloads that call `trim` or `minLength` moved. Construction of
+the trim/min chain was also faster; that cause was not isolated.
+[Paired samples and control](experiments/valchecker-round-13-bound-trim-minlength.json).
+
+The [six-adapter suite](experiments/valchecker-round-13-validator-suite.json)
+verified all 132 cells against the exact candidate. Warm Stepweave success
+medians were 22 ns (string), 119 ns (trim/min), 855 ns (flat) and
+1,280 ns (nested). Valchecker measured 13, 39, 475 and 506 ns in the same
+run. Stepweave failure medians were 37, 134, 1,477 and 3,213 ns;
+Valchecker measured 31, 45, 562 and 1,241 ns.
+
+The measured artifact SHA-256 is
+`9e91950c790d6b236e9a6131797a9fcea697a7d9edc9959cfddef7944e60a998`.
+The new executor is shared code, so selective-import bundles grew by 55
+to 72 B gzip, except the inline-only bundle, which is unchanged. Full
+local pnpm check passed with 358 runtime tests.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -762,6 +820,8 @@ passed with 357 runtime tests.
   Results are already verified.
 - **12. Pipeline verification.** Retain: owned synchronous runs verify
   their own Results; asynchronous Pipelines are unchanged.
+- **13. Bound trim and minLength.** Retain: trusted own and projected
+  text leaves share setup-bound helpers; Result and code checks stay.
 
 ## Next experiment
 
@@ -772,8 +832,8 @@ executor's per-call `fail` and `failWith` closures and helper context, and
 copy). Valchecker calls a prepared array of property executors and writes
 into a plain object. First measure whether the multi-child executor can
 create its failure helpers lazily without changing failure provenance.
-Then measure setup-bound helpers for trim and minLength, which still use
-the generic leaf wrapper. Construction remains 10 to 20 times slower than
+Then look for other trusted leaves that still use the generic leaf
+wrapper and appear in common chains. Construction remains 10 to 20 times slower than
 Valchecker; build a longer construction harness before testing a
 construction factor. No weakening of ownership, callback Result checks,
 immutability or public metadata is authorized.

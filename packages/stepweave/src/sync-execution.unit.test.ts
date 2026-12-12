@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { it } from 'vitest'
 import { createBuilder, defineStepFactory, failure, success } from './index'
 import { getRuntime, verifyResult } from './internal/core'
-import { array, object, string } from './validation'
+import { trim } from './steps'
+import { array, minLength, object, string } from './validation'
 
 it('keeps per-invocation leaf context, own code checks and skipped failure identity', () => {
 	const contexts: object[] = []
@@ -261,4 +262,37 @@ it('rejects malformed callback Results at every position of synchronous pipeline
 		.execute(1), /invalid Result/)
 	const raw = builder.handleResult(() => thenable)
 	assert.throws(() => raw.execute(1), /thenable in sync/)
+})
+
+it('binds trusted trim and minLength helpers without sharing context with same-named custom leaves', () => {
+	const prior = failure('prior')
+	const t = trim()
+	assert.equal(t.run(prior), prior)
+	assert.deepEqual(t.run(success('  a b  ')), success('a b'))
+	const min = minLength(3)
+	assert.equal(min.run(prior), prior)
+	assert.deepEqual(min.run(success('abc')), success('abc'))
+	assert.deepEqual(min.run(success('ab')), failure([{ path: [], cause: { code: 'notMinLength', payload: { value: 'ab', minimum: 3, length: 2 } } }]))
+	assert.deepEqual(min.forInput<string>()
+		.run(success('ab')), min.run(success('ab')))
+	const fluent = createBuilder({ string, trim, minLength })
+		.string()
+		.trim()
+		.minLength(3)
+	assert.deepEqual(fluent.execute(' abc '), success('abc'))
+	assert.deepEqual(fluent.execute(' ab '), failure([{ path: [], cause: { code: 'notMinLength', payload: { value: 'ab', minimum: 3, length: 2 } } }]))
+	// Opt-in is by private factory identity, not by operation name.
+	const contexts: object[] = []
+	const custom = defineStepFactory('trim', { mode: 'sync' })
+		.description('Custom trim')
+		.contract<{ input: string, output: string }>()
+		.implement(({ step }) => () => step((ctx) => {
+			contexts.push(ctx, ctx.children, ctx.fail)
+			return ctx.success(ctx.value.trim())
+		}))
+		.build()()
+	assert.equal(custom.definition.operation, t.definition.operation)
+	assert.deepEqual(custom.run(success(' x ')), success('x'))
+	assert.deepEqual(custom.run(success(' y ')), success('y'))
+	assert.equal(new Set(contexts).size, contexts.length)
 })
