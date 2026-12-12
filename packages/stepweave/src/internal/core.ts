@@ -23,17 +23,44 @@ interface RuntimeStep { readonly definition: Definition, readonly run: Execution
 type DirectExecution = (value: unknown, context?: ExecutionContext) => Result<any, any>
 interface RuntimeReference { readonly run: Execution, readonly operation: symbol, readonly direct?: DirectExecution, readonly source?: ImplementationSource }
 // Configured nodes have one immutable execution reference. Public descriptors remain metadata.
-const runtimeReferences = new WeakMap<Definition, RuntimeReference>()
-const ownedSteps = new WeakSet<object>()
-// Pipeline ownership is a private brand stamped before freezing. Like
-// WeakSet membership it cannot be forged, copied by spread, inherited or
-// read through a Proxy, but it keeps every built Pipeline out of a weak table.
-class PipelineBrandTarget {
+// Each Definition built here carries a private runtime slot, stamped before
+// the Definition is frozen and filled once when its Step is configured. Like a
+// WeakMap entry it cannot be read, forged or copied from outside, and a Proxy,
+// heir or spread copy has no slot, but no weak table holds every Definition.
+class BrandTarget {
 	constructor(target: object) {
 		return target
 	}
 }
-class PipelineBrand extends PipelineBrandTarget {
+class RuntimeSlot extends BrandTarget {
+	#runtime: RuntimeReference | undefined = undefined
+	static stamp<D extends object>(definition: D): D {
+		return new RuntimeSlot(definition) as unknown as D
+	}
+
+	static get(value: unknown): RuntimeReference | undefined {
+		return typeof value === 'object' && value !== null && #runtime in value ? value.#runtime : undefined
+	}
+
+	static set(definition: object, runtime: RuntimeReference): void {
+		if (!(#runtime in definition))
+			throw new TypeError('unowned Definition')
+		definition.#runtime = runtime
+	}
+}
+// Every Definition that a Step can register must come from here.
+// Its signature mirrors Object.freeze so literal metadata keeps its type.
+export function freezeDefinition<D extends { [key: string]: V | null | undefined | object }, V extends string | bigint | number | boolean | symbol>(definition: D): Readonly<D>
+export function freezeDefinition<D extends object>(definition: D): Readonly<D>
+export function freezeDefinition<D extends object>(definition: D): Readonly<D> {
+	return Object.freeze(RuntimeSlot.stamp(definition))
+}
+const runtimeReferences = { get: RuntimeSlot.get, set: RuntimeSlot.set }
+const ownedSteps = new WeakSet<object>()
+// Pipeline ownership is a private brand stamped before freezing. Like
+// WeakSet membership it cannot be forged, copied by spread, inherited or
+// read through a Proxy, but it keeps every built Pipeline out of a weak table.
+class PipelineBrand extends BrandTarget {
 	#pipeline = true
 	static stamp<P extends object>(pipeline: P): P {
 		return new PipelineBrand(pipeline) as unknown as P
@@ -417,8 +444,8 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 								// A fixed-shape literal avoids conditional spread construction in the
 								// common case. Optional metadata retains its existing own-key order.
 								const definition = !hasEvidence && !dependent && !caseMeta
-									? Object.freeze({ operation, description, mode, channel, retainFailure: keep, failureInventory: 'declared' as const, failures: codes, failureDocs: declaredDocs, failurePolicy: policy, params, children })
-									: Object.freeze({ ...(hasEvidence ? { evidence } : {}), operation, description, mode, channel, retainFailure: keep, failureInventory: 'declared' as const, failures: codes, failureDocs: declaredDocs, failurePolicy: policy, ...(dependent ? { dependent: true as const } : {}), params, ...(caseMeta ? { cases: caseCodes, caseFailureDocs: caseDocs } : {}), children })
+									? freezeDefinition({ operation, description, mode, channel, retainFailure: keep, failureInventory: 'declared' as const, failures: codes, failureDocs: declaredDocs, failurePolicy: policy, params, children })
+									: freezeDefinition({ ...(hasEvidence ? { evidence } : {}), operation, description, mode, channel, retainFailure: keep, failureInventory: 'declared' as const, failures: codes, failureDocs: declaredDocs, failurePolicy: policy, ...(dependent ? { dependent: true as const } : {}), params, ...(caseMeta ? { cases: caseCodes, caseFailureDocs: caseDocs } : {}), children })
 								const verify = verifyResult
 								let reference: symbol | null | undefined = null
 								const leaf = mode === 'sync' && channel === 'success' && !caseMeta && roles.length === 0 && (policy === 'own' || policy === 'project')
@@ -500,7 +527,7 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 									? { ...base, asUnion: () => rememberRuntime(Object.freeze(base), operationIdentity), case: (name: string) => {
 											if (!Object.hasOwn(caseCodes, name))
 												throw new TypeError('unknown case')
-											const selectedDefinition = Object.freeze({ ...definition, selectedCase: name, failures: caseCodes[name]!, failureDocs: caseDocs[name]! })
+											const selectedDefinition = freezeDefinition({ ...definition, selectedCase: name, failures: caseCodes[name]!, failureDocs: caseDocs[name]! })
 											return rememberRuntime(Object.freeze({ ...base, definition: selectedDefinition, run: (r: Result<unknown, unknown>, context?: ExecutionContext) => run(r, context, name) }), operationIdentity, undefined, handlers[name])
 										} }
 									: dependent ? { ...base, forInput: () => rememberRuntime(Object.freeze(base), operationIdentity) } : base)

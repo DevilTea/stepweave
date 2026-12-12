@@ -1,5 +1,5 @@
 import type { Channel, Definition, Mode, RawStep, RecoveryStep, Result, Step } from './core'
-import { completeResult, registerOperationFactory, rememberRuntime, runChannel, success } from './core'
+import { completeResult, freezeDefinition, registerOperationFactory, rememberRuntime, runChannel, success } from './core'
 
 const identities = new Map<string, symbol>()
 function identity(operation: string) {
@@ -14,7 +14,7 @@ function defineInline<F extends (...args: any[]) => unknown>(operation: string, 
 	return registerOperationFactory(factory, identity(operation))
 }
 function inline(operation: string, mode: Mode, channel: Channel, kind: 'value' | 'result', fn: (value: any) => any) {
-	const definition: Definition = Object.freeze({ operation, mode, channel, retainFailure: false, inline: kind, ...(kind === 'result' ? { failureInventory: 'opaque' as const } : { failureInventory: 'declared' as const, failures: Object.freeze([]) }), params: Object.freeze([fn]), children: Object.freeze([]) })
+	const definition: Definition = freezeDefinition({ operation, mode, channel, retainFailure: false, inline: kind, ...(kind === 'result' ? { failureInventory: 'opaque' as const } : { failureInventory: 'declared' as const, failures: Object.freeze([]) }), params: Object.freeze([fn]), children: Object.freeze([]) })
 	return rememberRuntime(Object.freeze({ mode, channel, retainFailure: false, definition, run: (r: Result<unknown, unknown>) => runChannel(mode, channel, r, () => {
 		const value = fn(channel === 'result' ? r : r.ok ? r.value : r.error)
 		return completeResult(mode, kind === 'result'

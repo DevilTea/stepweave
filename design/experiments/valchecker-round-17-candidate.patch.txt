@@ -1,0 +1,182 @@
+diff --git a/packages/stepweave/src/definition-runtime.unit.test.ts b/packages/stepweave/src/definition-runtime.unit.test.ts
+index 21ab109..506e653 100644
+--- a/packages/stepweave/src/definition-runtime.unit.test.ts
++++ b/packages/stepweave/src/definition-runtime.unit.test.ts
+@@ -4,6 +4,7 @@ import { createBuilder, defineStepFactory, getImplementationSource, success } fr
+ import { getOperationIdentity, getRuntime, verifyResult } from './internal/core'
+ import { transform } from './internal/inline'
+ import { createPipeline } from './internal/pipeline'
++import { recursive } from './steps'
+ import { array, literal, minLength, object, string, union } from './validation'
+ 
+ it('resolves owned runtime from configured definitions without pipeline construction', () => {
+@@ -120,3 +121,32 @@ it('reads implementation sources for factory, case, inline and Pipeline definiti
+ 	assert.equal(getImplementationSource(pipeline.asStep().definition), undefined)
+ 	assert.equal(typeof getImplementationSource(string().definition)?.execute, 'string')
+ })
++
++it('recognizes only Steps configured here, not proxies, heirs or primitives', () => {
++	const cases = defineStepFactory('brandedCases', { mode: 'sync' })
++		.description('Branded cases')
++		.contract<{ cases: { text: { input: string, output: string }, number: { input: number, output: number } } }>()
++		.cases({ text: { match: x => typeof x === 'string' }, number: { match: x => typeof x === 'number' } })
++		.implement(({ step }) => () => step({ text: ({ value, success }) => success(value), number: ({ value, success }) => success(value) }))
++		.build()()
++	const dependent = minLength(2)
++	assert.equal(cases.asUnion(), cases.asUnion())
++	assert.equal(dependent.forInput<string>(), dependent.forInput<string>())
++	const steps = [string(), dependent, dependent.forInput<string>(), cases, cases.asUnion(), cases.case('text'), transform((value: string) => value), createPipeline({ mode: 'sync', steps: [string()] }).asStep(), recursive(() => string())]
++	for (const step of steps) {
++		assert(Object.isFrozen(step))
++		assert.deepEqual(Reflect.ownKeys(step), Object.keys(step))
++		assert.doesNotThrow(() => createPipeline({ mode: 'sync', steps: [step as never] }))
++		let traps = 0
++		const proxy = new Proxy(step, { get: (target, key, receiver) => {
++			traps++
++			return Reflect.get(target, key, receiver)
++		} })
++		assert.throws(() => createPipeline({ mode: 'sync', steps: [proxy as never] }), /unowned configured Step/)
++		assert.throws(() => array(Object.create(step)), /unowned configured Step/)
++		assert.equal(traps, 0)
++	}
++	assert.deepEqual(Reflect.ownKeys(string()), ['mode', 'channel', 'retainFailure', 'definition', 'run'])
++	assert.throws(() => createPipeline({ mode: 'sync', steps: [1 as never] }), TypeError)
++	assert.throws(() => array(undefined as never), TypeError)
++})
+diff --git a/packages/stepweave/src/internal/core.ts b/packages/stepweave/src/internal/core.ts
+index 5db6a84..41f5e0b 100644
+--- a/packages/stepweave/src/internal/core.ts
++++ b/packages/stepweave/src/internal/core.ts
+@@ -24,16 +24,26 @@ type DirectExecution = (value: unknown, context?: ExecutionContext) => Result<an
+ interface RuntimeReference { readonly run: Execution, readonly operation: symbol, readonly direct?: DirectExecution, readonly source?: ImplementationSource }
+ // Configured nodes have one immutable execution reference. Public descriptors remain metadata.
+ const runtimeReferences = new WeakMap<Definition, RuntimeReference>()
+-const ownedSteps = new WeakSet<object>()
+-// Pipeline ownership is a private brand stamped before freezing. Like
+-// WeakSet membership it cannot be forged, copied by spread, inherited or
+-// read through a Proxy, but it keeps every built Pipeline out of a weak table.
+-class PipelineBrandTarget {
++// Ownership is a private brand stamped before freezing. Like WeakSet
++// membership it cannot be forged, copied by spread, inherited or read through
++// a Proxy, but it keeps every configured Step and built Pipeline out of a weak
++// table.
++class BrandTarget {
+ 	constructor(target: object) {
+ 		return target
+ 	}
+ }
+-class PipelineBrand extends PipelineBrandTarget {
++class StepBrand extends BrandTarget {
++	#step = true
++	static stamp<S extends object>(step: S): S {
++		return StepBrand.has(step) ? step : new StepBrand(step) as unknown as S
++	}
++
++	static has(value: unknown): boolean {
++		return typeof value === 'object' && value !== null && #step in value
++	}
++}
++class PipelineBrand extends BrandTarget {
+ 	#pipeline = true
+ 	static stamp<P extends object>(pipeline: P): P {
+ 		return new PipelineBrand(pipeline) as unknown as P
+@@ -70,11 +80,10 @@ export function rememberRuntime<S extends RuntimeStep>(step: S, operation: symbo
+ 		runtimeReferences.set(step.definition, Object.freeze(direct ? { run: step.run, operation, direct } : source ? { run: step.run, operation, source } : { run: step.run, operation }))
+ 	}
+ 	else { requireConfigurableReference(step.definition) }
+-	ownedSteps.add(step)
+-	return step
++	return Object.freeze(StepBrand.stamp(step))
+ }
+ export function requireOwnedStep(step: RuntimeStep): void {
+-	if (!ownedSteps.has(step))
++	if (!StepBrand.has(step))
+ 		throw new TypeError('unowned configured Step')
+ 	requireConfigurableReference(step.definition)
+ }
+@@ -496,15 +505,14 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
+ 												})
+ 											}
+ 								const base = { mode, channel, retainFailure: keep, definition, run: leaf || multiProject ? run : (r: Result<unknown, unknown>, context?: ExecutionContext) => run(r, context) }
+-								const configured = Object.freeze(caseMeta
+-									? { ...base, asUnion: () => rememberRuntime(Object.freeze(base), operationIdentity), case: (name: string) => {
++								const configured = rememberRuntime(caseMeta
++									? { ...base, asUnion: () => rememberRuntime(base, operationIdentity), case: (name: string) => {
+ 											if (!Object.hasOwn(caseCodes, name))
+ 												throw new TypeError('unknown case')
+ 											const selectedDefinition = Object.freeze({ ...definition, selectedCase: name, failures: caseCodes[name]!, failureDocs: caseDocs[name]! })
+-											return rememberRuntime(Object.freeze({ ...base, definition: selectedDefinition, run: (r: Result<unknown, unknown>, context?: ExecutionContext) => run(r, context, name) }), operationIdentity, undefined, handlers[name])
++											return rememberRuntime({ ...base, definition: selectedDefinition, run: (r: Result<unknown, unknown>, context?: ExecutionContext) => run(r, context, name) }, operationIdentity, undefined, handlers[name])
+ 										} }
+-									: dependent ? { ...base, forInput: () => rememberRuntime(Object.freeze(base), operationIdentity) } : base)
+-								rememberRuntime(configured, operationIdentity, undefined, caseMeta ? Object.freeze({ ...handlers }) : execute)
++									: dependent ? { ...base, forInput: () => rememberRuntime(base, operationIdentity) } : base, operationIdentity, undefined, caseMeta ? Object.freeze({ ...handlers }) : execute)
+ 								owned.add(configured)
+ 								return configured
+ 							}
+diff --git a/packages/stepweave/src/internal/inline.ts b/packages/stepweave/src/internal/inline.ts
+index 017cac3..5f82227 100644
+--- a/packages/stepweave/src/internal/inline.ts
++++ b/packages/stepweave/src/internal/inline.ts
+@@ -15,7 +15,7 @@ function defineInline<F extends (...args: any[]) => unknown>(operation: string,
+ }
+ function inline(operation: string, mode: Mode, channel: Channel, kind: 'value' | 'result', fn: (value: any) => any) {
+ 	const definition: Definition = Object.freeze({ operation, mode, channel, retainFailure: false, inline: kind, ...(kind === 'result' ? { failureInventory: 'opaque' as const } : { failureInventory: 'declared' as const, failures: Object.freeze([]) }), params: Object.freeze([fn]), children: Object.freeze([]) })
+-	return rememberRuntime(Object.freeze({ mode, channel, retainFailure: false, definition, run: (r: Result<unknown, unknown>) => runChannel(mode, channel, r, () => {
++	return rememberRuntime({ mode, channel, retainFailure: false, definition, run: (r: Result<unknown, unknown>) => runChannel(mode, channel, r, () => {
+ 		const value = fn(channel === 'result' ? r : r.ok ? r.value : r.error)
+ 		return completeResult(mode, kind === 'result'
+ 			? value
+@@ -23,7 +23,7 @@ function inline(operation: string, mode: Mode, channel: Channel, kind: 'value' |
+ 				? Promise.resolve(value)
+ 						.then(success)
+ 				: success(value))
+-	}) }), identity(operation), undefined, fn)
++	}) }, identity(operation), undefined, fn)
+ }
+ export const transform = /* @__PURE__ */ defineInline('transform', <I, O>(fn: (input: I) => O) => inline('transform', 'sync', 'success', 'value', fn) as unknown as Step<I, O, never>)
+ export const transformAsync = /* @__PURE__ */ defineInline('transformAsync', <I, O>(fn: (input: I) => O) => inline('transformAsync', 'async', 'success', 'value', fn) as unknown as Step<I, Awaited<O>, never, 'async'>)
+diff --git a/packages/stepweave/src/internal/pipeline.ts b/packages/stepweave/src/internal/pipeline.ts
+index efa7f15..4eb4be8 100644
+--- a/packages/stepweave/src/internal/pipeline.ts
++++ b/packages/stepweave/src/internal/pipeline.ts
+@@ -107,11 +107,11 @@ function configurePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]) {
+ 	const execute = createPipelineExecutor(mode, definition, runs)
+ 	const boundary = summarizeBoundary(definition.steps)
+ 	let reference: symbol | null | undefined = null
+-	const asStep = () => rememberRuntime(Object.freeze({ mode, channel: 'success', definition: Object.freeze({ ...(definition.steps.at(-1)?.evidence === undefined ? {} : { evidence: definition.steps.at(-1)!.evidence }), boundary, operation: 'use', mode, channel: 'success' as const, retainFailure: false, failureInventory: 'declared' as const, failures: Object.freeze([]), failurePolicy: 'forward' as const, params: Object.freeze([]), children: Object.freeze([Object.freeze({ role: 'pipeline', definition })]) }), run: (r: Result<unknown, unknown>, context?: ExecutionContext) => {
++	const asStep = () => rememberRuntime({ mode, channel: 'success', definition: Object.freeze({ ...(definition.steps.at(-1)?.evidence === undefined ? {} : { evidence: definition.steps.at(-1)!.evidence }), boundary, operation: 'use', mode, channel: 'success' as const, retainFailure: false, failureInventory: 'declared' as const, failures: Object.freeze([]), failurePolicy: 'forward' as const, params: Object.freeze([]), children: Object.freeze([Object.freeze({ role: 'pipeline', definition })]) }), run: (r: Result<unknown, unknown>, context?: ExecutionContext) => {
+ 		if (reference !== undefined)
+ 			reference = checkExecutionReference(definition, reference, context)
+ 		return mode === 'async' ? (async () => r.ok ? await execute(r.value, context) : r)() : r.ok ? execute(r.value, context) : r
+-	} }), nestedPipelineOperation, mode === 'sync' ? execute as (value: unknown, context?: ExecutionContext) => Result<any, any> : undefined) as unknown as Step<any, any, any, M>
++	} }, nestedPipelineOperation, mode === 'sync' ? execute as (value: unknown, context?: ExecutionContext) => Result<any, any> : undefined) as unknown as Step<any, any, any, M>
+ 	return { mode, definition, execute, asStep }
+ }
+ function makePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]): Pipeline<any, any, any, M> {
+diff --git a/packages/stepweave/src/steps/composition/recursive/recursive.ts b/packages/stepweave/src/steps/composition/recursive/recursive.ts
+index 661102c..f751d2e 100644
+--- a/packages/stepweave/src/steps/composition/recursive/recursive.ts
++++ b/packages/stepweave/src/steps/composition/recursive/recursive.ts
+@@ -25,10 +25,10 @@ function configure<O = Missing, E = Missing, I = unknown>(build: ContractBuild<I
+ 	const id = Symbol('recursive binding')
+ 	const refDefinition: Definition = Object.freeze({ operation: 'recursiveReference', mode: 'sync', channel: 'success', retainFailure: false, recursive: Object.freeze({ kind: 'reference', id }), failureInventory: 'declared', failures: empty, failurePolicy: 'forward', params: empty, children: empty })
+ 	const child = withReference(id, () => {
+-		const ref = rememberRuntime(Object.freeze({ mode: 'sync' as const, channel: 'success' as const, definition: refDefinition, run: (result: Result<unknown, unknown>, context?: ExecutionContext) => {
++		const ref = rememberRuntime({ mode: 'sync' as const, channel: 'success' as const, definition: refDefinition, run: (result: Result<unknown, unknown>, context?: ExecutionContext) => {
+ 			requireExecutionReference(refDefinition, context)
+ 			return result.ok ? context!.evaluate(result.value) : result
+-		} }), referenceOperation) as unknown as Step<I, O, E>
++		} }, referenceOperation) as unknown as Step<I, O, E>
+ 		const configured = build(ref)
+ 		const owned = isOwnedPipeline(configured) ? (configured as Pipeline<I, O, E, 'sync'>).asStep() : configured as Step<I, O, E>
+ 		requireOwnedStep(owned)
+@@ -57,7 +57,7 @@ function configure<O = Missing, E = Missing, I = unknown>(build: ContractBuild<I
+ 		}
+ 		return withExecutionContext(context, () => context.evaluate(result.value))
+ 	}
+-	return rememberRuntime(Object.freeze({ mode: 'sync' as const, channel: 'success' as const, definition, run }), operation) as unknown as Step<I, O, E>
++	return rememberRuntime({ mode: 'sync' as const, channel: 'success' as const, definition, run }, operation) as unknown as Step<I, O, E>
+ }
+ 
+ function createRecursiveFactory() {

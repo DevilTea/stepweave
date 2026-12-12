@@ -1,7 +1,7 @@
 import type { Definition, FluentMeta, Result, Step } from '../../../internal/core'
 import type { FluentOverride, Next, Pipeline } from '../../../internal/pipeline'
 import type { ExecutionContext } from '../../../internal/references'
-import { factoryMode, getRuntime, isOwnedPipeline, registerOperationFactory, rememberRuntime, requireOwnedStep, success, verifyResult } from '../../../internal/core'
+import { factoryMode, freezeDefinition, getRuntime, isOwnedPipeline, registerOperationFactory, rememberRuntime, requireOwnedStep, success, verifyResult } from '../../../internal/core'
 import { requireExecutionReference, requireLiveContext, withExecutionContext, withReference } from '../../../internal/references'
 
 type Body<I, O, E> = Step<I, O, E> | Pipeline<I, O, E, 'sync'>
@@ -23,7 +23,7 @@ function configure<O = Missing, E = Missing, I = unknown>(build: ContractBuild<I
 	if (typeof build !== 'function')
 		throw new TypeError('Expected recursive build callback')
 	const id = Symbol('recursive binding')
-	const refDefinition: Definition = Object.freeze({ operation: 'recursiveReference', mode: 'sync', channel: 'success', retainFailure: false, recursive: Object.freeze({ kind: 'reference', id }), failureInventory: 'declared', failures: empty, failurePolicy: 'forward', params: empty, children: empty })
+	const refDefinition: Definition = freezeDefinition({ operation: 'recursiveReference', mode: 'sync', channel: 'success', retainFailure: false, recursive: Object.freeze({ kind: 'reference', id }), failureInventory: 'declared', failures: empty, failurePolicy: 'forward', params: empty, children: empty })
 	const child = withReference(id, () => {
 		const ref = rememberRuntime(Object.freeze({ mode: 'sync' as const, channel: 'success' as const, definition: refDefinition, run: (result: Result<unknown, unknown>, context?: ExecutionContext) => {
 			requireExecutionReference(refDefinition, context)
@@ -36,7 +36,7 @@ function configure<O = Missing, E = Missing, I = unknown>(build: ContractBuild<I
 			throw new TypeError('Expected synchronous success Step or Pipeline')
 		return owned
 	})
-	const definition: Definition = Object.freeze({ operation: 'recursive', description: 'Bind a synchronous recursive pipeline', mode: 'sync', channel: 'success', retainFailure: false, recursive: Object.freeze({ kind: 'binding', id }), failureInventory: 'declared', failures: empty, failurePolicy: 'forward', params: empty, children: Object.freeze([Object.freeze({ role: 'body', definition: child.definition })]) })
+	const definition: Definition = freezeDefinition({ operation: 'recursive', description: 'Bind a synchronous recursive pipeline', mode: 'sync', channel: 'success', retainFailure: false, recursive: Object.freeze({ kind: 'binding', id }), failureInventory: 'declared', failures: empty, failurePolicy: 'forward', params: empty, children: Object.freeze([Object.freeze({ role: 'body', definition: child.definition })]) })
 	const runBody = getRuntime(child.definition)!
 	const run = (result: Result<unknown, unknown>) => {
 		if (!result.ok)
