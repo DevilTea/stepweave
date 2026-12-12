@@ -2,7 +2,7 @@ import type { AcceptedArgs, AdvanceBoundary, AdvanceFact, AdvanceOutput, Advance
 import type { ExecutionContext } from './references'
 import { factoryMode, getOperationIdentity, getRuntime, isOwnedPipeline, rememberPipeline, rememberRuntime, requireOwnedStep, success, verifyResult } from './core'
 import * as helpers from './inline'
-import { initializeReferences, requireExecutionReference } from './references'
+import { checkExecutionReference, initializeReferences } from './references'
 
 type Completion<M extends Mode, T> = M extends 'sync' ? T : Promise<T>
 interface AnyStep { readonly channel: 'success' | 'failure' | 'result', readonly mode: Mode, readonly definition: Definition, readonly run: (r: Result<any, any>) => Result<any, any> | Promise<Result<any, any>> }
@@ -43,9 +43,11 @@ function summarizeBoundary(steps: readonly Definition[]): RuntimeBoundary | Empt
 	return summary && Object.freeze(summary)
 }
 function createPipelineExecutor(mode: Mode, definition: PipelineDefinition, runs: readonly NonNullable<ReturnType<typeof getRuntime>>[]) {
+	let reference: symbol | null | undefined = null
 	if (mode === 'async') {
 		return (input: unknown, context?: ExecutionContext) => {
-			requireExecutionReference(definition, context)
+			if (reference !== undefined)
+				reference = checkExecutionReference(definition, reference, context)
 			return (async () => {
 				let r: Result<any, any> = success(input)
 				for (const run of runs)r = verifyResult(await run(r, context))
@@ -55,26 +57,30 @@ function createPipelineExecutor(mode: Mode, definition: PipelineDefinition, runs
 	}
 	if (runs.length === 0) {
 		return (input: unknown, context?: ExecutionContext) => {
-			requireExecutionReference(definition, context)
+			if (reference !== undefined)
+				reference = checkExecutionReference(definition, reference, context)
 			return success(input)
 		}
 	}
 	const first = runs[0]!
 	if (runs.length === 1) {
 		return (input: unknown, context?: ExecutionContext) => {
-			requireExecutionReference(definition, context)
+			if (reference !== undefined)
+				reference = checkExecutionReference(definition, reference, context)
 			return verifyResult(first(success(input), context))
 		}
 	}
 	const second = runs[1]!
 	if (runs.length === 2) {
 		return (input: unknown, context?: ExecutionContext) => {
-			requireExecutionReference(definition, context)
+			if (reference !== undefined)
+				reference = checkExecutionReference(definition, reference, context)
 			return verifyResult(second(verifyResult(first(success(input), context)), context))
 		}
 	}
 	return (input: unknown, context?: ExecutionContext) => {
-		requireExecutionReference(definition, context)
+		if (reference !== undefined)
+			reference = checkExecutionReference(definition, reference, context)
 		let r: Result<any, any> = success(input)
 		for (const run of runs)
 			r = verifyResult(run(r, context))
@@ -95,10 +101,12 @@ function configurePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]) {
 	const runs = Object.freeze(definition.steps.map(d => getRuntime(d)!))
 	const execute = createPipelineExecutor(mode, definition, runs)
 	const boundary = summarizeBoundary(definition.steps)
+	let reference: symbol | null | undefined = null
 	const asStep = () => rememberRuntime(Object.freeze({ mode, channel: 'success', definition: Object.freeze({ ...(definition.steps.at(-1)?.evidence === undefined ? {} : { evidence: definition.steps.at(-1)!.evidence }), boundary, operation: 'use', mode, channel: 'success' as const, retainFailure: false, failureInventory: 'declared' as const, failures: Object.freeze([]), failurePolicy: 'forward' as const, params: Object.freeze([]), children: Object.freeze([Object.freeze({ role: 'pipeline', definition })]) }), run: (r: Result<unknown, unknown>, context?: ExecutionContext) => {
-		requireExecutionReference(definition, context)
+		if (reference !== undefined)
+			reference = checkExecutionReference(definition, reference, context)
 		return mode === 'async' ? (async () => r.ok ? await execute(r.value, context) : r)() : r.ok ? execute(r.value, context) : r
-	} }), nestedPipelineOperation) as unknown as Step<any, any, any, M>
+	} }), nestedPipelineOperation, mode === 'sync' ? execute as (value: unknown, context?: ExecutionContext) => Result<any, any> : undefined) as unknown as Step<any, any, any, M>
 	return { mode, definition, execute, asStep }
 }
 function makePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]): Pipeline<any, any, any, M> {

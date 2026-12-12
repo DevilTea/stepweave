@@ -64,6 +64,18 @@ export function requireConfigurableReference(definition: Definition | PipelineDe
 		throw new TypeError('Recursive reference outside lexical binding')
 }
 
+// A configured node's unresolved binding is recorded once, when its
+// references are initialized, and never changes afterwards. Executors are
+// reachable only after that initialization, so each may resolve the binding
+// on first use (cached starts as null) and skip later map lookups when it has
+// none. Returns the value to cache: undefined means no binding to check.
+export function checkExecutionReference(definition: Definition | PipelineDefinition, cached: symbol | null, context?: ExecutionContext): symbol | undefined {
+	const id = cached ?? freeReferences.get(definition)
+	if (id !== undefined && (context?.id !== id || !liveContexts.has(context)))
+		throw new TypeError('Unbound recursive reference')
+	return id
+}
+
 export function requireExecutionReference(definition: Definition | PipelineDefinition, context?: ExecutionContext): void {
 	const id = freeReferences.get(definition)
 	if (id !== undefined && (context?.id !== id || !liveContexts.has(context)))

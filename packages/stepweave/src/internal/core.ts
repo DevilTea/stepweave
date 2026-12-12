@@ -1,6 +1,6 @@
 import type { FluentOverride, Pipeline } from './pipeline'
 import type { ExecutionContext, RecursiveMetadata } from './references'
-import { initializeReferences, requireConfigurableReference, requireExecutionReference } from './references'
+import { checkExecutionReference, initializeReferences, requireConfigurableReference } from './references'
 
 export interface Success<O> { readonly ok: true, readonly value: O }
 export interface Failure<E> { readonly ok: false, readonly error: E }
@@ -15,7 +15,11 @@ type Policy = 'own' | 'forward' | 'project'
 export type Definition = { readonly operation: string, readonly recursive?: RecursiveMetadata, readonly evidence?: unknown, readonly boundary?: unknown, readonly mode: Mode, readonly description?: string, readonly failureDocs?: Readonly<Record<string, { readonly description: string }>>, readonly caseFailureDocs?: Readonly<Record<string, Readonly<Record<string, { readonly description: string }>>>>, readonly channel: Channel, readonly retainFailure: boolean, readonly dependent?: true, readonly failurePolicy?: Policy, readonly inline?: 'value' | 'result', readonly cases?: Readonly<Record<string, readonly string[]>>, readonly selectedCase?: string, readonly params: readonly unknown[], readonly children: readonly { readonly role: PropertyKey, readonly definition: Definition | PipelineDefinition }[] }&({ readonly failureInventory: 'opaque', readonly failures?: never } | { readonly failureInventory: 'declared', readonly failures: readonly string[] })
 type Execution = (result: Result<any, any>, context?: ExecutionContext) => Result<any, any> | Promise<Result<any, any>>
 interface RuntimeStep { readonly definition: Definition, readonly run: Execution }
-interface RuntimeReference { readonly run: Execution, readonly operation: symbol }
+// A nested synchronous Pipeline Step may also expose its Pipeline executor.
+// For a fresh successful input, run(success(value)) and direct(value) perform
+// the same reference check and the same Pipeline execution.
+type DirectExecution = (value: unknown, context?: ExecutionContext) => Result<any, any>
+interface RuntimeReference { readonly run: Execution, readonly operation: symbol, readonly direct?: DirectExecution }
 // Configured nodes have one immutable execution reference. Public descriptors remain metadata.
 const runtimeReferences = new WeakMap<Definition, RuntimeReference>()
 const ownedSteps = new WeakSet<object>()
@@ -36,13 +40,13 @@ export function registerOperationFactory<F extends object>(factory: F, identity:
 export function getOperationIdentity(value: Definition | ((...args: any[]) => unknown)): symbol | undefined {
 	return typeof value === 'function' ? factoryIdentities.get(value) : runtimeReferences.get(value)?.operation
 }
-export function rememberRuntime<S extends RuntimeStep>(step: S, operation: symbol): S {
+export function rememberRuntime<S extends RuntimeStep>(step: S, operation: symbol, direct?: DirectExecution): S {
 	const prior = runtimeReferences.get(step.definition)
-	if (prior && (prior.run !== step.run || prior.operation !== operation))
+	if (prior && (prior.run !== step.run || prior.operation !== operation || prior.direct !== direct))
 		throw new TypeError('conflicting runtime')
 	if (!prior) {
 		initializeReferences(step.definition)
-		runtimeReferences.set(step.definition, Object.freeze({ run: step.run, operation }))
+		runtimeReferences.set(step.definition, Object.freeze(direct ? { run: step.run, operation, direct } : { run: step.run, operation }))
 	}
 	else { requireConfigurableReference(step.definition) }
 	ownedSteps.add(step)
@@ -100,9 +104,11 @@ function declaredError(codes: readonly string[], args: [string, unknown?]) {
 	return error
 }
 function createSyncLeafExecutor(definition: Definition, codes: readonly string[], policy: 'own' | 'project', execute: (ctx: any) => any, projectOwn: (error: unknown) => unknown): Execution {
+	let reference: symbol | null | undefined = null
 	if (policy === 'own') {
 		return (r, context) => {
-			requireExecutionReference(definition, context)
+			if (reference !== undefined)
+				reference = checkExecutionReference(definition, reference, context)
 			if (!r.ok)
 				return r
 			const fail = (...args: [string, unknown?]) => failure(declaredError(codes, args))
@@ -113,7 +119,8 @@ function createSyncLeafExecutor(definition: Definition, codes: readonly string[]
 		}
 	}
 	return (r, context) => {
-		requireExecutionReference(definition, context)
+		if (reference !== undefined)
+			reference = checkExecutionReference(definition, reference, context)
 		if (!r.ok)
 			return r
 		let observed: WeakSet<object> | undefined
@@ -143,9 +150,11 @@ export function bindInternalLeafHelpers<F extends (...params: never[]) => unknow
 }
 
 function createBoundProjectLeafExecutor(definition: Definition, codes: readonly string[], execute: (ctx: any) => any, projectOwn: (error: unknown) => unknown): Execution {
+	let reference: symbol | null | undefined = null
 	const fail = (...args: [string, unknown?]) => failure(projectOwn(declaredError(codes, args)))
 	return (r, context) => {
-		requireExecutionReference(definition, context)
+		if (reference !== undefined)
+			reference = checkExecutionReference(definition, reference, context)
 		if (!r.ok)
 			return r
 		const result = execute({ success, fail, value: r.ok ? r.value : undefined })
@@ -171,16 +180,23 @@ export function reuseInternalChildHandles<F extends (...params: never[]) => unkn
 	return factory
 }
 
-function makeProjectChildHandles(roles: readonly PropertyKey[], kids: Readonly<Record<PropertyKey, RuntimeStep>>, context?: ExecutionContext) {
-	return Object.freeze(Object.fromEntries(roles.map((role) => {
+function makeProjectChildHandles(roles: readonly PropertyKey[], kids: Readonly<Record<PropertyKey, RuntimeStep>>, directs: readonly (DirectExecution | undefined)[], context?: ExecutionContext) {
+	return Object.freeze(Object.fromEntries(roles.map((role, index) => {
 		const child = kids[role]!
-		return [role, (value: unknown) => verifyResult(child.run(success(value), context))]
+		const direct = directs[index]
+		return [role, direct
+			? (value: unknown) => verifyResult(direct(value, context))
+			: (value: unknown) => verifyResult(child.run(success(value), context))]
 	})))
 }
 function createSyncProjectChildrenExecutor(definition: Definition, codes: readonly string[], execute: (ctx: any) => any, projectOwn: (error: unknown) => unknown, roles: readonly PropertyKey[], kids: Readonly<Record<PropertyKey, RuntimeStep>>, reuse: boolean): Execution {
+	let reference: symbol | null | undefined = null
 	let contextFreeChildren: ReturnType<typeof makeProjectChildHandles> | undefined
+	// Owned children are already registered; their runtime record is final.
+	const directs = roles.map(role => runtimeReferences.get(kids[role]!.definition)?.direct)
 	return (r, context) => {
-		requireExecutionReference(definition, context)
+		if (reference !== undefined)
+			reference = checkExecutionReference(definition, reference, context)
 		if (!r.ok)
 			return r
 		let observed: WeakSet<object> | undefined
@@ -193,8 +209,8 @@ function createSyncProjectChildrenExecutor(definition: Definition, codes: readon
 		// Only built-in kernels that keep child handles internal opt in.
 		// Recursive calls still get handles bound to the current context.
 		const children = reuse && context === undefined
-			? contextFreeChildren ??= makeProjectChildHandles(roles, kids)
-			: makeProjectChildHandles(roles, kids, context)
+			? contextFreeChildren ??= makeProjectChildHandles(roles, kids, directs)
+			: makeProjectChildHandles(roles, kids, directs, context)
 		const result = verifyResult(execute({ success, fail, children, value: r.ok ? r.value : undefined, failWith }))
 		if (!result.ok && !observed?.has(result))
 			throw new TypeError('unrecognized failure result')
@@ -369,6 +385,7 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 									? Object.freeze({ operation, description, mode, channel, retainFailure: keep, failureInventory: 'declared' as const, failures: codes, failureDocs: declaredDocs, failurePolicy: policy, params, children })
 									: Object.freeze({ ...(hasEvidence ? { evidence } : {}), operation, description, mode, channel, retainFailure: keep, failureInventory: 'declared' as const, failures: codes, failureDocs: declaredDocs, failurePolicy: policy, ...(dependent ? { dependent: true as const } : {}), params, ...(caseMeta ? { cases: caseCodes, caseFailureDocs: caseDocs } : {}), children })
 								const verify = verifyResult
+								let reference: symbol | null | undefined = null
 								const leaf = mode === 'sync' && channel === 'success' && !caseMeta && roles.length === 0 && (policy === 'own' || policy === 'project')
 								const reuse = roles.length > 0 && reusableChildOperations?.has(operationIdentity) === true
 								const multiProject = mode === 'sync' && channel === 'success' && !caseMeta && (roles.length > 1 || (roles.length === 1 && reuse)) && policy === 'project'
@@ -379,7 +396,8 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 									: multiProject
 										? createSyncProjectChildrenExecutor(definition, codes, execute, projectOwn, roles, kids, reuse)
 										: (r, context, selected) => {
-												requireExecutionReference(definition, context)
+												if (reference !== undefined)
+													reference = checkExecutionReference(definition, reference, context)
 												return runChannel(mode, channel, r, () => {
 													const matches = caseMeta ? caseEntries.filter(c => c.match(r.ok ? r.value : undefined)) : []
 													if (caseMeta && (matches.length !== 1 || (selected !== undefined && matches[0]!.name !== selected)))
