@@ -15,7 +15,7 @@ function defineInline<F extends (...args: any[]) => unknown>(operation: string, 
 }
 function inline(operation: string, mode: Mode, channel: Channel, kind: 'value' | 'result', fn: (value: any) => any) {
 	const definition: Definition = freezeDefinition({ operation, mode, channel, retainFailure: false, inline: kind, ...(kind === 'result' ? { failureInventory: 'opaque' as const } : { failureInventory: 'declared' as const, failures: Object.freeze([]) }), params: Object.freeze([fn]), children: Object.freeze([]) })
-	return rememberRuntime(Object.freeze({ mode, channel, retainFailure: false, definition, run: (r: Result<unknown, unknown>) => runChannel(mode, channel, r, () => {
+	return rememberRuntime({ mode, channel, retainFailure: false, definition, run: (r: Result<unknown, unknown>) => runChannel(mode, channel, r, () => {
 		const value = fn(channel === 'result' ? r : r.ok ? r.value : r.error)
 		return completeResult(mode, kind === 'result'
 			? value
@@ -23,7 +23,7 @@ function inline(operation: string, mode: Mode, channel: Channel, kind: 'value' |
 				? Promise.resolve(value)
 						.then(success)
 				: success(value))
-	}) }), identity(operation), undefined, fn)
+	}) }, identity(operation), undefined, fn)
 }
 export const transform = /* @__PURE__ */ defineInline('transform', <I, O>(fn: (input: I) => O) => inline('transform', 'sync', 'success', 'value', fn) as unknown as Step<I, O, never>)
 export const transformAsync = /* @__PURE__ */ defineInline('transformAsync', <I, O>(fn: (input: I) => O) => inline('transformAsync', 'async', 'success', 'value', fn) as unknown as Step<I, Awaited<O>, never, 'async'>)

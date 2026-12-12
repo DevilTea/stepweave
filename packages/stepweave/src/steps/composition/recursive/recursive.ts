@@ -25,10 +25,10 @@ function configure<O = Missing, E = Missing, I = unknown>(build: ContractBuild<I
 	const id = Symbol('recursive binding')
 	const refDefinition: Definition = freezeDefinition({ operation: 'recursiveReference', mode: 'sync', channel: 'success', retainFailure: false, recursive: Object.freeze({ kind: 'reference', id }), failureInventory: 'declared', failures: empty, failurePolicy: 'forward', params: empty, children: empty })
 	const child = withReference(id, () => {
-		const ref = rememberRuntime(Object.freeze({ mode: 'sync' as const, channel: 'success' as const, definition: refDefinition, run: (result: Result<unknown, unknown>, context?: ExecutionContext) => {
+		const ref = rememberRuntime({ mode: 'sync' as const, channel: 'success' as const, definition: refDefinition, run: (result: Result<unknown, unknown>, context?: ExecutionContext) => {
 			requireExecutionReference(refDefinition, context)
 			return result.ok ? context!.evaluate(result.value) : result
-		} }), referenceOperation) as unknown as Step<I, O, E>
+		} }, referenceOperation) as unknown as Step<I, O, E>
 		const configured = build(ref)
 		const owned = isOwnedPipeline(configured) ? (configured as Pipeline<I, O, E, 'sync'>).asStep() : configured as Step<I, O, E>
 		requireOwnedStep(owned)
@@ -57,7 +57,7 @@ function configure<O = Missing, E = Missing, I = unknown>(build: ContractBuild<I
 		}
 		return withExecutionContext(context, () => context.evaluate(result.value))
 	}
-	return rememberRuntime(Object.freeze({ mode: 'sync' as const, channel: 'success' as const, definition, run }), operation) as unknown as Step<I, O, E>
+	return rememberRuntime({ mode: 'sync' as const, channel: 'success' as const, definition, run }, operation) as unknown as Step<I, O, E>
 }
 
 function createRecursiveFactory() {
