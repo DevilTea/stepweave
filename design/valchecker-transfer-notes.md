@@ -1321,6 +1321,21 @@ The control moved -3.3% and +2.8%. The duplicated bound leaf executors
 and Pipeline branches now carry a comment that says why they stay
 separate. [Samples](experiments/valchecker-refactor-1.json).
 
+### Pass 2: after Rounds 24 to 27
+
+Rounds 24 and 26 were rejected and left no code. Round 25 added a second
+opt-in for trusted built-in factories, `reuseInternalChildHandles`, as a
+copy of `bindInternalLeafHelpers`: both check the operation identity,
+throw `unregistered factory` and add the identity to a lazily created
+set. Both now use one `trustedOperations()` helper, and each keeps its own
+set. Round 27's `joinIssueGroups` needed no change.
+
+Results were identical across the 981 cases and `pnpm check` passed. In
+12 paired rounds every scenario stayed within the identical control,
+including construction, which is the only path that asks the sets
+(construct-flat-10 +6.7% with 7/12 rounds faster, control -1.0% with
+9/12). [Samples](experiments/valchecker-refactor-2.json).
+
 ## Next experiment
 
 The remaining per-field work is the bound leaf invocation (a fresh helper
