@@ -356,6 +356,95 @@ retaining the private-record change, not a claim that the full flat
 workload is now competitive. Warm flat and nested success medians were
 1,710 and 2,498 ns.
 
+### Round 6: guarded root dispatch
+
+Status: retained candidate, subject to full package and CI checks. Non-JIT
+only. Valchecker's [root instance and prototype dispatch](https://github.com/DevilTea/valchecker/blob/38a71630495b4a0f23bcc04d501810cfcd9e7b6c/packages/internal/src/core/core.ts#L1168-L1196)
+start with a configured empty schema and append runtime steps. Stepweave's
+registry root is not itself executable, and its native entries may observe
+or retain a fresh empty Pipeline receiver. Do not change that contract.
+
+The normalized auto-factory entries now retain the private factory
+reference. Only these generated root methods and root.use can append
+a configured Step directly without constructing a discarded empty
+Pipeline. The framework still verifies factory and Step ownership, mode,
+recursive context and nested Pipeline conversion. Native entries and
+inline helpers keep the original path. Since the shared fluent prototype
+is inspectable, the optimization checks that its prototype is null and
+that no public Pipeline field names have been added; otherwise it falls
+back to the old empty-receiver path. Do not freeze or change the
+shared prototype as part of this optimization.
+
+Focused build, 22 tests, typecheck, lint and bundle checks passed.
+New regressions cover factory invocation count, reentry, thrown exception
+identity, sync/async roots, owned Pipeline conversion and observable
+prototype setter writes. These are in addition to Round 5 receiver tests.
+
+Four rotated batches, 96 isolated construction cells (ns/op):
+
+| Scenario | Round 5 | Candidate | Change |
+|---|---:|---:|---:|
+| step-string | 3097.9 | 3177.6 | +2.6% |
+| empty-pipeline | 865.4 | 865.8 | +0.1% |
+| root-string | 5879.4 | 4902.9 | -16.6% |
+| root-use-cached | 1902.4 | 968.5 | -49.1% |
+| root-use-pipeline | 3102.6 | 2359.9 | -23.9% |
+| native-root | 1898.0 | 1938.1 | +2.1% |
+| create-root | 7666.0 | 7977.4 | +4.1% |
+| append-cached | 909.0 | 902.0 | -0.8% |
+| as-step | 1325.0 | 1317.2 | -0.6% |
+| direct-flat-steps | 49729.2 | 47622.9 | -4.2% |
+| root-flat | 127331.8 | 118288.9 | -7.1% |
+| root-flat-cached-shape | 35666.0 | 32999.6 | -7.5% |
+
+Root cached use improves by about 934 ns; the initial root creation
+cost increases about 311 ns (+4.1%), and native-root varied +2.1%.
+The initialized registry is normally reused. The direct-flat-steps
+control again contains a high baseline observation; do not attribute
+unrelated control differences to the root change. Gzip size is +115 B
+string-only, +123 B nested-structure, +128 B inline-one, +120 B all-public
+relative to Round 5. Selective import checks still pass.
+
+88 separately measured execution/control cells:
+
+| Scenario | Round 5 | Candidate | Change |
+|---|---:|---:|---:|
+| string | 53.3 | 52.3 | -1.9% |
+| string-failure | 76.0 | 75.8 | -0.3% |
+| text | 363.3 | 366.5 | +0.9% |
+| flat | 1753.8 | 1711.5 | -2.4% |
+| flat-failure | 2183.3 | 2222.3 | +1.8% |
+| nested | 2526.3 | 2520.3 | -0.2% |
+| nested-failure | 4206.3 | 4128.8 | -1.8% |
+| first-flat | 10930.0 | 10729.0 | -1.8% |
+| first-wide | 70897.8 | 64353.8 | -9.2% |
+| construct-text | 16613.3 | 15462.8 | -6.9% |
+| construct-flat | 125421.3 | 110471.8 | -11.9% |
+
+Warm execution is broadly stable. The first-wide control includes a
+104 us outlier in the baseline; its -9.2% difference is not a causal
+first-execution claim. Two construction fixture formulations (root-flat
+and construct-flat) improved 7.1% and 11.9%; trim/min improved 6.9%.
+Keep construction and execution separate.
+
+Candidate SHA-256:
+b59994105553c4b5c5944174c951b0f31fc449c483a6b86fdb2a4961035a25ca.
+Evidence: [paired measurements](experiments/valchecker-round-06-root-dispatch.json).
+The construction probe now covers native-root, create-root and
+root-use-pipeline; run the same comparison runner with SCENARIOS set
+to the report's construction cases and packed dist folders parts and root.
+The shared execution cell and runner remain unchanged.
+
+The [six-adapter suite](experiments/valchecker-round-06-validator-suite.json)
+verified 132 cells. Stepweave construction medians for trim/min,
+flat-10 and nested were 16,294, 100,075 and 100,337 ns, compared
+with Valchecker's 655, 4,067 and 2,666 ns. The independent Round 5
+flat-10 construction observation was 144,785 ns; the difference
+exceeds the paired construction effect and is not a causal estimate.
+Warm flat and nested success were 1,742 and 2,509 ns versus Valchecker
+532 and 593 ns. These results still show large interpreter construction
+and execution gaps; continue non-JIT experiments.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -378,14 +467,27 @@ workload is now competitive. Warm flat and nested success medians were
 - **5. Pipeline configuration.** Remove duplicate ownership registration
   and freezing of the private intermediate Pipeline property record.
   Retain the measured candidate subject to full validation.
+- **6. Root dispatch.** Skip empty Pipeline construction on normalized
+  auto-factory root calls and root.use only; retain native receiver and
+  prototype-assignment fallback. Retain subject to full validation.
 
 ## Next experiment
 
-Measure construction before another execution specialization. The next
-factor is root dispatch: benchmark skipping the empty Pipeline only for
-framework-generated methods whose receiver never escapes. Native registry
-methods can observe and retain that receiver, so keep their current
-behavior. The six-adapter
+Measure the remaining configured-Step construction cost before more
+execution specialization. Isolate metadata child normalization, leaf
+configuration, runtime ownership registration and recursive-reference
+initialization. Do not treat the direct-to-fluent workload gap as a
+single source cost. Inspect the ordinary configuration path in
+internal/core.ts: every factory frame allocates a WeakSet even if only
+one Step is made, child configuration normalizes empty records twice,
+and each single-callback diagnostic source gets a frozen record.
+Candidate factors, not accepted implementations: track the first
+configured Step by identity and allocate a set only for additional
+configured Steps (preserve reentrant frame ownership and arbitrary
+return of any current configured Step); separately streamline
+empty-child normalization and diagnostic source storage without changing
+public Definition identity or callback-source inspection. Profile
+reference initialization separately. The six-adapter
 suite still shows a large setup gap: profile Definition snapshot/normalization,
 node ownership registration and builder composition separately. Inspect the
 Valchecker runtime-instance initialization cited above; avoid weakening public

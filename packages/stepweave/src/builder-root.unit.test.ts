@@ -132,7 +132,10 @@ it('retains distinct owned frozen fluent receivers and detached execution', () =
 		expect(ctx.execute(1)).toEqual(success(1))
 		return ctx.use(transform(() => 'observed' as const))
 	}
-	const b = createBuilder({ inspect: { mode: 'sync', method: inspect } })
+	const entry = { mode: 'sync' as const, method: inspect, factory() {
+		throw new Error('native entry must not opt into the private fast path')
+	} }
+	const b = createBuilder({ inspect: entry })
 	const first = b.inspect()
 	const second = b.inspect()
 	expect(receivers).toHaveLength(2)
@@ -160,4 +163,58 @@ it('retains distinct owned frozen fluent receivers and detached execution', () =
 	expect(createBuilder().use(first).execute(1)).toEqual(success('observed'))
 	expect(() => createBuilder().use({ ...first })).toThrow(/unowned configured Step/)
 	expect(receivers[0]!.definition.steps).toEqual([])
+})
+
+it('invokes root factories once, supports reentry and preserves owned Pipeline conversion', async () => {
+	let configured = 0
+	let reenter: () => void = () => {}
+	const observed = defineStepFactory('observed', { mode: 'sync' })
+		.description('Observed factory')
+		.contract<{ input: unknown, output: number }>()
+		.implement(({ step }) => () => {
+			configured++
+			reenter()
+			return step(({ success }) => success(42))
+		})
+		.build()
+	const b = createBuilder({ string, observed })
+	reenter = () => expect(b.string().execute('inner')).toEqual(success('inner'))
+	const p = b.observed()
+	expect(configured).toBe(1)
+	expect(p.execute(null)).toEqual(success(42))
+	const q = b.use(p)
+	expect(q.definition.steps[0]!.children[0]!.definition).toBe(p.definition)
+	expect(q.execute(null)).toEqual(success(42))
+	expect(await b.async().observed().execute(null)).toEqual(success(42))
+	expect(configured).toBe(2)
+	expect(() => b.use({ ...p })).toThrow(/unowned configured Step/)
+	const marker = new Error('configuration error')
+	reenter = () => {
+		throw marker
+	}
+	expect(() => b.observed()).toThrow(marker)
+	expect(configured).toBe(3)
+})
+
+it('retains empty receiver construction when fluent prototype assignment is observable', () => {
+	const b = createBuilder({ string })
+	const proto = Object.getPrototypeOf(b.input())
+	let writes = 0
+	Object.defineProperty(proto, 'mode', {
+		configurable: true,
+		get() { return undefined },
+		set(value: Mode) {
+			writes++
+			Object.defineProperty(this, 'mode', { value, enumerable: true, configurable: true, writable: true })
+		},
+	})
+	try {
+		expect(b.string().execute('value')).toEqual(success('value'))
+		expect(writes).toBe(2)
+		expect(b.use(string()).execute('value')).toEqual(success('value'))
+		expect(writes).toBe(4)
+	}
+	finally { Reflect.deleteProperty(proto, 'mode') }
+	expect(b.string().execute('value')).toEqual(success('value'))
+	expect(writes).toBe(4)
 })

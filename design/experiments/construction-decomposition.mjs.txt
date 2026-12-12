@@ -7,6 +7,7 @@ const b=createBuilder({string,object})
 const step=string()
 const initial=b.input()
 const child=b.string()
+const native=createBuilder({native:{mode:'sync',method(){return this.use(step)}}})
 const makeShape=make=>Object.fromEntries(Array.from({length:10},(_,i)=>['f'+i,make()]))
 const cache=makeShape(()=>child)
 const input=Object.fromEntries(Array.from({length:10},(_,i)=>['f'+i,'value'+i]))
@@ -16,6 +17,9 @@ const cases={
  'empty-pipeline':()=>b.input(),
  'root-string':()=>b.string(),
  'root-use-cached':()=>b.use(step),
+ 'root-use-pipeline':()=>b.use(child),
+ 'native-root':()=>native.native(),
+ 'create-root':()=>createBuilder({string,object}),
  'append-cached':()=>initial.use(step),
  'as-step':()=>child.asStep(),
  'direct-flat-steps':()=>object(makeShape(()=>string()),'collect-all'),
@@ -23,12 +27,13 @@ const cases={
  'root-flat-cached-shape':()=>b.object(cache,'collect-all'),
 }
 const make=cases[name];assert.ok(make)
-const p=make();assert.equal(p.mode,'sync')
+const p=make()
 const v=name.includes('flat')?input:'value'
-assert.deepEqual('execute' in p?p.execute(v):p.run(success(v)),success(v))
+if(name==='create-root'){assert.deepEqual(p.string().execute(v),success(v))}
+else {assert.equal(p.mode,'sync');assert.deepEqual('execute' in p?p.execute(v):p.run(success(v)),success(v))}
 const ring=new Array(256)
 let sink=0
-function sample(ms){const start=performance.now();let n=0;do{for(let i=0;i<64;i++){const p=make();ring[(n+i)&255]=p;sink^='steps' in p.definition?p.definition.steps.length:p.definition.children.length}n+=64}while(performance.now()-start<ms);return (performance.now()-start)*1e6/n}
+function sample(ms){const start=performance.now();let n=0;do{for(let i=0;i<64;i++){const p=make();ring[(n+i)&255]=p;sink^=name==='create-root'?Number(typeof p.input==='function'):'steps' in p.definition?p.definition.steps.length:p.definition.children.length}n+=64}while(performance.now()-start<ms);return (performance.now()-start)*1e6/n}
 sample(150)
 const samples=Array.from({length:5},()=>sample(75))
 assert.equal(ring.filter(Boolean).length,256)

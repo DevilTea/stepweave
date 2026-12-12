@@ -114,6 +114,9 @@ export function createPipeline<M extends Mode, const S extends readonly [AnyStep
 type Fn = (...args: any[]) => any
 interface Rule { value?: unknown, error?: unknown, hasFailure?: true }
 interface Entry { mode: Mode, method: Fn, requires?: readonly Rule[] }
+// Only normalized auto-factory entries carry the private root invocation.
+interface RuntimeEntry extends Entry { readonly factory?: Fn }
+type RuntimeRegistry = Record<string, RuntimeEntry>
 export interface FluentOverride { readonly input: unknown, readonly value: unknown, readonly error: unknown, readonly mode: Mode, readonly registry: Record<never, never>, readonly boundary: unknown, readonly outputEvidence: unknown, method: Fn }
 /** Append a success-channel step; does not model recovery or raw-result transitions. */
 export type Next<S extends FluentOverride, O, E = never, T = unknown> = Builder<S['input'], O, S['error'] | E, S['mode'], S['registry'], ComposedEvidence<T, AdvanceFact<S['outputEvidence'], T>>, AppendBoundary<S['boundary'], StartBoundary<T>>>
@@ -147,7 +150,7 @@ type InlineMethods<I, V, E, M extends Mode, R extends Registry, B = unknown> = {
 	handleResultAsync: <O = never, F = never>(fn: (r: Result<V, E>) => Result<O, F> | PromiseLike<Result<O, F>>) => Builder<I, O, F, M, R>
 } : Record<never, never>)
 export type Builder<I, V, E, M extends Mode, R extends Registry, T = unknown, B = unknown> = Context<I, V, E, M, R, T, B> & InlineMethods<I, V, E, M, R, B>&(string extends keyof R ? Record<never, never> : { [K in keyof R as R[K]['mode'] extends Allowed<M> ? Available<V, E, R[K]['requires']> extends true ? K : never : never]: R[K] extends FluentEntry<any> ? FluentMethod<I, V, E, M, R, R[K], B, FactOf<T>> : R[K] extends ArgEntry<any, any, any, any> ? ArgMethod<I, V, E, M, R, R[K], B, FactOf<T>> : R[K]['method'] })
-function createBuilderCore<M extends Mode, R extends Registry>(mode: M, registry: R) {
+function createBuilderCore<M extends Mode, R extends RuntimeRegistry>(mode: M, registry: R) {
 	const proto = Object.create(null)
 	for (const [key, helper] of Object.entries(helpers)) {
 		if (mode === 'async' || !key.endsWith('Async')) {
@@ -160,18 +163,33 @@ function createBuilderCore<M extends Mode, R extends Registry>(mode: M, registry
 		if (mode === 'async' || entry.mode === 'sync')
 			Object.defineProperty(proto, key, { value: entry.method })
 	}
+	function asStep(s: AnyStep | Pipeline<any, any, any, Mode>): AnyStep {
+		return isOwnedPipeline(s) ? (s as Pipeline<any, any, any, Mode>).asStep() : s as AnyStep
+	}
 	function build(steps: readonly AnyStep[]): any {
 		// Only the final fluent object escapes. Do not freeze or register the
 		// temporary property record used to configure it.
 		return rememberPipeline(Object.freeze(Object.assign(Object.create(proto), configurePipeline(mode, steps), { use(s: AnyStep | Pipeline<any, any, any, Mode>) {
-			return build([...steps, isOwnedPipeline(s) ? (s as Pipeline<any, any, any, Mode>).asStep() : s as AnyStep])
+			return build([...steps, asStep(s)])
 		} })))
 	}
 	const input = <I = unknown>(): Builder<I, I, never, M, R, unknown, EmptyBoundary> => build([])
-	// Bind root invocation to an actual empty Pipeline, not to the registry root.
+	// Native root invocation uses an actual empty Pipeline, not the registry root.
 	const root = Object.create(null)
+	// The shared fluent prototype is inspectable. If a caller mutates it
+	// to observe property assignment, retain the original empty receiver path.
+	const canSkipInitial = () => Object.getPrototypeOf(proto) === null
+		&& !Object.hasOwn(proto, 'mode') && !Object.hasOwn(proto, 'definition')
+		&& !Object.hasOwn(proto, 'execute') && !Object.hasOwn(proto, 'asStep')
+		&& !Object.hasOwn(proto, 'use')
 	for (const key of [...Object.getOwnPropertyNames(proto), 'use']) {
+		const entry = registry[key]
+		const factory = entry && Object.hasOwn(entry, 'factory') ? entry.factory : undefined
 		Object.defineProperty(root, key, { value: (...args: unknown[]) => {
+			// Auto-generated factory methods only append their returned Step.
+			// Native entries still receive a real invocation-local empty Pipeline.
+			if ((factory || key === 'use') && canSkipInitial())
+				return build([asStep(factory ? factory(...args) : args[0] as AnyStep)])
 			const initial = build([])
 			return initial[key](...args)
 		} })
@@ -204,8 +222,8 @@ export type BuilderRoot<R extends RegistryInput> = InitialMethods<'sync', R> & {
 	async: () => AsyncBuilderRoot<R>
 	register: <const A extends RegistryInput>(entries: Registration<R, A>) => BuilderRoot<R & A>
 }
-function normalizeRegistry(entries: RegistryInput, previous: Registry = Object.create(null)): Registry {
-	const registry: Registry = Object.assign(Object.create(null), previous)
+function normalizeRegistry(entries: RegistryInput, previous: RuntimeRegistry = Object.create(null)): RuntimeRegistry {
+	const registry: RuntimeRegistry = Object.assign(Object.create(null), previous)
 	for (const [key, f] of Object.entries(entries)) {
 		if (Object.hasOwn(helpers, key) || (reservedNames as readonly string[]).includes(key))
 			throw new TypeError(`reserved name: ${key}`)
@@ -214,7 +232,7 @@ function normalizeRegistry(entries: RegistryInput, previous: Registry = Object.c
 		if (typeof f === 'function') {
 			if (!Object.hasOwn(f, factoryMode) || !getOperationIdentity(f))
 				throw new TypeError('unbranded factory')
-			registry[key] = Object.freeze({ mode: f[factoryMode], method(this: { use: (s: AnyStep) => any }, ...args: unknown[]) {
+			registry[key] = Object.freeze({ mode: f[factoryMode], factory: f, method(this: { use: (s: AnyStep) => any }, ...args: unknown[]) {
 				return this.use(f(...args))
 			} })
 		}
@@ -226,7 +244,7 @@ function normalizeRegistry(entries: RegistryInput, previous: Registry = Object.c
 	}
 	return Object.freeze(registry)
 }
-function createRoot<R extends RegistryInput>(registry: Registry): BuilderRoot<R> {
+function createRoot<R extends RegistryInput>(registry: RuntimeRegistry): BuilderRoot<R> {
 	const root = createBuilderCore('sync', registry)
 	let asyncRoot: AsyncBuilderRoot<R> | undefined
 	Object.defineProperties(root, {
