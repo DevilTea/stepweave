@@ -89,6 +89,8 @@ export function isOwnedPipeline(value: object): boolean {
 	return PipelineBrand.has(value)
 }
 
+const noChildren: Readonly<Record<PropertyKey, Step<unknown, unknown, unknown, Mode>>> = Object.freeze({})
+const noRoles: readonly PropertyKey[] = Object.freeze([])
 const factoryIdentities = new WeakMap<object, symbol>()
 export function registerOperationFactory<F extends object>(factory: F, identity: symbol): F {
 	factoryIdentities.set(factory, identity)
@@ -437,10 +439,15 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 								const projectOwn = arg.projectOwn
 								if (policy === 'project' && codes.length && typeof projectOwn !== 'function')
 									throw new TypeError('missing own projector')
-								const rawKids = { ...caseMeta || typeof arg === 'function' ? {} : arg.children }
-								const kids = Object.freeze(Object.fromEntries(Reflect.ownKeys(rawKids)
-									.map(role => [role, isOwnedPipeline(rawKids[role]) ? rawKids[role].asStep() : rawKids[role]]))) as Record<PropertyKey, Step<unknown, unknown, unknown, Mode>>
-								const roles = Reflect.ownKeys(kids)
+								const childSource = caseMeta || typeof arg === 'function' ? undefined : arg.children
+								// Most Steps have no children; they share one private frozen empty map
+								// and role list.
+								const rawKids = childSource === undefined || childSource === null ? undefined : { ...childSource }
+								const kids = rawKids === undefined
+									? noChildren
+									: Object.freeze(Object.fromEntries(Reflect.ownKeys(rawKids)
+										.map(role => [role, isOwnedPipeline(rawKids[role]) ? rawKids[role].asStep() : rawKids[role]]))) as Record<PropertyKey, Step<unknown, unknown, unknown, Mode>>
+								const roles: readonly PropertyKey[] = rawKids === undefined ? noRoles : Reflect.ownKeys(kids)
 								for (const k of roles) {
 									requireOwnedStep(kids[k]!)
 									if (kids[k]!.channel !== 'success')
@@ -451,7 +458,8 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 								// Preserve the evidence getter/freeze order and optional key layout.
 								const hasEvidence = !caseMeta && channel === 'success' && arg.evidence !== undefined
 								const evidence = hasEvidence ? Object.freeze(arg.evidence) : undefined
-								const children = Object.freeze(roles.map(role => Object.freeze({ role, definition: kids[role]!.definition })))
+								// Public Definition children stay a fresh frozen array.
+								const children = roles.length === 0 ? Object.freeze([]) : Object.freeze(roles.map(role => Object.freeze({ role, definition: kids[role]!.definition })))
 								// A fixed-shape literal avoids conditional spread construction in the
 								// common case. Optional metadata retains its existing own-key order.
 								const definition = !hasEvidence && !dependent && !caseMeta
