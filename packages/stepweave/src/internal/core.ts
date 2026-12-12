@@ -497,11 +497,16 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 								// Most Steps have no children; they share one private frozen empty map
 								// and role list.
 								const rawKids = childSource === undefined || childSource === null ? undefined : { ...childSource }
-								const kids = rawKids === undefined
-									? noChildren
-									: Object.freeze(Object.fromEntries(Reflect.ownKeys(rawKids)
-										.map(role => [role, isOwnedPipeline(rawKids[role]) ? rawKids[role].asStep() : rawKids[role]]))) as Record<PropertyKey, Step<unknown, unknown, unknown, Mode>>
-								const roles: readonly PropertyKey[] = rawKids === undefined ? noRoles : Reflect.ownKeys(kids)
+								const roles: readonly PropertyKey[] = rawKids === undefined ? noRoles : Reflect.ownKeys(rawKids)
+								// The spread copy is private and every role is its own data property,
+								// so replacing Pipelines in place keeps keys and order (a `__proto__`
+								// role included) without a second object.
+								for (const role of roles) {
+									const kid = rawKids![role]
+									if (isOwnedPipeline(kid))
+										rawKids![role] = kid.asStep()
+								}
+								const kids = (rawKids === undefined ? noChildren : Object.freeze(rawKids)) as Record<PropertyKey, Step<unknown, unknown, unknown, Mode>>
 								for (const k of roles) {
 									requireOwnedStep(kids[k]!)
 									if (kids[k]!.channel !== 'success')
