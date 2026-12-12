@@ -1423,6 +1423,20 @@ including construction, which is the only path that asks the sets
 (construct-flat-10 +6.7% with 7/12 rounds faster, control -1.0% with
 9/12). [Samples](experiments/valchecker-refactor-2.json).
 
+### Pass 3: after Rounds 28 and 29
+
+Round 28 only swapped calls and needed no change. Round 29 left the
+children block reading the spread copy through non-null assertions in
+two places and choosing between the shared empty map and the copy after
+the fact. The role list and the frozen map are now built inside one
+branch for Steps with children; Steps without children keep the shared
+empty map and role list.
+
+Results were identical across the 981 cases and `pnpm check` passed
+(366 tests). In 10 paired rounds every scenario stayed within the
+identical control (construct-flat-10 -1.3% with 6/10 rounds faster,
+control -2.7% with 7/10). [Samples](experiments/valchecker-refactor-3.json).
+
 ## Next experiment
 
 The remaining per-field work is the bound leaf invocation (a fresh helper
