@@ -2016,6 +2016,28 @@ In 14 paired rounds construction ran faster in the lower quartile: flat
 nested-array and trim-min stayed with the control.
 [Records](experiments/valchecker-round-54-no-free-references.json).
 
+### Round 55: boundary summary only when a Pipeline is nested
+
+Status: retained. Every fluent call configures a whole new Pipeline, so
+`v.string().trim().minLength(3)` configures three, and each summarized its
+input boundary and read its last Step's evidence. Both only feed the
+Definition of the Pipeline nested as a Step. `configurePipeline` now reads
+them from the frozen Step Definitions inside `asStep`. Intermediate
+Pipelines that are never nested skip the work; a Pipeline nested more than
+once reads them again, which gives the same values because the
+Definitions are frozen.
+
+Existing tests cover both inputs: reading the first Step's evidence fails
+four tests, and summarizing without the first Step fails seven. All 382
+tests pass, and the 981 recorded differential cases are identical.
+
+Trim/min construction ran 12.2% and 12.1% faster in the lower quartile in
+two paired runs (14/14 and 11/12; main copy -1.5% and -0.4%). Nested
+array construction ran 0.9% and 6.1% faster (9/14 and 11/12; main copy
+-0.2% and -4.1%). Flat construction, whose fields are all nested, stayed
+with the control (+3.0%; main copy +2.6%).
+[Records](experiments/valchecker-round-55-lazy-boundary.json).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -2136,6 +2158,8 @@ nested-array and trim-min stayed with the control.
   about 17% and nested-array about 5% to 8% faster.
 - **54. Skip reference lookups before any unresolved reference.** Retain:
   construction about 4% to 9% faster.
+- **55. Boundary summary only when a Pipeline is nested.** Retain:
+  trim/min construction about 12% faster.
 
 ## Refactor passes
 
