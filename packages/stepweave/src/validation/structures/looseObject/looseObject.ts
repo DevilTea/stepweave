@@ -1,9 +1,8 @@
 import type { ObjectContract, ObjectShape, ShapeOutput } from '../object-fields'
 import { reuseInternalChildHandles } from '../../../internal/core'
-import { ownKeysOfCopy } from '../../../internal/own-keys'
 import { requirePolicy } from '../../../internal/visit'
 import { defineValidationStepFactory } from '../../../validation-authoring'
-import { createFieldHandleList, isObjectValue, normalizeObjectShape, validateDeclaredFields, writeObjectField } from '../object-fields'
+import { isObjectValue, prepareObjectShape, validateDeclaredFields, writeObjectField } from '../object-fields'
 
 type LooseOutput<S extends ObjectShape> = ShapeOutput<S> & Record<PropertyKey, unknown>
 interface LooseObjectContract extends ObjectContract {
@@ -16,10 +15,8 @@ const looseObjectFactory = /* @__PURE__ */ defineValidationStepFactory('looseObj
 	.implement(({ step }) => <const A extends LooseObjectContract['params']>(...args: A) => {
 		const [shape, policy = 'fail-fast'] = args
 		requirePolicy(policy)
-		const snapshot = normalizeObjectShape<A[0]>(shape)
-		const keys = ownKeysOfCopy(snapshot)
+		const { snapshot, keys, handles } = prepareObjectShape<A[0]>(shape)
 		const known = new Set(keys)
-		const handles = createFieldHandleList(keys)
 		return step<A>({ children: snapshot, execute: ({ value, success, fail, failWith, children }) => {
 			if (!isObjectValue(value))
 				return fail('notObject', { value })

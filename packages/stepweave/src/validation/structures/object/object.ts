@@ -6,11 +6,10 @@ import type { FieldHandle, ObjectContract, ObjectFailures, ShapeOutput } from '.
 import { failure, success } from '../../../index'
 import { reuseInternalChildHandles } from '../../../internal/core'
 import { registerLowering } from '../../../internal/lowering'
-import { ownKeysOfCopy } from '../../../internal/own-keys'
 import { requirePolicy } from '../../../internal/visit'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 import { projectedFailure } from '../../lowering'
-import { createFieldHandleList, isObjectValue, normalizeObjectShape, validateDeclaredFields } from '../object-fields'
+import { isObjectValue, prepareObjectShape, validateDeclaredFields } from '../object-fields'
 
 type OwnCause = Own<ObjectFailures>
 type RejectArgs = [code: 'notObject', payload: ObjectFailures['notObject']] | [code: 'missingKey', payload: ObjectFailures['missingKey']]
@@ -38,9 +37,7 @@ const objectFactory = /* @__PURE__ */ defineValidationStepFactory('object', { mo
 	.implement(({ step }) => <const A extends ObjectContract['params']>(...args: A) => {
 		const [shape, policy = 'fail-fast'] = args
 		requirePolicy(policy)
-		const snapshot = normalizeObjectShape<A[0]>(shape)
-		const keys = ownKeysOfCopy(snapshot)
-		const handles = createFieldHandleList(keys)
+		const { snapshot, keys, handles } = prepareObjectShape<A[0]>(shape)
 		const configured = step<A>({ children: snapshot, execute: ({ value, success, fail, failWith, children }) => evaluate(value, keys, handles(children), policy, success, fail, failWith) })
 		return registerLowering(configured, (context) => {
 			type C = Cause<A[0][keyof A[0]]>

@@ -2014,6 +2014,25 @@ assertion is kept as it was. The primitive test now also checks
 Removing one binding (`uuid`) still fails the merged test. No runtime
 code changed; 375 tests and `pnpm check` passed.
 
+### Pass 7: after Rounds 43 to 46
+
+Rounds 44 to 46 left `object`, `strictObject` and `looseObject` each
+repeating the same three configuration lines: normalize the shape, list
+its keys with `ownKeysOfCopy` and create the field handle list. They now
+call one `prepareObjectShape` in `object-fields.ts`, and
+`normalizeObjectShape` is private to that file. `strictObject` still
+freezes its key list in place, because it publishes it as `expectedKeys`.
+
+A first version froze the key list for all three steps. The built field
+loop was unchanged, yet the flat object read 11.1% slower in all 10
+paired rounds: a frozen array has a different elements kind. The final
+version leaves the list unfrozen for `object` and `looseObject`, as
+before, and two paired runs read the flat object at +3.4% and -2.7%,
+within the control. All 379 tests pass, the 981 recorded, 240 strict and
+240 loose differential cases are identical, and the built execution code
+of the three steps is unchanged.
+[Records](experiments/valchecker-pass-7-object-shape.json).
+
 ## Next experiment
 
 The remaining per-field work is the bound leaf invocation (a fresh helper
