@@ -6,7 +6,7 @@ import type { Cause, ChildStep, ValidationChild } from '../../shared'
 import { failure, success } from '../../../index'
 import { reuseInternalChildHandles } from '../../../internal/core'
 import { registerLowering } from '../../../internal/lowering'
-import { requirePolicy, visitIndexed } from '../../../internal/visit'
+import { requirePolicy } from '../../../internal/visit'
 import { defineValidationStepFactory, joinIssueGroups, prependPath } from '../../../validation-authoring'
 import { projectedFailure } from '../../lowering'
 import { normalizeValidationChild } from '../../shared'
@@ -35,15 +35,27 @@ function evaluate<O, E, S, F1, F2>(
 ): S | F1 | F2 {
 	if (!Array.isArray(value))
 		return reject('notArray', { value })
+	// The same traversal as visitIndexed (length read once, each index read
+	// once, the first issue group returned under fail-fast), inlined so a
+	// passing item needs no visitor Result (Round 59).
+	const length = value.length
 	const out: O[] = []
-	const r = visitIndexed(value.length, (index) => {
+	let groups: [Issues<E>, ...Issues<E>[]] | undefined
+	for (let index = 0; index < length; index++) {
 		const result = child(value[index])
-		if (!result.ok)
-			return failure(prependPath(index, result.error))
-		out.push(result.value)
-		return { ok: true, value: undefined } as const
-	}, policy)
-	return r.ok ? accept(out) : rejectWith(joinIssueGroups(r.error))
+		if (result.ok) {
+			out.push(result.value)
+			continue
+		}
+		const group = prependPath(index, result.error)
+		if (policy === 'fail-fast')
+			return rejectWith(joinIssueGroups([group]))
+		if (groups)
+			groups.push(group)
+		else
+			groups = [group]
+	}
+	return groups ? rejectWith(joinIssueGroups(groups)) : accept(out)
 }
 const arrayFactory = /* @__PURE__ */ defineValidationStepFactory('array', { mode: 'sync' })
 	.description('Array')
