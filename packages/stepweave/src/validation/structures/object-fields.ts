@@ -1,4 +1,4 @@
-import type { ArgumentsDependent, Output, Result, Step } from '../../index'
+import type { ArgumentsDependent, Failure, Output, Result, Step } from '../../index'
 import type { Policy } from '../../internal/visit'
 import type { Issues, ValidationContract } from '../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../shared'
@@ -79,7 +79,9 @@ export function validateDeclaredFields<C>(
 	value: object,
 	keys: readonly (string | symbol)[],
 	handles: readonly FieldHandle<C>[],
-	missing: (key: PropertyKey) => Issues<C>,
+	// The Step's own fail helper, passed as is so that no reporter closure is
+	// allocated per call (Round 65); it is called only for a missing key.
+	reject: (code: 'missingKey', payload: { key: PropertyKey }) => Failure<Issues<C>>,
 	policy: Policy,
 ): Result<Record<PropertyKey, unknown>, Issues<C>> {
 	// Copy own slots lazily before any writes. Even __proto__ and numeric
@@ -90,7 +92,7 @@ export function validateDeclaredFields<C>(
 		const key = keys[index]!
 		let group: Issues<C>
 		if (!Object.hasOwn(value, key)) {
-			group = prependPath(key, missing(key))
+			group = prependPath(key, reject('missingKey', { key }).error)
 		}
 		else {
 			const result = handles[index]!((value as Record<PropertyKey, unknown>)[key])
