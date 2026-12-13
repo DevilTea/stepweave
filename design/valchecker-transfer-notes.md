@@ -2061,6 +2061,26 @@ main copy -1.5% and -0.6%). Trim/min construction, which has no
 children, stayed with the control (-0.5%; main copy -2.2%).
 [Records](experiments/valchecker-round-56-one-child-pass.json).
 
+### Round 57: a list of the Steps one factory call configured
+
+Status: retained. Every call of a configured operation, such as
+`v.string()` or `minLength(3)`, opened a frame with a new WeakSet so it
+could check that the factory returned a Step it configured during that
+call. The frame is dropped when the call returns, so a plain list holds
+those Steps no longer than the WeakSet did. The frame now keeps an array,
+and the check looks the result up in it.
+
+Existing tests cover the check: accepting any result fails two tests, and
+accepting any result once some Step was configured fails the same two.
+All 382 tests pass, and the 981 recorded differential cases and the 240
+strict and 240 loose object cases are identical.
+
+Trim/min construction ran 2.5% and 7.9% faster in the lower quartile in
+two paired runs (10/14 and 15/20; main copy +3.2% and +4.1%, 5/14 and
+8/20). Flat construction (-0.1%; main copy +0.2%) and nested array
+construction (-1.1% and -2.2%; main copy +0.7% and -0.6%) stayed with the
+control. [Records](experiments/valchecker-round-57-frame-list.json).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -2185,6 +2205,8 @@ children, stayed with the control (-0.5%; main copy -2.2%).
   trim/min construction about 12% faster.
 - **56. One pass over a Step's children.** Retain: flat and nested
   construction about 1 to 11% faster.
+- **57. A list of the Steps one factory call configured.** Retain:
+  trim/min construction about 3 to 8% faster.
 
 ## Refactor passes
 
