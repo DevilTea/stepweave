@@ -2116,6 +2116,19 @@ two paired runs (10/14 and 11/16; main copy +1.9% and -1.9%). Its failure
 path ran 4.8% and 3.2% faster (13/14 and 11/16; main copy +0.3% and
 -0.0%). [Records](experiments/valchecker-round-59-array-loop.json).
 
+### Round 60: return the Result the field check minted
+
+Status: rejected. `validateDeclaredFields` returns `success(out)`, and
+`object`, `looseObject` and `strictObject` then accepted `out` with
+`success` again, so each passing object made two Results. A helper
+returned the first Result when the Step accepted with the same core
+helper, which every built-in kernel does. All 382 tests passed and the
+recorded cases were identical, but execution stayed with the control:
+flat +5.5%, nested array -0.3%, strict rtb +0.2% and loose -1.7% in the
+lower quartile (6/12, 8/12, 6/12 and 8/12; main copy +4.8%, +2.9%, -0.6%
+and -3.5%). [Records](experiments/valchecker-round-60-reuse-field-result.json),
+[patch](experiments/valchecker-round-60-candidate.patch.txt).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -2246,6 +2259,8 @@ path ran 4.8% and 3.2% faster (13/14 and 11/16; main copy +0.3% and
   construction within the control.
 - **59. Array items in their own loop.** Retain: nested array execution
   about 3 to 5% faster, success and failure.
+- **60. Return the Result the field check minted.** Reject: execution
+  within the control.
 
 ## Refactor passes
 
@@ -2389,6 +2404,28 @@ after Round 53; a paired run of the two builds put nested-array 1.5% and
 the strict rtb object within the control, so that cell settled in its
 slower state. The measured artifact SHA-256 is
 `8d3f2968dc865d02b5922d159346c8ca35337de484aad748ae561f325ad575b0`.
+
+### Pass 10: after Rounds 56 to 60
+
+Round 56 left the frozen `children` entries built under a non-null
+assertion on the list it collects. The list exists exactly when the Step
+has a child source, and the array is still fresh when it has none, so the
+Definition now freezes `childEntries ?? []`. Round 57 changed a field type
+and three calls, Round 59 replaced one function body, and each carries its
+own comment; Rounds 58 and 60 left no code.
+
+The 981 recorded differential cases, the 240 strict and 240 loose object
+cases and the 144 array cases are identical, and the full local check
+passes.
+
+The six-adapter suite verified all 180 cells twice
+([run 1](experiments/valchecker-pass-10-validator-suite.json),
+[run 2](experiments/valchecker-pass-10-validator-suite-run-2.json)). The
+host ran slower than for pass 9 across every adapter, and the two runs
+moved single cells by up to half for every adapter (valchecker strict rtb
+540 and 821 ns), so the paired runs above remain the measure of each
+round. The measured artifact SHA-256 is
+`3b181648f953ee7453550c10c3831b476038bcb71d93e49bdfab78d9b6b0e7e8`.
 
 ## Next experiment
 
