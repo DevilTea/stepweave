@@ -1,0 +1,20 @@
+// Usage: node irconstruct.mjs <distDir> <scenario: trim|flat|nested> <iterations>
+import { pathToFileURL } from 'node:url'
+import { join } from 'node:path'
+const [dist, scenario, n] = process.argv.slice(2)
+const imp = f => import(pathToFileURL(join(dist, f)).href)
+const { createBuilder } = await imp('index.mjs')
+const { string, array, object, minLength } = await imp('validation.mjs')
+const { trim } = await imp('steps.mjs')
+const b = createBuilder({ string, array, object, minLength, trim })
+const keys = Array.from({ length: 10 }, (_, i) => `f${i}`)
+const trimMin = () => b.string().trim().minLength(3)
+const make = {
+	trim: trimMin,
+	flat: () => b.object(Object.fromEntries(keys.map(k => [k, b.string()])), 'collect-all'),
+	nested: () => b.object({ name: trimMin(), items: b.array(b.object({ id: b.string(), label: trimMin() }), 'collect-all') }, 'collect-all'),
+}[scenario]
+let sink
+for (let i = 0; i < 300; i++) sink = make()
+for (let i = 0, m = Number(n); i < m; i++) sink = make()
+globalThis.sink = sink
