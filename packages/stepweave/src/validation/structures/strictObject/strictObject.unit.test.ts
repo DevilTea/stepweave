@@ -52,3 +52,25 @@ it('uses own-key snapshots, canonical numeric keys and safe declared keys', () =
 	assert.equal(schema.run(success({ 2: 'two', ['__proto__']: 'safe' })).ok, false)
 	assert.deepEqual(schema.run(success({ ...r.value, later: 'bad' })), failure([{ path: [], cause: { code: 'unexpectedKeys', payload: { keys: ['later'], expectedKeys: ['2', '__proto__', sym] } } }]))
 })
+it('takes one own-key snapshot through a Proxy, including symbols and non-enumerable keys', () => {
+	const sym = Symbol('extra')
+	const target = Object.defineProperties({ name: 'Ada' }, { hidden: { value: 2 }, [sym]: { value: 3 } })
+	let ownKeysCalls = 0
+	const proxy = new Proxy(target, {
+		ownKeys(t) {
+			ownKeysCalls++
+			return Reflect.ownKeys(t)
+		},
+	})
+	const r = v.strictObject({ name: v.string() }, 'collect-all')
+		.execute(proxy)
+	assert.equal(ownKeysCalls, 1)
+	assert.deepEqual(r, failure([{ path: [], cause: { code: 'unexpectedKeys', payload: { keys: ['hidden', sym], expectedKeys: ['name'] } } }]))
+	ownKeysCalls = 0
+	assert.deepEqual(v.strictObject({ name: v.string() })
+		.execute(new Proxy({ name: 'Ada' }, { ownKeys(t) {
+			ownKeysCalls++
+			return Reflect.ownKeys(t)
+		} })), success({ name: 'Ada' }))
+	assert.equal(ownKeysCalls, 1)
+})
