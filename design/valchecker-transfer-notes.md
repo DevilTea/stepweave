@@ -2143,6 +2143,22 @@ within the control. All 379 tests pass, the 981 recorded, 240 strict and
 of the three steps is unchanged.
 [Records](experiments/valchecker-pass-7-object-shape.json).
 
+### Pass 8: after Rounds 47 to 50
+
+No code change was needed. Round 47 left one private `useDefinition`
+helper whose two literals are the point of the round and carry a comment.
+Round 48 renamed the Round 46 helper to `listOwnKeys` and rewrote its
+comment to name the one caller value it may read, so no stale reference
+to package-made copies remains. Round 49 was rejected and left no code.
+Round 50 added a second fixed Definition literal next to Round 9's, under
+one comment that covers both. Repeating the shared fields through a helper
+would bring back the intermediate object the rounds removed.
+
+The [six-adapter suite](experiments/valchecker-round-50-validator-suite.json)
+was re-run on main after Round 50 and verified all 180 cells. The measured
+artifact SHA-256 is
+`35da408486b29748034ca821e40204c0744989877189cecabe65cbdc7441580b`.
+
 ## Next experiment
 
 The remaining per-field work is the bound leaf invocation (a fresh helper
