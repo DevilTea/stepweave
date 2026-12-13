@@ -1,0 +1,16 @@
+diff --git a/packages/stepweave/src/internal/core.ts b/packages/stepweave/src/internal/core.ts
+index 10f2086..1eef420 100644
+--- a/packages/stepweave/src/internal/core.ts
++++ b/packages/stepweave/src/internal/core.ts
+@@ -634,7 +634,10 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
+ 							const factory = make({ step })
+ 							const wrapped = (...params: unknown[]) => {
+ 								const previous = frame
+-								const current = { params: Object.freeze([...params]), owned: [] as object[] }
++								// The rest parameter is already a fresh array that nothing else
++								// holds, so it becomes the frozen params list without a copy
++								// (Round 67).
++								const current = { params: Object.freeze(params), owned: [] as object[] }
+ 								frame = current
+ 								try {
+ 									const result = factory(...params)
