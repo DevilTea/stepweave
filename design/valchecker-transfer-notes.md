@@ -2081,6 +2081,41 @@ two paired runs (10/14 and 15/20; main copy +3.2% and +4.1%, 5/14 and
 construction (-1.1% and -2.2%; main copy +0.7% and -0.6%) stayed with the
 control. [Records](experiments/valchecker-round-57-frame-list.json).
 
+### Round 58: register a fresh Definition without the lookup
+
+Status: rejected. `rememberRuntime` first looks up a runtime already
+registered for the Step's Definition. For a Definition that the caller
+froze in the same configuration (every configured Step and every nested
+Pipeline) that lookup always misses. A separate `rememberFreshRuntime`
+skipped it and read the Step's `definition` and `run` once. All 382
+tests passed and the recorded cases were identical, but construction
+stayed with the control in a paired run: flat -0.7%, nested array +0.5%
+and trim/min +2.8% in the lower quartile (8/14, 7/14 and 6/14; main copy
+-0.9%, -0.1% and +4.1%). [Records](experiments/valchecker-round-58-fresh-runtime.json),
+[patch](experiments/valchecker-round-58-candidate.patch.txt).
+
+### Round 59: array items in their own loop
+
+Status: retained. `array()` walked its items through `visitIndexed`,
+whose visitor returned a Result for every item, a fresh
+`{ ok: true, value: undefined }` for each passing one. The array now runs
+the same traversal itself: it reads the length once and each index once,
+returns the first issue group under fail-fast, and collects every group
+otherwise. A passing item now only pushes its value.
+
+Existing tests cover the loop: dropping the fail-fast return fails two
+tests, keeping only the first group under collect-all fails two, an
+off-by-one path fails fourteen, and not keeping item values fails
+twenty-four. All 382 tests pass, the 981 recorded differential cases and
+the 240 strict and 240 loose object cases are identical, and a new
+144-case array check (both policies, nested arrays and objects, holes,
+array-likes and non-arrays) is identical.
+
+Nested array execution ran 3.3% and 4.2% faster in the lower quartile in
+two paired runs (10/14 and 11/16; main copy +1.9% and -1.9%). Its failure
+path ran 4.8% and 3.2% faster (13/14 and 11/16; main copy +0.3% and
+-0.0%). [Records](experiments/valchecker-round-59-array-loop.json).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -2207,6 +2242,10 @@ control. [Records](experiments/valchecker-round-57-frame-list.json).
   construction about 1 to 11% faster.
 - **57. A list of the Steps one factory call configured.** Retain:
   trim/min construction about 3 to 8% faster.
+- **58. Register a fresh Definition without the lookup.** Reject:
+  construction within the control.
+- **59. Array items in their own loop.** Retain: nested array execution
+  about 3 to 5% faster, success and failure.
 
 ## Refactor passes
 

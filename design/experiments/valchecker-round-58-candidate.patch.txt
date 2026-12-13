@@ -1,0 +1,61 @@
+diff --git a/packages/stepweave/src/internal/core.ts b/packages/stepweave/src/internal/core.ts
+index c5a6440..5c369af 100644
+--- a/packages/stepweave/src/internal/core.ts
++++ b/packages/stepweave/src/internal/core.ts
+@@ -106,13 +106,20 @@ export function getOperationIdentity(value: Definition | ((...args: any[]) => un
+ type ImplementationSource = ((...args: never[]) => unknown) | Readonly<Record<string, (...args: never[]) => unknown>>
+ export function rememberRuntime<S extends RuntimeStep>(step: S, operation: symbol, direct?: DirectExecution, source?: ImplementationSource): S {
+ 	const prior = RuntimeSlot.get(step.definition)
+-	if (prior && (prior.run !== step.run || prior.operation !== operation || prior.direct !== direct))
++	if (!prior)
++		return rememberFreshRuntime(step, operation, direct, source)
++	if (prior.run !== step.run || prior.operation !== operation || prior.direct !== direct)
+ 		throw new TypeError('conflicting runtime')
+-	if (!prior) {
+-		initializeReferences(step.definition)
+-		RuntimeSlot.set(step.definition, Object.freeze(direct ? source ? { run: step.run, operation, direct, source } : { run: step.run, operation, direct } : source ? { run: step.run, operation, source } : { run: step.run, operation }))
+-	}
+-	else { requireConfigurableReference(step.definition) }
++	requireConfigurableReference(step.definition)
++	return Object.freeze(StepBrand.stamp(step))
++}
++// Registers a Step whose Definition the caller has just frozen with
++// freezeDefinition, so no runtime can be registered for it yet and the
++// lookup in rememberRuntime would always miss (Round 58).
++export function rememberFreshRuntime<S extends RuntimeStep>(step: S, operation: symbol, direct?: DirectExecution, source?: ImplementationSource): S {
++	const { definition, run } = step
++	initializeReferences(definition)
++	RuntimeSlot.set(definition, Object.freeze(direct ? source ? { run, operation, direct, source } : { run, operation, direct } : source ? { run, operation, source } : { run, operation }))
+ 	return Object.freeze(StepBrand.stamp(step))
+ }
+ export function requireOwnedStep(step: RuntimeStep): void {
+@@ -620,7 +627,7 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
+ 													})
+ 												}
+ 								const base = { mode, channel, retainFailure: keep, definition, run: leaf || multiProject ? run : (r: Result<unknown, unknown>, context?: ExecutionContext) => run(r, context) }
+-								const configured = rememberRuntime(caseMeta
++								const configured = rememberFreshRuntime(caseMeta
+ 									? { ...base, asUnion: () => rememberRuntime(base, operationIdentity), case: (name: string) => {
+ 											if (!Object.hasOwn(caseCodes, name))
+ 												throw new TypeError('unknown case')
+diff --git a/packages/stepweave/src/internal/pipeline.ts b/packages/stepweave/src/internal/pipeline.ts
+index 305beb0..2a4a51b 100644
+--- a/packages/stepweave/src/internal/pipeline.ts
++++ b/packages/stepweave/src/internal/pipeline.ts
+@@ -1,6 +1,6 @@
+ import type { AcceptedArgs, AdvanceBoundary, AdvanceFact, AdvanceOutput, AdvanceState, AppendBoundary, ArgMeta, ArgumentsDependent, At, AtArgs, AutoMeta, BoundaryOf, CaseStep, Channel, ComposedEvidence, Configured, Definition, Dependent, DependentStep, EmptyBoundary, EvidenceCarrier, EvidenceOf, FactOf, FactoryMeta, FinalError, FluentMeta, inputBoundary, InputOf, Mode, NextEvidence, PipelineDefinition, RawStep, RecoveryStep, Result, Spec, StartBoundary, Step, stepEvidence, TerminalOf } from './core'
+ import type { ExecutionContext } from './references'
+-import { factoryMode, freezeDefinition, getDirectRuntime, getOperationIdentity, getRuntime, isOwnedPipeline, rememberPipeline, rememberRuntime, requireOwnedStep, success, verifyResult } from './core'
++import { factoryMode, freezeDefinition, getDirectRuntime, getOperationIdentity, getRuntime, isOwnedPipeline, rememberFreshRuntime, rememberPipeline, requireOwnedStep, success, verifyResult } from './core'
+ import * as helpers from './inline'
+ import { checkExecutionReference, initializeReferences } from './references'
+ 
+@@ -169,7 +169,7 @@ function configurePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]) {
+ 	const runs = Object.freeze(runtimes)
+ 	const execute = createPipelineExecutor(mode, definition, runs, mode === 'sync' && definition.steps.length > 0 ? getDirectRuntime(definition.steps[0]!) : undefined)
+ 	let reference: symbol | null | undefined = null
+-	const asStep = () => rememberRuntime({ mode, channel: 'success', definition: useDefinition(mode, definition), run: (r: Result<unknown, unknown>, context?: ExecutionContext) => {
++	const asStep = () => rememberFreshRuntime({ mode, channel: 'success', definition: useDefinition(mode, definition), run: (r: Result<unknown, unknown>, context?: ExecutionContext) => {
+ 		if (reference !== undefined)
+ 			reference = checkExecutionReference(definition, reference, context)
+ 		return mode === 'async' ? (async () => r.ok ? await execute(r.value, context) : r)() : r.ok ? execute(r.value, context) : r
