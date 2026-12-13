@@ -1,0 +1,24 @@
+{
+	"note": "Instruction counts per strictObject execution on the shared typescript-runtime-type-benchmarks object (cachegrind Ir, (Ir at 30000 calls - Ir at 10000 calls) / 20000). Node 24.20.0, collect-all policy. Harness: valchecker-round-33-instruction-count.mjs.txt.",
+	"round34": {
+		"change": "scan Reflect.ownKeys(value) with a loop and collect extras, instead of filter()",
+		"decision": "rejected",
+		"base": "main bb2a895 (Round 33)",
+		"perCall": {
+			"strict": { "main": 20072, "change": 20089 },
+			"strict-extra": { "main": 22713, "change": 22632 },
+			"loose-control": { "main": 11925, "change": 11978 }
+		}
+	},
+	"round35": {
+		"change": "Object.getOwnPropertyNames(value) followed by Object.getOwnPropertySymbols(value) instead of Reflect.ownKeys(value)",
+		"decision": "rejected: a Proxy's ownKeys trap runs twice instead of once (new unit test fails on the change)",
+		"base": "main bb2a895 (Round 33)",
+		"rawIr": {
+			"main": { "10000": 520448516, "30000": 924772662 },
+			"change": { "10000": 472056030, "30000": 798771593 }
+		},
+		"perCall": { "strict": { "main": 20216, "change": 16336, "delta": "-19.2%" } },
+		"microbenchmarkNsPerCall7Keys": { "Reflect.ownKeys": 241.2, "Reflect.ownKeys+filter": 264.8, "Object.keys": 17.7, "getOwnPropertyNames+getOwnPropertySymbols": 46.9 }
+	}
+}

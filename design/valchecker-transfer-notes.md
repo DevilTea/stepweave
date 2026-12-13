@@ -1466,6 +1466,35 @@ The [six-adapter suite](experiments/valchecker-round-33-validator-suite.json)
 verified all 180 cells. The measured artifact SHA-256 is
 `b77f66bcb459ee0a795457120ea8f7394c2e347a5112091d12b634c3043a712a`.
 
+### Round 34: scan strict extras without a filtered copy
+
+Status: rejected; the code was reverted. The strict kernel collects
+undeclared keys with `Reflect.ownKeys(value).filter(...)`. A loop that
+pushes only undeclared keys avoids the filtered copy. It kept the 240
+strict differential cases, the 981 recorded cases and all tests
+identical, but instruction counts per call did not move (strict 20,072
+to 20,089, strict with an extra key 22,713 to 22,632, loose object
+control 11,925 to 11,978). The copy is not where the time goes.
+
+### Round 35: own-key enumeration for strictObject
+
+Status: rejected; a test now records the semantic reason. Profiling the
+strict call puts about 28% of execution on `Reflect.ownKeys(value)`. On
+a 7-key object it takes about 241 ns, while `Object.getOwnPropertyNames`
+followed by `Object.getOwnPropertySymbols` takes about 47 ns and returns
+the same keys in the same order for ordinary objects. The change cut
+instructions per strict call by 19.2% (20,216 to 16,336).
+
+It is not equivalent for a Proxy: the two calls run the `ownKeys` trap
+twice, and an unstable trap could yield a key list that no single
+snapshot produced. Valchecker's strictObject uses `Object.keys` plus
+enumerable own symbols, which also skips non-enumerable keys; stepweave
+rejects every undeclared own key. No portable check tells a Proxy apart
+without running a trap, so the faster form cannot be limited to ordinary
+objects. A new unit test asserts that strictObject runs the `ownKeys`
+trap once and still reports non-enumerable and symbol keys; the change
+fails it. [Records](experiments/valchecker-round-34-35-strict-keys.json).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1542,6 +1571,10 @@ verified all 180 cells. The measured artifact SHA-256 is
   12% fewer instructions per flat construction, 1% to 3% for the others.
 - **33. strictObject reuses child handles.** Retain: about 40% fewer
   instructions per strict call; strict-failure about 27% faster.
+- **34. Strict extras without a filtered copy.** Reject: no change in
+  instructions per call.
+- **35. Own-key enumeration for strictObject.** Reject: 19% fewer
+  instructions, but a Proxy's `ownKeys` trap would run twice.
 
 ## Refactor passes
 
@@ -1597,6 +1630,16 @@ Results were identical across the 981 cases and `pnpm check` passed
 (366 tests). In 10 paired rounds every scenario stayed within the
 identical control (construct-flat-10 -1.3% with 6/10 rounds faster,
 control -2.7% with 7/10). [Samples](experiments/valchecker-refactor-3.json).
+
+### Pass 4: after Rounds 30 to 33
+
+Rounds 30, 32 and 33 needed no change: each left one loop, one helper or
+one registration with its comment. Round 31 turned the `use` method into
+a destructured method definition so that it keeps the name `use` and no
+`prototype` property, which a test checks but the code did not explain.
+It now has a comment. No executable code changed, so no paired
+measurement was needed; tests, the 981-case comparison and `pnpm check`
+were run as usual.
 
 ## Next experiment
 
