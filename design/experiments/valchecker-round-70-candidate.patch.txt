@@ -1,0 +1,49 @@
+diff --git a/packages/stepweave/src/internal/core.ts b/packages/stepweave/src/internal/core.ts
+index 76d1cdc..793e47c 100644
+--- a/packages/stepweave/src/internal/core.ts
++++ b/packages/stepweave/src/internal/core.ts
+@@ -170,6 +170,17 @@ export function requireDeclaredCode(codes: readonly string[], error: any): void
+ 	}
+ 	throw new TypeError('undeclared own failure')
+ }
++// The helpers bound once for trusted kernels take their arguments by
++// position and count them, as declaredError does with a rest list, so a
++// failure no longer allocates that list (Round 70). Only built-in kernels
++// see these helpers; custom callbacks keep the rest-parameter form.
++function boundFail(codes: readonly string[], project: (error: unknown) => unknown): (code: string, payload?: unknown) => Failure<unknown> {
++	return function fail(code: string, payload?: unknown) {
++		const error = arguments.length === 1 ? { code } : { code, payload }
++		requireDeclaredCode(codes, error)
++		return failure(project(error))
++	}
++}
+ function declaredError(codes: readonly string[], args: [string, unknown?]) {
+ 	const error = args.length === 1 ? { code: args[0] } : { code: args[0], payload: args[1] }
+ 	requireDeclaredCode(codes, error)
+@@ -250,7 +261,7 @@ export function bindInternalLeafHelpers<F extends (...params: never[]) => unknow
+ // context is shared.
+ function createBoundOwnLeafExecutor(definition: Definition, codes: readonly string[], execute: (ctx: any) => any): BoundLeafExecutor {
+ 	let reference: symbol | null | undefined = null
+-	const fail = (...args: [string, unknown?]) => failure(declaredError(codes, args))
++	const fail = boundFail(codes, error => error)
+ 	const direct: DirectExecution = (value, context) => {
+ 		if (reference !== undefined)
+ 			reference = checkExecutionReference(definition, reference, context)
+@@ -273,7 +284,7 @@ function createBoundOwnLeafExecutor(definition: Definition, codes: readonly stri
+ 
+ function createBoundProjectLeafExecutor(definition: Definition, codes: readonly string[], execute: (ctx: any) => any, projectOwn: (error: unknown) => unknown): BoundLeafExecutor {
+ 	let reference: symbol | null | undefined = null
+-	const fail = (...args: [string, unknown?]) => failure(projectOwn(declaredError(codes, args)))
++	const fail = boundFail(codes, projectOwn)
+ 	const direct: DirectExecution = (value, context) => {
+ 		if (reference !== undefined)
+ 			reference = checkExecutionReference(definition, reference, context)
+@@ -316,7 +327,7 @@ function createSyncProjectChildrenExecutor(definition: Definition, codes: readon
+ 		// success, fail or failWith, so their helpers can be bound once, as for
+ 		// bound leaves. Custom kernels keep per-call failure provenance below.
+ 		const failWith = (error: unknown) => failure(error)
+-		const fail = (...args: [string, unknown?]) => failure(projectOwn(declaredError(codes, args)))
++		const fail = boundFail(codes, projectOwn)
+ 		return (r, context) => {
+ 			if (reference !== undefined)
+ 				reference = checkExecutionReference(definition, reference, context)

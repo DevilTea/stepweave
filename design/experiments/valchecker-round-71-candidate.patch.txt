@@ -1,0 +1,36 @@
+diff --git a/packages/stepweave/src/validation/structures/strictObject/strictObject.ts b/packages/stepweave/src/validation/structures/strictObject/strictObject.ts
+index 7a930ec..b46789f 100644
+--- a/packages/stepweave/src/validation/structures/strictObject/strictObject.ts
++++ b/packages/stepweave/src/validation/structures/strictObject/strictObject.ts
+@@ -12,6 +12,21 @@ interface StrictObjectContract extends ObjectContract {
+ 	failures: StrictObjectFailures
+ }
+ 
++const noExtras: readonly (string | symbol)[] = Object.freeze([])
++// Own keys that match the declared keys one for one, in order, leave
++// nothing undeclared, so the usual input needs no set lookup per key; any
++// other listing is filtered as before (Round 71).
++function listUndeclared(own: (string | symbol)[], keys: readonly (string | symbol)[], known: ReadonlySet<PropertyKey>): readonly (string | symbol)[] {
++	if (own.length === keys.length) {
++		let index = 0
++		while (index < own.length && own[index] === keys[index])
++			index++
++		if (index === own.length)
++			return noExtras
++	}
++	return own.filter(key => !known.has(key))
++}
++
+ const strictObjectFactory = /* @__PURE__ */ defineValidationStepFactory('strictObject', { mode: 'sync' })
+ 	.description('Validate declared own properties and reject undeclared own keys.')
+ 	.contract<StrictObjectContract>()
+@@ -28,8 +43,7 @@ const strictObjectFactory = /* @__PURE__ */ defineValidationStepFactory('strictO
+ 				return fail('notObject', { value })
+ 			// A Proxy input sees its ownKeys trap run twice here, once for names and
+ 			// once for symbols; the owner accepted that for the faster listing.
+-			const extras = listOwnKeys(value)
+-				.filter(key => !known.has(key))
++			const extras = listUndeclared(listOwnKeys(value), keys, known)
+ 			const unexpected = extras.length ? fail('unexpectedKeys', { keys: Object.freeze(extras), expectedKeys: keys }) : undefined
+ 			if (unexpected && policy === 'fail-fast')
+ 				return unexpected

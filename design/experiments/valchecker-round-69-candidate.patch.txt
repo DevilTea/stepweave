@@ -1,0 +1,31 @@
+diff --git a/packages/stepweave/src/internal/core.ts b/packages/stepweave/src/internal/core.ts
+index 10f2086..008a9a2 100644
+--- a/packages/stepweave/src/internal/core.ts
++++ b/packages/stepweave/src/internal/core.ts
+@@ -288,12 +288,15 @@ export function reuseInternalChildHandles<F extends (...params: never[]) => unkn
+ 	return reusableChildOperations.add(factory)
+ }
+ 
+-function makeProjectChildHandles(roles: readonly PropertyKey[], kids: Readonly<Record<PropertyKey, RuntimeStep>>, directs: readonly (DirectExecution | undefined)[], context?: ExecutionContext) {
++// The context-free record of a reused kernel holds each direct runtime
++// itself: its handles stay internal, and a missing context reads as
++// undefined either way (Round 69).
++function makeProjectChildHandles(roles: readonly PropertyKey[], kids: Readonly<Record<PropertyKey, RuntimeStep>>, directs: readonly (DirectExecution | undefined)[], context?: ExecutionContext, contextFree = false) {
+ 	return Object.freeze(Object.fromEntries(roles.map((role, index) => {
+ 		const child = kids[role]!
+ 		const direct = directs[index]
+ 		return [role, direct
+-			? (value: unknown) => direct(value, context)
++			? contextFree ? direct : (value: unknown) => direct(value, context)
+ 			: (value: unknown) => verifyResult(child.run(success(value), context))]
+ 	})))
+ }
+@@ -316,7 +319,7 @@ function createSyncProjectChildrenExecutor(definition: Definition, codes: readon
+ 			// Only built-in kernels that keep child handles internal opt in.
+ 			// Recursive calls still get handles bound to the current context.
+ 			const children = context === undefined
+-				? contextFreeChildren ??= makeProjectChildHandles(roles, kids, directs)
++				? contextFreeChildren ??= makeProjectChildHandles(roles, kids, directs, undefined, true)
+ 				: makeProjectChildHandles(roles, kids, directs, context)
+ 			const result = execute({ success, fail, children, value: r.ok ? r.value : undefined, failWith })
+ 			// Record which helper minted the Result before the checked then

@@ -2275,6 +2275,53 @@ failure -7.3% in the lower quartile (10/10) against a main copy at -0.2%
 flat-10 failure +0.2% (6/10), all within the control.
 [Records](experiments/valchecker-round-68-code-check.json).
 
+### Round 69: direct child runtimes in the context-free record
+
+Status: rejected. A reused structural kernel (Array and the three Object
+steps) gets a frozen record of child handles; for a child with a direct
+runtime each handle is `(value) => direct(value, context)`. The record
+built for context-free calls is reused and stays internal, and every
+kernel calls a handle with one argument, so the candidate put the direct
+runtime itself in that record. Paired over ten rounds: flat-10 -4.3% in
+the lower quartile (7/10) against a main copy at -2.1% (7/10),
+nested-array -1.1% (4/10) against -10.5% (7/10), strict rtb +3.1% (4/10)
+against -2.0% (5/10), and the loose rtb object +11.2% slower (2/10)
+against +5.3% (4/10). The wrapper is likely what keeps each call site
+monomorphic enough to inline.
+[Records](experiments/valchecker-round-69-direct-handles.json),
+[patch](experiments/valchecker-round-69-candidate.patch.txt).
+
+### Round 70: bound failure helpers without a rest list
+
+Status: rejected. The `fail` helpers bound once for trusted kernels (bound
+leaves and reused structural kernels) took `(...args)` and passed the list
+to `declaredError`. The candidate took the code and payload by position
+and counted `arguments`, which keeps the `{ code }` and
+`{ code, payload }` shapes, the code check and the projection in the same
+order, and left the per-call helpers that custom callbacks see unchanged.
+Paired over ten rounds against main with Rounds 64 to 68, every failure
+stayed within the control: trim/min -1.0% (5/10) against +1.1%, flat-10
+-0.4% (6/10) against +8.2%, nested-array -3.8% (6/10) against +6.3%, and
+rtb +0.7% (6/10) against 0.0%.
+[Records](experiments/valchecker-round-70-fail-arity.json),
+[patch](experiments/valchecker-round-70-candidate.patch.txt).
+
+### Round 71: strict own keys matched in declared order
+
+Status: rejected. `strictObject` filters its own-key list through a set of
+declared keys. When the list has the declared length and matches the
+declared keys position by position, the keys are the same set (an own-key
+list has no duplicates), so the candidate returned no extras without the
+set lookups and filtered as before otherwise. The Proxy trap calls do not
+change. Paired over ten rounds: the default strict rtb object 0.0% in the
+lower quartile (5/10) against a main copy at +3.0% (1/10), the collect-all
+strict rtb object -0.7% (8/10) against -0.8% (5/10), strict failure 0.0%
+(3/10) against -3.6% (6/10), and the loose rtb control +1.7% against
++1.5%. Like Rounds 34 and 61, the extras listing is not where the strict
+time goes.
+[Records](experiments/valchecker-round-71-strict-order.json),
+[patch](experiments/valchecker-round-71-candidate.patch.txt).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -2424,6 +2471,12 @@ flat-10 failure +0.2% (6/10), all within the control.
   within the control.
 - **68. Declared codes checked in an index loop.** Retain: trim/min
   failure about 7% faster, other failures within the control.
+- **69. Direct child runtimes in the context-free record.** Reject: the
+  loose rtb object about 11% slower, the rest within the control.
+- **70. Bound failure helpers without a rest list.** Reject: failures
+  within the control.
+- **71. Strict own keys matched in declared order.** Reject: strict
+  objects within the control.
 
 ## Refactor passes
 
@@ -2618,6 +2671,19 @@ a longer construction harness before testing a construction factor. No weakening
 immutability or public metadata is authorized beyond the bound-leaf
 exception the owner approved in Round 62; custom Steps, structural Steps
 and asynchronous Pipelines keep their checks.
+
+The owner accepted a stop rule for this interpreter phase on
+2026-12-13. The rounds stop when every execution scenario of the
+six-adapter suite, success and failure, is within 1.2 times the faster of
+Valchecker and Valibot and construction is within 2 times Valchecker, or
+after two consecutive batches of about five rounds in which no retained
+round gains 5% or more on a suite scenario. Ideas that change observable
+behavior go to the owner first and do not count as rounds. After the stop,
+a compiled tier can be evaluated, which would first need the owner to
+change the issue 31 direction. Rounds 63 to 66 formed the first batch
+(Rounds 64 and 66 gained more than 5%), and Rounds 67 to 71 the second
+(Round 68 gained about 7% on trim/min failure), so neither batch counts
+toward the second condition.
 
 These rounds are experiments. Each recorded outcome should identify its
 source pointers, correctness checks, measured impact and adoption status.
