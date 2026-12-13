@@ -1,5 +1,6 @@
 import type { ObjectContract, ObjectFailures, ShapeOutput } from '../object-fields'
 import { reuseInternalChildHandles } from '../../../internal/core'
+import { listOwnKeys } from '../../../internal/own-keys'
 import { requirePolicy } from '../../../internal/visit'
 import { defineValidationStepFactory, joinIssueGroups } from '../../../validation-authoring'
 import { isObjectValue, prepareObjectShape, validateDeclaredFields } from '../object-fields'
@@ -25,7 +26,9 @@ const strictObjectFactory = /* @__PURE__ */ defineValidationStepFactory('strictO
 		return step<A>({ children: snapshot, execute: ({ value, success, fail, failWith, children }) => {
 			if (!isObjectValue(value))
 				return fail('notObject', { value })
-			const extras = Reflect.ownKeys(value)
+			// A Proxy input sees its ownKeys trap run twice here, once for names and
+			// once for symbols; the owner accepted that for the faster listing.
+			const extras = listOwnKeys(value)
 				.filter(key => !known.has(key))
 			const unexpected = extras.length ? fail('unexpectedKeys', { keys: Object.freeze(extras), expectedKeys: keys }) : undefined
 			if (unexpected && policy === 'fail-fast')

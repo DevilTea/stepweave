@@ -52,7 +52,7 @@ it('uses own-key snapshots, canonical numeric keys and safe declared keys', () =
 	assert.equal(schema.run(success({ 2: 'two', ['__proto__']: 'safe' })).ok, false)
 	assert.deepEqual(schema.run(success({ ...r.value, later: 'bad' })), failure([{ path: [], cause: { code: 'unexpectedKeys', payload: { keys: ['later'], expectedKeys: ['2', '__proto__', sym] } } }]))
 })
-it('takes one own-key snapshot through a Proxy, including symbols and non-enumerable keys', () => {
+it('lists own keys through a Proxy with two ownKeys trap calls, including symbols and non-enumerable keys', () => {
 	const sym = Symbol('extra')
 	const target = Object.defineProperties({ name: 'Ada' }, { hidden: { value: 2 }, [sym]: { value: 3 } })
 	let ownKeysCalls = 0
@@ -64,7 +64,8 @@ it('takes one own-key snapshot through a Proxy, including symbols and non-enumer
 	})
 	const r = v.strictObject({ name: v.string() }, 'collect-all')
 		.execute(proxy)
-	assert.equal(ownKeysCalls, 1)
+	// Names and symbols are listed separately (Round 48), so the trap runs twice.
+	assert.equal(ownKeysCalls, 2)
 	assert.deepEqual(r, failure([{ path: [], cause: { code: 'unexpectedKeys', payload: { keys: ['hidden', sym], expectedKeys: ['name'] } } }]))
 	ownKeysCalls = 0
 	assert.deepEqual(v.strictObject({ name: v.string() })
@@ -72,5 +73,13 @@ it('takes one own-key snapshot through a Proxy, including symbols and non-enumer
 			ownKeysCalls++
 			return Reflect.ownKeys(t)
 		} })), success({ name: 'Ada' }))
-	assert.equal(ownKeysCalls, 1)
+	assert.equal(ownKeysCalls, 2)
+})
+it('reports undeclared keys in own-key order: integer keys, strings, then symbols', () => {
+	const sym = Symbol('late')
+	const input = { b: 1, [sym]: 1, 10: 1, name: 'Ada', 2: 1, a: 1 }
+	assert.deepEqual(v.strictObject({ name: v.string() }, 'collect-all')
+		.execute(input), failure([{ path: [], cause: { code: 'unexpectedKeys', payload: { keys: ['2', '10', 'b', 'a', sym], expectedKeys: ['name'] } } }]))
+	assert.deepEqual(v.strictObject({ name: v.string() })
+		.execute({ name: 'Ada' }), success({ name: 'Ada' }))
 })
