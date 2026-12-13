@@ -20,7 +20,7 @@ const looseObjectFactory = /* @__PURE__ */ defineValidationStepFactory('looseObj
 		return step<A>({ children: snapshot, execute: ({ value, success, fail, failWith, children }) => {
 			if (!isObjectValue(value))
 				return fail('notObject', { value })
-			const r = validateDeclaredFields(value, keys, handles(children), key => fail('missingKey', { key }).error, policy)
+			const r = validateDeclaredFields(value, keys, handles(children), fail, policy)
 			if (!r.ok)
 				return failWith(r.error)
 			// Observe extras only on success, against the original receiver.

@@ -27,7 +27,7 @@ function evaluate<O, C, S, F extends Failure<Issues<C | OwnCause>>>(
 ): S | F {
 	if (!isObjectValue(value))
 		return reject('notObject', { value })
-	const r = validateDeclaredFields<C | OwnCause>(value, keys, handles, key => reject('missingKey', { key }).error, policy)
+	const r = validateDeclaredFields<C | OwnCause>(value, keys, handles, reject, policy)
 	return r.ok ? accept(r.value as O) : rejectWith(r.error)
 }
 const objectFactory = /* @__PURE__ */ defineValidationStepFactory('object', { mode: 'sync' })

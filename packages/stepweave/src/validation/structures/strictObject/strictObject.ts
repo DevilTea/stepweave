@@ -33,7 +33,7 @@ const strictObjectFactory = /* @__PURE__ */ defineValidationStepFactory('strictO
 			const unexpected = extras.length ? fail('unexpectedKeys', { keys: Object.freeze(extras), expectedKeys: keys }) : undefined
 			if (unexpected && policy === 'fail-fast')
 				return unexpected
-			const r = validateDeclaredFields(value, keys, handles(children), key => fail('missingKey', { key }).error, policy)
+			const r = validateDeclaredFields(value, keys, handles(children), fail, policy)
 			if (unexpected)
 				return r.ok ? unexpected : failWith(joinIssueGroups([unexpected.error, r.error]))
 			return r.ok ? success(r.value as ShapeOutput<A[0]>) : failWith(r.error)
