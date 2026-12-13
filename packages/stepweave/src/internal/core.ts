@@ -499,31 +499,35 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 								// and role list.
 								let roles: readonly PropertyKey[] = noRoles
 								let kids = noChildren
+								let childEntries: { readonly role: PropertyKey, readonly definition: Definition | PipelineDefinition }[] | undefined
 								if (childSource !== undefined && childSource !== null) {
 									const copy = { ...childSource }
 									roles = listOwnKeys(copy)
-									// The spread copy is private and every role is its own data property,
-									// so replacing Pipelines in place keeps keys and order (a `__proto__`
-									// role included) without a second object.
+									// One pass per role: the spread copy is private and every role is
+									// its own data property, so replacing a Pipeline in place keeps keys
+									// and order (a `__proto__` role included) without a second object.
+									// Each child is checked before the next is converted; a conversion
+									// has no observable effect, so the first failing role still throws
+									// the same error (Round 56).
+									childEntries = []
 									for (const role of roles) {
-										const kid = copy[role]
+										let kid = copy[role]
 										if (isOwnedPipeline(kid))
-											copy[role] = kid.asStep()
+											copy[role] = kid = kid.asStep()
+										requireOwnedStep(kid)
+										if (kid.channel !== 'success')
+											throw new TypeError('child must use success channel')
+										if (mode === 'sync' && kid.mode !== 'sync')
+											throw new TypeError('async child in sync parent')
+										childEntries.push(Object.freeze({ role, definition: kid.definition }))
 									}
 									kids = Object.freeze(copy) as Record<PropertyKey, Step<unknown, unknown, unknown, Mode>>
-								}
-								for (const k of roles) {
-									requireOwnedStep(kids[k]!)
-									if (kids[k]!.channel !== 'success')
-										throw new TypeError('child must use success channel')
-									if (mode === 'sync' && kids[k]!.mode !== 'sync')
-										throw new TypeError('async child in sync parent')
 								}
 								// Preserve the evidence getter/freeze order and optional key layout.
 								const hasEvidence = !caseMeta && channel === 'success' && arg.evidence !== undefined
 								const evidence = hasEvidence ? Object.freeze(arg.evidence) : undefined
 								// Public Definition children stay a fresh frozen array.
-								const children = roles.length === 0 ? Object.freeze([]) : Object.freeze(roles.map(role => Object.freeze({ role, definition: kids[role]!.definition })))
+								const children = Object.freeze(roles.length === 0 ? [] : childEntries!)
 								// Fixed-shape literals avoid conditional spread construction for plain
 								// and dependent-only Steps, the common cases. Optional metadata retains
 								// its existing own-key order.

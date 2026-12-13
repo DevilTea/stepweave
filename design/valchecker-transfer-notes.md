@@ -2038,6 +2038,29 @@ array construction ran 0.9% and 6.1% faster (9/14 and 11/12; main copy
 with the control (+3.0%; main copy +2.6%).
 [Records](experiments/valchecker-round-55-lazy-boundary.json).
 
+### Round 56: one pass over a Step's children
+
+Status: retained. A Step with children walked its roles three times: once
+to replace nested Pipelines with their Steps, once to check each child,
+and once more to build the frozen `children` entries of its Definition.
+It now does all three in one loop per role. Converting a Pipeline has no
+observable effect, so checking each child before converting the next
+throws the same error for the same first failing role; the evidence
+getter is still read only after every child passed.
+
+Existing tests cover the merged loop: dropping the channel check fails
+one test, listing the unconverted Pipeline's Definition fails one, and
+dropping the sync check fails three. All 382 tests pass, and the 981
+recorded differential cases and the 240 strict and 240 loose object cases
+are identical.
+
+Flat construction ran 1.1% and 6.1% faster in the lower quartile in two
+paired runs (11/14 and 13/14; main copy +1.4% and -0.0%, 2/14 and 10/14).
+Nested array construction ran 11.5% and 4.7% faster (9/14 and 13/14;
+main copy -1.5% and -0.6%). Trim/min construction, which has no
+children, stayed with the control (-0.5%; main copy -2.2%).
+[Records](experiments/valchecker-round-56-one-child-pass.json).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -2160,6 +2183,8 @@ with the control (+3.0%; main copy +2.6%).
   construction about 4% to 9% faster.
 - **55. Boundary summary only when a Pipeline is nested.** Retain:
   trim/min construction about 12% faster.
+- **56. One pass over a Step's children.** Retain: flat and nested
+  construction about 1 to 11% faster.
 
 ## Refactor passes
 
