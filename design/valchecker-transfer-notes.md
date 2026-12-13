@@ -1429,6 +1429,43 @@ The [six-adapter suite](experiments/valchecker-round-32-validator-suite.json)
 verified all 132 cells. The measured artifact SHA-256 is
 `dfc5d047f90dc219bdd71777cdd70b6d6a794095357c23a28198a3727b804344`.
 
+### Round 33: strictObject reuses child handles
+
+Status: retained; full local check and six-adapter verification passed.
+The shared typescript-runtime-type-benchmarks case showed strictObject
+about three times slower than object on the same data, while the other
+libraries slowed only slightly. The cause was that `object` is registered
+with `reuseInternalChildHandles` and `strictObject` was not, so every
+context-free strict call rebuilt a frozen map of child handles. The strict
+kernel meets the same conditions as object's: it keeps the handles
+internal and returns a Result minted by its own helpers. It is now
+registered the same way. Recursive calls still get handles bound to their
+context.
+
+All 367 tests pass and the 981 recorded cases are identical; they do not
+exercise strictObject, so a new differential check compares main and the
+change on 240 strict cases (both policies, nested strict, strict inside
+object and array, recursion, symbol, null-prototype and `__proto__`
+keys). All 240 are identical.
+
+Instruction counts per execution on the shared object (cachegrind, the
+difference between 30000 and 10000 calls divided by 20000):
+
+| Case | Main | Main copy | Change | vs main |
+|---|---:|---:|---:|---:|
+| strict, valid | 34,605 | 33,737 | 20,193 | -41.6% |
+| strict, extra key | 36,638 | 36,911 | 22,873 | -37.6% |
+| loose object (control) | 12,062 | 12,037 | 11,915 | -1.2% |
+
+Paired timing (12 rounds): strict-failure 28.1% faster than main and 26.8%
+faster than the main copy (12/12); flat-10 stayed within the control.
+[Records](experiments/valchecker-round-33-strict-handles.json),
+[instruction-count harness](experiments/valchecker-round-33-instruction-count.mjs.txt),
+[differential check](experiments/valchecker-round-33-strict-differential.mjs.txt).
+The [six-adapter suite](experiments/valchecker-round-33-validator-suite.json)
+verified all 180 cells. The measured artifact SHA-256 is
+`b77f66bcb459ee0a795457120ea8f7394c2e347a5112091d12b634c3043a712a`.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1503,6 +1540,8 @@ verified all 132 cells. The measured artifact SHA-256 is
   construction about 7%, flat and nested construction about 5% faster.
 - **32. Recursive references read children in place.** Retain: about
   12% fewer instructions per flat construction, 1% to 3% for the others.
+- **33. strictObject reuses child handles.** Retain: about 40% fewer
+  instructions per strict call; strict-failure about 27% faster.
 
 ## Refactor passes
 
