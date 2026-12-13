@@ -1,5 +1,6 @@
 import type { Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
+import { bindInternalLeafHelpers } from '../../../internal/core'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 
 interface StringifyFailure<V> {
@@ -11,7 +12,7 @@ interface StringifyJSONContract extends ValidationContract, Dependent {
 	output: string
 	failures: StringifyFailure<this['currentInput']>
 }
-export const stringifyJSON = /* @__PURE__ */ defineValidationStepFactory('stringifyJSON', { mode: 'sync' })
+const stringifyJSONFactory = /* @__PURE__ */ defineValidationStepFactory('stringifyJSON', { mode: 'sync' })
 	.description('Serialize a value with native JSON.stringify semantics.')
 	.contract<StringifyJSONContract>()
 	.failureDocs({ unserializable: { description: 'JSON.stringify returned undefined' }, serializationFailed: { description: 'JSON.stringify threw an error' } })
@@ -27,3 +28,4 @@ export const stringifyJSON = /* @__PURE__ */ defineValidationStepFactory('string
 		return text === undefined ? fail('unserializable', { value }) : success(text)
 	}))
 	.build()
+export const stringifyJSON = /* @__PURE__ */ bindInternalLeafHelpers(stringifyJSONFactory)

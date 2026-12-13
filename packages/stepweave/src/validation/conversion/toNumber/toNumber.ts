@@ -1,5 +1,6 @@
 import type { Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
+import { bindInternalLeafHelpers } from '../../../internal/core'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 
 interface ConversionFailure<V> { conversionFailed: { value: V, error: unknown } }
@@ -8,7 +9,7 @@ interface Contract extends ValidationContract, Dependent {
 	output: number
 	failures: ConversionFailure<this['currentInput']>
 }
-export const toNumber = /* @__PURE__ */ defineValidationStepFactory('toNumber', { mode: 'sync' })
+const toNumberFactory = /* @__PURE__ */ defineValidationStepFactory('toNumber', { mode: 'sync' })
 	.description('Convert with native Number semantics.')
 	.contract<Contract>()
 	.failureDocs({ conversionFailed: { description: 'Native conversion threw' } })
@@ -24,3 +25,4 @@ export const toNumber = /* @__PURE__ */ defineValidationStepFactory('toNumber', 
 		return success(converted)
 	}))
 	.build()
+export const toNumber = /* @__PURE__ */ bindInternalLeafHelpers(toNumberFactory)

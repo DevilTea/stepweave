@@ -1,5 +1,6 @@
 import type { Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
+import { bindInternalLeafHelpers } from '../../../internal/core'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 
 interface ParseFailure<V> { invalidBigintText: { value: V } }
@@ -8,7 +9,7 @@ interface Contract extends ValidationContract, Dependent {
 	output: bigint
 	failures: ParseFailure<this['currentInput']>
 }
-export const parseBigint = /* @__PURE__ */ defineValidationStepFactory('parseBigint', { mode: 'sync' })
+const parseBigintFactory = /* @__PURE__ */ defineValidationStepFactory('parseBigint', { mode: 'sync' })
 	.description('Parse nonblank text with native BigInt grammar.')
 	.contract<Contract>()
 	.failureDocs({ invalidBigintText: { description: 'Invalid bigint text' } })
@@ -26,3 +27,4 @@ export const parseBigint = /* @__PURE__ */ defineValidationStepFactory('parseBig
 		return success(parsed)
 	}))
 	.build()
+export const parseBigint = /* @__PURE__ */ bindInternalLeafHelpers(parseBigintFactory)

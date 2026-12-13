@@ -1,5 +1,6 @@
 import type { Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
+import { bindInternalLeafHelpers } from '../../../internal/core'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 
 /** Native JSON.parse output, including JavaScript number precision and range. */
@@ -11,7 +12,7 @@ interface ParseJSONContract extends ValidationContract, Dependent {
 	output: JSONValue
 	failures: ParseFailure<this['currentInput']>
 }
-export const parseJSON = /* @__PURE__ */ defineValidationStepFactory('parseJSON', { mode: 'sync' })
+const parseJSONFactory = /* @__PURE__ */ defineValidationStepFactory('parseJSON', { mode: 'sync' })
 	.description('Parse native JSON text into a JavaScript value.')
 	.contract<ParseJSONContract>()
 	.failureDocs({ invalidJSON: { description: 'JSON parsing failed' } })
@@ -27,3 +28,4 @@ export const parseJSON = /* @__PURE__ */ defineValidationStepFactory('parseJSON'
 		return success(parsed)
 	}))
 	.build()
+export const parseJSON = /* @__PURE__ */ bindInternalLeafHelpers(parseJSONFactory)

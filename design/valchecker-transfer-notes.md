@@ -1681,6 +1681,38 @@ object at +7.6%; a repeat put it at -1.7%, with the affix object at
 verified all 180 cells. The measured artifact SHA-256 is
 `f88eba4a76e660bc207482cc336576e73daff5f08eaf3d8aeedd58b7cb38852d`.
 
+### Round 42: conversion, JSON and oneOf steps bind their leaf helpers
+
+Status: retained; full local check and six-adapter verification passed.
+`parseBigint`, `parseBoolean`, `parseNumber`, `toBigint`, `toNumber`,
+`toSafeNumber`, `toString`, `json`, `parseJSON`, `stringifyJSON` and
+`oneOf` have closed kernels that return one fresh Result from `success`
+or `fail`, so they now register with `bindInternalLeafHelpers`. User
+code these kernels reach (a `valueOf`, a `toJSON`) runs at the same
+point as before, and its exceptions are caught by the kernels exactly as
+before. `lookup` and `templateLiteral` are built through wrapper
+factories and are left out.
+
+A new conversion test checks all eleven: a direct runtime (fails on
+main), incoming-failure passthrough, converted outputs inside a
+collect-all object, and exact failures alone, including both safe-integer
+bounds, `invalidBigintText` for `'1.5'`, `notOneOf` with its expected
+values, and the thrown `SyntaxError`, `TypeError` and `RangeError` kept
+in `conversionFailed`, `invalidJSON` and `serializationFailed` payloads.
+The behaviour assertions also pass on main. All 375 tests pass, and the
+981 recorded cases and 240 strict differential cases are identical.
+
+On an object of `parseNumber`, `parseBoolean`,
+`parseBigint().toSafeNumber()`, `oneOf` and `parseJSON` fields
+(collect-all), 12 paired rounds ran 34.3% faster than main (12/12). The
+main copy itself read 9.1% faster than main there, so the gain against
+the copy is about 28%. The collection object (-0.5%), the rtb loose
+object (+2.7%) and construction stayed within the control.
+[Records](experiments/valchecker-round-42-conversions.json). The
+[six-adapter suite](experiments/valchecker-round-42-validator-suite.json)
+verified all 180 cells. The measured artifact SHA-256 is
+`210c642920145cb4f303349b13b94590ab44be083c7f2005a3f5ffbeee633e91`.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1773,6 +1805,8 @@ verified all 180 cells. The measured artifact SHA-256 is
   Retain: sixteen format checks; an object of five about 24% faster.
 - **41. Collection, instance and date checks bind their leaf helpers.**
   Retain: twelve checks; an object of them about 43% faster.
+- **42. Conversion, JSON and oneOf steps bind their leaf helpers.**
+  Retain: eleven steps; an object of them about 28% to 34% faster.
 
 ## Refactor passes
 
