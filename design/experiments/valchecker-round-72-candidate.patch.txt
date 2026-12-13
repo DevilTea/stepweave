@@ -1,0 +1,15 @@
+diff --git a/packages/stepweave/src/internal/core.ts b/packages/stepweave/src/internal/core.ts
+index 76d1cdc..3cbe495 100644
+--- a/packages/stepweave/src/internal/core.ts
++++ b/packages/stepweave/src/internal/core.ts
+@@ -110,7 +110,9 @@ export function rememberRuntime<S extends RuntimeStep>(step: S, operation: symbo
+ 		throw new TypeError('conflicting runtime')
+ 	if (!prior) {
+ 		initializeReferences(step.definition)
+-		RuntimeSlot.set(step.definition, Object.freeze(direct ? source ? { run: step.run, operation, direct, source } : { run: step.run, operation, direct } : source ? { run: step.run, operation, source } : { run: step.run, operation }))
++		// The runtime record never leaves this module, so it is not frozen;
++		// readers only take single fields from it (Round 72).
++		RuntimeSlot.set(step.definition, direct ? source ? { run: step.run, operation, direct, source } : { run: step.run, operation, direct } : source ? { run: step.run, operation, source } : { run: step.run, operation })
+ 	}
+ 	else { requireConfigurableReference(step.definition) }
+ 	return Object.freeze(StepBrand.stamp(step))

@@ -2322,6 +2322,48 @@ time goes.
 [Records](experiments/valchecker-round-71-strict-order.json),
 [patch](experiments/valchecker-round-71-candidate.patch.txt).
 
+### Round 72: the private runtime record is not frozen
+
+Status: rejected. `rememberRuntime` froze the record that the runtime slot
+keeps on each Definition. The record never leaves the module and readers
+only take single fields from it, so the candidate stored it unfrozen.
+Paired over ten rounds against construction: trim/min -3.2% in the lower
+quartile (7/10) against a main copy at +0.5% (7/10), flat-10 +0.1% (5/10)
+against -0.2% (4/10), and nested-array -3.9% (7/10) against -2.9% (5/10).
+A microbenchmark put one freeze of a small record near 30 ns, which is
+too little against a construction of about 20 microseconds.
+[Records](experiments/valchecker-round-72-runtime-record.json),
+[patch](experiments/valchecker-round-72-candidate.patch.txt).
+
+### Round 73: the Object shape snapshot built with plain writes
+
+Status: rejected. The normalized shape snapshot was built with
+`Object.fromEntries` over a mapped entry list. The candidate wrote each
+normalized child with a plain assignment and fell back to a data
+property definition for a key that `Object.prototype` already has, such
+as `__proto__`, so no inherited setter runs. Reads of the caller's shape
+and their order do not change. A microbenchmark of ten keys was about 25%
+faster, but the profile put the whole snapshot at about 6% of a flat-10
+construction, and two paired runs on a noisy host could not separate it:
+flat-10 +12.2% and +1.4% in the lower quartile while the main copy moved
+-2.5% and -15.3%, nested-array -4.1% and -17.9% against +7.6% and -20.9%.
+[Records](experiments/valchecker-round-73-shape-snapshot.json),
+[patch](experiments/valchecker-round-73-candidate.patch.txt).
+
+### Round 74: the fluent builder's fresh Step list read in place
+
+Status: rejected. `configurePipeline` copied its Step list through the
+iterator before one pass over it. The fluent builder always passes a list
+it made for that call alone, so the candidate read that list in place by
+index and kept the copy, after the mode check, for a caller's list from
+`createPipeline`. Paired over ten rounds: trim/min +3.2% in the lower
+quartile (4/10) against a main copy at +13.1% (7/10), flat-10 +10.3%
+(5/10) against +7.4% (5/10), and nested-array +14.4% (3/10) against
+-0.5% (3/10). The host was noisy during this batch, so a gain of a few
+percent could not be seen either way.
+[Records](experiments/valchecker-round-74-builder-steps.json),
+[patch](experiments/valchecker-round-74-candidate.patch.txt).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -2477,6 +2519,12 @@ time goes.
   within the control.
 - **71. Strict own keys matched in declared order.** Reject: strict
   objects within the control.
+- **72. Unfrozen private runtime record.** Reject: construction within
+  the control.
+- **73. Object shape snapshot with plain writes.** Reject: within the
+  control on a noisy host.
+- **74. Fluent builder's Step list read in place.** Reject: within the
+  control on a noisy host.
 
 ## Refactor passes
 
@@ -2683,7 +2731,9 @@ a compiled tier can be evaluated, which would first need the owner to
 change the issue 31 direction. Rounds 63 to 66 formed the first batch
 (Rounds 64 and 66 gained more than 5%), and Rounds 67 to 71 the second
 (Round 68 gained about 7% on trim/min failure), so neither batch counts
-toward the second condition.
+toward the second condition. The third batch began with Rounds 72 to
+74, none retained; the host was noisy for Rounds 73 and 74, so a gain
+of a few percent could not be resolved there.
 
 These rounds are experiments. Each recorded outcome should identify its
 source pointers, correctness checks, measured impact and adoption status.

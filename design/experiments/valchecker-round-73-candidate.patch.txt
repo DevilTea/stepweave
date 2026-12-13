@@ -1,0 +1,29 @@
+diff --git a/packages/stepweave/src/validation/structures/object-fields.ts b/packages/stepweave/src/validation/structures/object-fields.ts
+index e404edf..cf1507f 100644
+--- a/packages/stepweave/src/validation/structures/object-fields.ts
++++ b/packages/stepweave/src/validation/structures/object-fields.ts
+@@ -22,8 +22,22 @@ export interface ObjectContract extends ValidationContract, ArgumentsDependent {
+ 
+ function normalizeObjectShape<S extends ObjectShape>(shape: S): DynamicChildren<ShapeCause<S>> {
+ 	// Each role accepts unknown and its cause is in the union of the shape's causes.
+-	return Object.freeze(Object.fromEntries(Reflect.ownKeys(shape)
+-		.map(key => [key, normalizeValidationChild(shape[key]!)]))) as DynamicChildren<ShapeCause<S>>
++	// The snapshot is built with plain writes instead of Object.fromEntries
++	// (Round 73). A key that Object.prototype already has, such as
++	// __proto__ or one a program added there, is defined instead, so no
++	// inherited setter runs and every role stays an own data property. The
++	// `in` test on Object.prototype runs no user code.
++	const snapshot: Record<PropertyKey, unknown> = {}
++	const keys = Reflect.ownKeys(shape)
++	for (let index = 0; index < keys.length; index++) {
++		const key = keys[index]!
++		const child = normalizeValidationChild(shape[key]!)
++		if (key in Object.prototype)
++			writeObjectField(snapshot, key, child)
++		else
++			snapshot[key] = child
++	}
++	return Object.freeze(snapshot) as DynamicChildren<ShapeCause<S>>
+ }
+ 
+ export function isObjectValue(value: unknown): value is object {
