@@ -1,5 +1,6 @@
 import type { Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
+import { bindInternalLeafHelpers } from '../../../internal/core'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 
 interface ParseFailure<V> { invalidBooleanText: { value: V } }
@@ -8,7 +9,7 @@ interface Contract extends ValidationContract, Dependent {
 	output: boolean
 	failures: ParseFailure<this['currentInput']>
 }
-export const parseBoolean = /* @__PURE__ */ defineValidationStepFactory('parseBoolean', { mode: 'sync' })
+const parseBooleanFactory = /* @__PURE__ */ defineValidationStepFactory('parseBoolean', { mode: 'sync' })
 	.description('Parse exactly true or false text.')
 	.contract<Contract>()
 	.failureDocs({ invalidBooleanText: { description: 'Invalid boolean text' } })
@@ -17,3 +18,4 @@ export const parseBoolean = /* @__PURE__ */ defineValidationStepFactory('parseBo
 		return value === 'true' ? success(true) : value === 'false' ? success(false) : fail('invalidBooleanText', { value })
 	}))
 	.build()
+export const parseBoolean = /* @__PURE__ */ bindInternalLeafHelpers(parseBooleanFactory)

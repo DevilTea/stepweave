@@ -1,5 +1,6 @@
 import type { ArgumentsDependent, Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
+import { bindInternalLeafHelpers } from '../../../internal/core'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 
 interface ConversionFailure<V> { conversionFailed: { value: V, error: unknown } }
@@ -11,7 +12,7 @@ interface Contract extends ValidationContract, ArgumentsDependent, Dependent {
 	output: string
 	failures: ConversionFailure<this['currentInput']>
 }
-export const toString = /* @__PURE__ */ defineValidationStepFactory('toString', { mode: 'sync' })
+const toStringFactory = /* @__PURE__ */ defineValidationStepFactory('toString', { mode: 'sync' })
 	.description('Convert with native String semantics, or format a number or bigint in a radix.')
 	.contract<Contract>()
 	.failureDocs({ conversionFailed: { description: 'Native conversion threw' } })
@@ -32,3 +33,4 @@ export const toString = /* @__PURE__ */ defineValidationStepFactory('toString', 
 		})
 	})
 	.build()
+export const toString = /* @__PURE__ */ bindInternalLeafHelpers(toStringFactory)

@@ -1,5 +1,6 @@
 import type { Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
+import { bindInternalLeafHelpers } from '../../../internal/core'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 
 interface ConversionFailure<V> { conversionFailed: { value: V, error: unknown } }
@@ -8,7 +9,7 @@ interface Contract extends ValidationContract, Dependent {
 	output: bigint
 	failures: ConversionFailure<this['currentInput']>
 }
-export const toBigint = /* @__PURE__ */ defineValidationStepFactory('toBigint', { mode: 'sync' })
+const toBigintFactory = /* @__PURE__ */ defineValidationStepFactory('toBigint', { mode: 'sync' })
 	.description('Convert with native BigInt semantics.')
 	.contract<Contract>()
 	.failureDocs({ conversionFailed: { description: 'Native conversion threw' } })
@@ -24,3 +25,4 @@ export const toBigint = /* @__PURE__ */ defineValidationStepFactory('toBigint', 
 		return success(converted)
 	}))
 	.build()
+export const toBigint = /* @__PURE__ */ bindInternalLeafHelpers(toBigintFactory)
