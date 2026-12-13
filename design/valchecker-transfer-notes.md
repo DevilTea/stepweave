@@ -2282,6 +2282,28 @@ was re-run on main after Round 50 and verified all 180 cells. The measured
 artifact SHA-256 is
 `35da408486b29748034ca821e40204c0744989877189cecabe65cbdc7441580b`.
 
+### Pass 9: after Rounds 51 to 55
+
+Round 55 had left the nested Pipeline Definition built across two places:
+`asStep` read the last evidence and summarized the boundary in one long
+expression, and `useDefinition` assembled the literal. `useDefinition`
+now takes only the mode and the Pipeline Definition, reads both values
+itself and returns the frozen Definition, so `asStep` names one call.
+The reads happen in the same order and only when `asStep` is called.
+Rounds 53 and 54 left a new executor branch and a flag that each carry
+their own comment; Rounds 51 and 52 left no code.
+
+The 981 recorded differential cases are identical and the full local
+check passes. Paired construction of flat, nested array and trim/min
+stayed within the identical main copy (10 rounds).
+
+The [six-adapter suite](experiments/valchecker-pass-9-validator-suite.json)
+verified all 180 cells. Its nested-array cell read 856 ns against 681 ns
+after Round 53; a paired run of the two builds put nested-array 1.5% and
+the strict rtb object within the control, so that cell settled in its
+slower state. The measured artifact SHA-256 is
+`8d3f2968dc865d02b5922d159346c8ca35337de484aad748ae561f325ad575b0`.
+
 ## Next experiment
 
 The remaining per-field work is the bound leaf invocation (a fresh helper
