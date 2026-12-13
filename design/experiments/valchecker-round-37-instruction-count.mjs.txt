@@ -1,0 +1,15 @@
+// Usage: node irprims.mjs <distDir> <iterations>
+import { pathToFileURL } from 'node:url'
+import { join } from 'node:path'
+const [dist, n] = process.argv.slice(2)
+const imp = f => import(pathToFileURL(join(dist, f)).href)
+const { createBuilder } = await imp('index.mjs')
+const { bigint, symbol, unknown, object } = await imp('validation.mjs')
+const v = createBuilder({ bigint, symbol, unknown, object })
+const s = v.object({ id: v.bigint(), tag: v.symbol(), meta: v.unknown(), extra: v.unknown() }, 'collect-all')
+const sym = Symbol('t')
+const inputs = Array.from({ length: 64 }, (_, i) => ({ id: BigInt(i), tag: sym, meta: { i }, extra: i }))
+let sink
+for (let i = 0; i < 2000; i++) sink = s.execute(inputs[i & 63])
+for (let i = 0, m = Number(n); i < m; i++) sink = s.execute(inputs[i & 63])
+globalThis.sink = sink
