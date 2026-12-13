@@ -9,6 +9,11 @@ export interface ExecutionContext {
 // Only graphs with an unresolved lexical reference occupy this map. Every
 // child is already configured, so propagation is bottom-up, not a graph walk.
 const freeReferences = new WeakMap<Definition | PipelineDefinition, symbol>()
+// Set once the first unresolved reference is recorded and never cleared.
+// Until then every lookup in freeReferences would miss, so configuration
+// skips the lookups. It over-approximates after entries are collected,
+// which only sends later configuration through the lookups again.
+let hasRecordedFreeReference = false
 let configuring: symbol | undefined
 const liveContexts = new WeakSet<ExecutionContext>()
 
@@ -45,6 +50,8 @@ function joinFreeReference(free: symbol | undefined, child: Definition | Pipelin
 
 export function initializeReferences(definition: Definition | PipelineDefinition): void {
 	const recursive = 'steps' in definition ? undefined : definition.recursive
+	if (recursive === undefined && !hasRecordedFreeReference)
+		return
 	let free = recursive?.kind === 'reference' ? recursive.id : undefined
 	// Children are read in place, without a mapped copy of their definitions.
 	if ('steps' in definition) {
@@ -64,10 +71,13 @@ export function initializeReferences(definition: Definition | PipelineDefinition
 		if (definition.mode !== 'sync' || configuring !== free)
 			throw new TypeError('Recursive reference outside synchronous lexical binding')
 		freeReferences.set(definition, free)
+		hasRecordedFreeReference = true
 	}
 }
 
 export function requireConfigurableReference(definition: Definition | PipelineDefinition): void {
+	if (!hasRecordedFreeReference)
+		return
 	const id = freeReferences.get(definition)
 	if (id !== undefined && id !== configuring)
 		throw new TypeError('Recursive reference outside lexical binding')

@@ -1988,6 +1988,34 @@ SHA-256 is
 `cc1cdf79c16694e5690e1d4d9672b2e53fdbb7a65dee7afa2dab5953cacbce69`.
 [Records](experiments/valchecker-round-53-three-step.json).
 
+### Round 54: skip reference lookups before any unresolved reference
+
+Status: retained. Every configured Step and Pipeline initializes its
+recursive references: it reads its `recursive` metadata and looks up each
+child in the `freeReferences` WeakMap, and `requireOwnedStep` looks the
+Step up again. Only graphs with an unresolved reference inside a
+`recursive` binding ever enter that map, so in a program without one
+every lookup misses. A nested-array construction profile put
+`initializeReferences` alone at about 7% of self time.
+
+`internal/references.ts` now keeps a flag that is set when the first
+unresolved reference is recorded and never cleared. Until then
+`initializeReferences` returns at once for a node without `recursive`
+metadata, and `requireConfigurableReference` returns without a lookup.
+Nodes with metadata, and every node configured after the first recorded
+reference, take the existing path; collected entries leave the flag set,
+which only costs the lookups again. Execution-time checks are unchanged.
+
+Existing recursive tests cover the flag: never setting it, or skipping
+nodes that do carry `recursive` metadata, fails four of them. The 981
+recorded differential cases are identical.
+
+In 14 paired rounds construction ran faster in the lower quartile: flat
+8.5% (14/14; main copy -1.8%), nested array 6.5% (12/14; main copy
++1.4%) and trim/min 4.3% (12/14; main copy +0.3%). Execution of flat-10,
+nested-array and trim-min stayed with the control.
+[Records](experiments/valchecker-round-54-no-free-references.json).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -2106,6 +2134,8 @@ SHA-256 is
   within noise.
 - **53. Fixed call sites for three-step Pipelines.** Retain: trim-min
   about 17% and nested-array about 5% to 8% faster.
+- **54. Skip reference lookups before any unresolved reference.** Retain:
+  construction about 4% to 9% faster.
 
 ## Refactor passes
 
