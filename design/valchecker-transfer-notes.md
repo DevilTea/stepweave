@@ -1882,6 +1882,18 @@ restating the binding condition. The condition already sits once above
 were removed. The built JavaScript is unchanged apart from comments, so
 no paired measurement was needed; 371 tests and `pnpm check` passed.
 
+### Pass 6: after Rounds 39 to 42
+
+Rounds 39 to 42 added three test files next to the existing bound-leaf
+test, and each repeated the same two loops: a direct runtime for every
+step and an unchanged incoming failure. The four files are now one
+`src/validation/bound-leaves.unit.test.ts` with a local
+`assertBoundLeaves` helper that runs both checks. Every exact-result
+assertion is kept as it was. The primitive test now also checks
+`boolean` passes an incoming failure through, which it already did.
+Removing one binding (`uuid`) still fails the merged test. No runtime
+code changed; 375 tests and `pnpm check` passed.
+
 ## Next experiment
 
 The remaining per-field work is the bound leaf invocation (a fresh helper
