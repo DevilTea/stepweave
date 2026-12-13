@@ -324,3 +324,30 @@ it('rejects a trusted structural Result whose ok flag changes after it is read',
 	flip = true
 	assert.throws(() => parent.run(success(1)), /unrecognized failure result/)
 })
+
+it('checks an own failure code against every declared code and rejects a missing error', () => {
+	const factory = defineStepFactory('test/leaf-own-codes', { mode: 'sync' })
+		.description('Own leaf with two codes')
+		.contract<{ input: number, output: number, failures: { first: void, second: void } }>()
+		.failureDocs({ first: { description: 'First' }, second: { description: 'Second' } })
+		.implement(({ step }) => () => step((ctx) => {
+			if (ctx.value === 0)
+				return failure({ code: 'first' })
+			if (ctx.value === 1)
+				return failure({ code: 'second' })
+			if (ctx.value === 2)
+				return failure(undefined) as never
+			if (ctx.value === 3)
+				return failure(null) as never
+			if (ctx.value === 4)
+				return failure({}) as never
+			return ctx.success(ctx.value)
+		}))
+		.build()
+	const p = factory()
+	assert.deepEqual(p.run(success(0)), failure({ code: 'first' }))
+	assert.deepEqual(p.run(success(1)), failure({ code: 'second' }))
+	assert.throws(() => p.run(success(2)), { name: 'TypeError', message: 'undeclared own failure' })
+	assert.throws(() => p.run(success(3)), { name: 'TypeError', message: 'undeclared own failure' })
+	assert.throws(() => p.run(success(4)), { name: 'TypeError', message: 'undeclared own failure' })
+})
