@@ -480,7 +480,10 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 					return { dependent: () => policyPhase(policy, true), implement(make: (ctx: { step: any }) => (...args: any[]) => unknown) {
 						const completion = { build() {
 							const operationIdentity = Symbol(operation)
-							let frame: { params: readonly unknown[], owned: WeakSet<object> } | undefined
+							// The Steps configured during one factory call. The frame is dropped when
+							// the call returns, so a plain list holds them no longer than a WeakSet
+							// would, without allocating one per call (Round 57).
+							let frame: { params: readonly unknown[], owned: object[] } | undefined
 							const step = (arg: any) => {
 								if (!frame)
 									throw new TypeError('outside configuration')
@@ -625,17 +628,17 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 											return rememberRuntime({ ...base, definition: selectedDefinition, run: (r: Result<unknown, unknown>, context?: ExecutionContext) => run(r, context, name) }, operationIdentity, undefined, handlers[name])
 										} }
 									: dependent ? { ...base, forInput: () => rememberRuntime(base, operationIdentity, direct) } : base, operationIdentity, direct, caseMeta ? Object.freeze({ ...handlers }) : execute)
-								owned.add(configured)
+								owned.push(configured)
 								return configured
 							}
 							const factory = make({ step })
 							const wrapped = (...params: unknown[]) => {
 								const previous = frame
-								const current = { params: Object.freeze([...params]), owned: new WeakSet<object>() }
+								const current = { params: Object.freeze([...params]), owned: [] as object[] }
 								frame = current
 								try {
 									const result = factory(...params)
-									if (typeof result !== 'object' || result === null || !current.owned.has(result))
+									if (typeof result !== 'object' || result === null || !current.owned.includes(result))
 										throw new TypeError('foreign configured Step')
 									return result
 								}
