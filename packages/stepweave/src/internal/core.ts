@@ -21,8 +21,8 @@ interface RuntimeStep { readonly definition: Definition, readonly run: Execution
 // For a fresh successful input, run(success(value)) and direct(value) perform
 // the same reference check and the same execution. Every synchronous Pipeline
 // executor returns success(input) or the Result of an owned run that verified
-// it, and a bound leaf verifies its own Result, so callers of direct need not
-// verify the Result again.
+// it, and a bound leaf returns a fresh Result from its trusted kernel without
+// a per-call check (Round 62), so callers of direct do not verify it either.
 type DirectExecution = (value: unknown, context?: ExecutionContext) => Result<any, any>
 interface RuntimeReference { readonly run: Execution, readonly operation: symbol, readonly direct?: DirectExecution, readonly source?: ImplementationSource }
 // Configured nodes have one immutable execution reference. Public descriptors remain metadata.
@@ -230,15 +230,22 @@ export function bindInternalLeafHelpers<F extends (...params: never[]) => unknow
 // wrapper on purpose. Sharing them through one helper that calls the kernel
 // step made trim/min about 14% slower in a paired measurement.
 
-// An own kernel keeps the generic own-policy checks: the Result is verified
-// and a failure must carry a declared code. Only the helper context is shared.
+// Bound leaves skip per-call Result verification (Round 62, an exception to
+// the issue 31 rule that the owner approved on 2026-12-13). Only library
+// kernels registered through bindInternalLeafHelpers reach these executors,
+// and each returns exactly one fresh Result minted by success or fail. That
+// contract is checked by the kernel tests, not on every call. Custom Steps
+// keep every check in createSyncLeafExecutor.
+
+// An own kernel still requires a declared code on failure. Only the helper
+// context is shared.
 function createBoundOwnLeafExecutor(definition: Definition, codes: readonly string[], execute: (ctx: any) => any): BoundLeafExecutor {
 	let reference: symbol | null | undefined = null
 	const fail = (...args: [string, unknown?]) => failure(declaredError(codes, args))
 	const direct: DirectExecution = (value, context) => {
 		if (reference !== undefined)
 			reference = checkExecutionReference(definition, reference, context)
-		const result = verifyResult(execute({ success, fail, value }))
+		const result = execute({ success, fail, value })
 		if (!result.ok)
 			requireDeclaredCode(codes, result.error)
 		return result
@@ -261,14 +268,7 @@ function createBoundProjectLeafExecutor(definition: Definition, codes: readonly 
 	const direct: DirectExecution = (value, context) => {
 		if (reference !== undefined)
 			reference = checkExecutionReference(definition, reference, context)
-		const result = execute({ success, fail, value })
-		// Both branches mint their own Result. Record which one before the
-		// checked then lookup can invoke user code and rewrite the Result.
-		const producedFailure = result.ok === false
-		verifyResult(result)
-		if (!result.ok && !producedFailure)
-			throw new TypeError('unrecognized failure result')
-		return result
+		return execute({ success, fail, value })
 	}
 	return {
 		direct,

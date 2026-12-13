@@ -56,8 +56,9 @@ function createPipelineExecutor(mode: Mode, definition: PipelineDefinition, runs
 		}
 	}
 	// Every synchronous owned runtime (leaf, structural, generic, inline,
-	// nested Pipeline and recursive) verifies its own Result and returns a
-	// verified incoming Result unchanged. A synchronous Pipeline feeds each run
+	// nested Pipeline and recursive) verifies its own Result, except a bound
+	// leaf, whose trusted kernel returns a fresh Result (Round 62), and returns
+	// an incoming Result unchanged. A synchronous Pipeline feeds each run
 	// only success(input) or the previous run's Result, so it need not verify
 	// those Results again. Asynchronous runs still verify each awaited Result.
 	if (runs.length === 0) {
