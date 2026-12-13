@@ -3,7 +3,7 @@ import type { Policy } from '../../internal/visit'
 import type { Issues, ValidationContract } from '../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../shared'
 import { failure, success } from '../../index'
-import { ownKeysOfCopy } from '../../internal/own-keys'
+import { listOwnKeys } from '../../internal/own-keys'
 import { joinIssueGroups, prependPath } from '../../validation-authoring'
 import { normalizeValidationChild } from '../shared'
 
@@ -71,7 +71,7 @@ export function createFieldHandleList(keys: readonly (string | symbol)[]): <C>(c
 // 11% on a flat object.
 export function prepareObjectShape<S extends ObjectShape>(shape: S) {
 	const snapshot = normalizeObjectShape(shape)
-	const keys = ownKeysOfCopy(snapshot)
+	const keys = listOwnKeys(snapshot)
 	return { snapshot, keys, handles: createFieldHandleList(keys) }
 }
 

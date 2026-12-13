@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { it } from 'vitest'
 import { object, strictObject, string } from '../validation'
-import { ownKeysOfCopy } from './own-keys'
+import { listOwnKeys } from './own-keys'
 
 it('lists the own keys of an ordinary object in Reflect.ownKeys order', () => {
 	const a = Symbol('a')
@@ -17,7 +17,7 @@ it('lists the own keys of an ordinary object in Reflect.ownKeys order', () => {
 		nullProto,
 	]
 	for (const value of cases)
-		assert.deepEqual(ownKeysOfCopy(value), Reflect.ownKeys(value))
+		assert.deepEqual(listOwnKeys(value), Reflect.ownKeys(value))
 })
 
 it('keeps declared field order for numeric, __proto__ and symbol keys', () => {

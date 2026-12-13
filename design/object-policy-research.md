@@ -30,6 +30,10 @@ and looseObject preserves it. Keep the existing optional positional Policy
   Inherited properties are not considered extras and cannot satisfy required
   declared fields. Report one unexpectedKeys issue at the object path with
   frozen keys and expectedKeys snapshots of canonical string/symbol keys.
+  Since Round 48 the own keys are listed with getOwnPropertyNames and then
+  getOwnPropertySymbols: the same keys in the same order for ordinary
+  objects, but a Proxy input runs its ownKeys trap twice (owner decision,
+  2026-12-13).
   For fail-fast, check this before reading any declared child values; for
   collect-all, emit it first and continue declared traversal in configured
   order. notObject, missingKey and child failure paths remain identical to

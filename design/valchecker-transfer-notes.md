@@ -1494,6 +1494,7 @@ without running a trap, so the faster form cannot be limited to ordinary
 objects. A new unit test asserts that strictObject runs the `ownKeys`
 trap once and still reports non-enumerable and symbol keys; the change
 fails it. [Records](experiments/valchecker-round-34-35-strict-keys.json).
+Round 48 later adopted the change by the owner's decision.
 
 ### Round 36: boolean binds its leaf helpers
 
@@ -1852,6 +1853,34 @@ timed in the first 10 rounds only, stayed within the control (-0.6%,
 function is the same, so the six-adapter suite is deferred to the next
 material change. [Records](experiments/valchecker-round-47-use-definition.json).
 
+### Round 48: strictObject lists own keys in two calls
+
+Status: retained by the owner's decision on 2026-12-13. Round 35 rejected
+this change because a Proxy input runs its `ownKeys` trap twice, and an
+unstable trap could yield a key list no single snapshot produced. The
+owner accepted that trade for the speed. strictObject's undeclared key
+check now uses the shared `listOwnKeys` helper (the Round 46 helper,
+renamed from `ownKeysOfCopy` because it now also reads a caller's value).
+Ordinary objects give the same keys in the same order as before, so
+non-enumerable and symbol keys are still rejected. Object shapes, record
+and looseObject inputs keep `Reflect.ownKeys`.
+
+The Round 35 test now expects two trap calls with the same result, and a
+new test checks that undeclared keys are reported as integer keys, other
+strings in creation order, then symbols. Restoring `Reflect.ownKeys` fails
+the first; listing symbols before names fails both. All 382 tests pass, and
+the 981 recorded, 240 strict and 240 loose differential cases are identical.
+
+In 12 paired rounds against main, the strict rtb object ran 32.0% faster
+(12/12; main copy -0.5%) and the strict failure 17.6% faster (12/12; main
+copy +1.1%). Strict construction (0.0%), flat object (+0.6% in a second
+run of 12, 5/12; control -0.3%) and rtb loose (-0.9%) stayed within the
+control; their built code is unchanged.
+[Records](experiments/valchecker-round-48-strict-own-keys.json). The
+[six-adapter suite](experiments/valchecker-round-48-validator-suite.json)
+verified all 180 cells, also covering Round 47. The measured artifact
+SHA-256 is `4c5f366aa1715409d6821fe68ac906be453b37b4bf81e0146bba4c53788803c4`.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1956,6 +1985,9 @@ material change. [Records](experiments/valchecker-round-47-use-definition.json).
   5% faster.
 - **47. Nested Pipeline Definition without a spread.** Retain:
   construction about 2% to 4% faster.
+- **48. strictObject lists own keys in two calls.** Retain by owner
+  decision: Round 35's change, accepting two Proxy trap calls; the strict
+  rtb object about 32% faster.
 
 ## Refactor passes
 
