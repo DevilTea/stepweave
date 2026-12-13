@@ -1,6 +1,7 @@
 import type { ArgumentsDependent, Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
 import type { LengthBearing } from '../../measurement/shared'
+import { bindInternalLeafHelpers } from '../../../internal/core'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 
 interface LengthFailure<V, N> { notLength: { value: V, expected: N, length: number } }
@@ -25,7 +26,7 @@ interface LengthContract extends ValidationContract, Dependent, ArgumentsDepende
 	output: RefineLength<this['currentInput'], this['args'][0], this['currentEvidence']>
 	failures: LengthFailure<this['currentInput'], this['args'][0]>
 }
-export const length = /* @__PURE__ */ defineValidationStepFactory('length', { mode: 'sync' })
+const lengthFactory = /* @__PURE__ */ defineValidationStepFactory('length', { mode: 'sync' })
 	.description('Expected exact length')
 	.contract<LengthContract>()
 	.failureDocs({ notLength: { description: 'Expected exact length' } })
@@ -35,3 +36,6 @@ export const length = /* @__PURE__ */ defineValidationStepFactory('length', { mo
 		return length === args[0] ? success(value as Parameters<typeof success>[0]) : fail('notLength', { value, expected: args[0], length })
 	} }))
 	.build()
+// A closed kernel that returns one fresh Result, so its helpers are bound
+// once at setup like minLength.
+export const length = /* @__PURE__ */ bindInternalLeafHelpers(lengthFactory)

@@ -1564,6 +1564,33 @@ construct-flat-10 (-1.9%, control +1.7%) stayed within the control.
 verified all 180 cells. The measured artifact SHA-256 is
 `8f562b29240ae688bdb01c131fca4d2879cdbb3101066856e36a1a18340913a4`.
 
+### Round 38: numeric and length refinements bind their leaf helpers
+
+Status: retained; full local check and six-adapter verification passed.
+After Rounds 36 and 37 about 80 built-in factories still used the generic
+leaf wrapper. This round takes the common numeric and length refinements:
+`maxLength`, `length`, `atLeast`, `atMost`, `greaterThan`, `lessThan`,
+`integer`, `finite`, `safeInteger`, `multipleOf` and `isNaN`. Each kernel
+is closed and returns one fresh Result from `success` or `fail`, as
+`minLength` already did. Most are dependent factories; the bound executor
+is kept through `forInput`, as it is for `minLength`.
+
+The bound-leaf test now checks that all eleven have a direct runtime (it
+fails on main), pass an incoming failure through, and produce their exact
+failures in pipelines and inside an object. All 371 tests pass, and the
+981 recorded cases and 240 strict differential cases are identical.
+
+On an object with `number().integer().atLeast(0).atMost(150)`,
+`string().maxLength(50)` and `number().finite().multipleOf(0.5)`
+(collect-all), instructions per execution fell from 13,357 (main copy
+13,367) to 7,975, about 40%. In 12 paired rounds it ran 32.2% faster
+(12/12, the main copy moved -0.3%); trim-min (+0.8%), the rtb loose object
+(+1.0%) and construct-flat-10 (+4.0%, control -4.3%, 6/12) stayed within
+the control. [Records](experiments/valchecker-round-38-refinements.json).
+The [six-adapter suite](experiments/valchecker-round-38-validator-suite.json)
+verified all 180 cells. The measured artifact SHA-256 is
+`f05a4a9de79de863581ad56a4bae59d1ae57ed9b8948b82d5074fe8c6847be79`.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1648,6 +1675,8 @@ verified all 180 cells. The measured artifact SHA-256 is
   about 20% faster in paired timing, strict about 7%.
 - **37. Other closed primitives bind their leaf helpers.** Retain:
   bigint, symbol, unknown and never; an object of them about 50% faster.
+- **38. Numeric and length refinements bind their leaf helpers.** Retain:
+  eleven refinements; a refined object about 32% faster.
 
 ## Refactor passes
 

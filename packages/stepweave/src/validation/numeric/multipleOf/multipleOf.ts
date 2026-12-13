@@ -1,6 +1,7 @@
 import type { ArgumentsDependent, Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
 import type { Numeric, NumericArgsValid, NumericInput } from '../shared'
+import { bindInternalLeafHelpers } from '../../../internal/core'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 
 interface MultipleOfFailure<V, N> { notMultipleOf: { value: V, divisor: N } }
@@ -49,7 +50,7 @@ function createMatches(divisor: Numeric): (value: Numeric) => boolean {
 	}
 }
 
-export const multipleOf = /* @__PURE__ */ defineValidationStepFactory('multipleOf', { mode: 'sync' })
+const multipleOfFactory = /* @__PURE__ */ defineValidationStepFactory('multipleOf', { mode: 'sync' })
 	.description('Exact multiple of the divisor')
 	.contract<MultipleOfContract>()
 	.failureDocs({ notMultipleOf: { description: 'Expected an exact multiple of the divisor' } })
@@ -59,3 +60,6 @@ export const multipleOf = /* @__PURE__ */ defineValidationStepFactory('multipleO
 		return step<A>(({ value, success, fail }) => matches(value) ? success(value) : fail('notMultipleOf', { value, divisor: args[0] }))
 	})
 	.build()
+// A closed kernel that returns one fresh Result, so its helpers are bound
+// once at setup like minLength.
+export const multipleOf = /* @__PURE__ */ bindInternalLeafHelpers(multipleOfFactory)
