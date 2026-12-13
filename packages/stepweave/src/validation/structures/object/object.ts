@@ -1,15 +1,15 @@
-import type { Failure, Own, Result } from '../../../index'
+import type { Failure, Own } from '../../../index'
 import type { Policy } from '../../../internal/visit'
 import type { Issues } from '../../../validation-authoring'
 import type { Cause } from '../../shared'
-import type { ObjectContract, ObjectFailures, ShapeOutput } from '../object-fields'
+import type { FieldHandle, ObjectContract, ObjectFailures, ShapeOutput } from '../object-fields'
 import { failure, success } from '../../../index'
 import { reuseInternalChildHandles } from '../../../internal/core'
 import { registerLowering } from '../../../internal/lowering'
 import { requirePolicy } from '../../../internal/visit'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 import { projectedFailure } from '../../lowering'
-import { isObjectValue, normalizeObjectShape, validateDeclaredFields } from '../object-fields'
+import { createFieldHandleList, isObjectValue, normalizeObjectShape, validateDeclaredFields } from '../object-fields'
 
 type OwnCause = Own<ObjectFailures>
 type RejectArgs = [code: 'notObject', payload: ObjectFailures['notObject']] | [code: 'missingKey', payload: ObjectFailures['missingKey']]
@@ -19,7 +19,7 @@ function rejectObject(...args: RejectArgs): Failure<Issues<OwnCause>> {
 function evaluate<O, C, S, F extends Failure<Issues<C | OwnCause>>>(
 	value: unknown,
 	keys: readonly (string | symbol)[],
-	children: Readonly<Record<PropertyKey, (input: unknown) => Result<unknown, Issues<C>>>>,
+	handles: readonly FieldHandle<C>[],
 	policy: Policy,
 	accept: (output: O) => S,
 	reject: (...args: RejectArgs) => F,
@@ -27,7 +27,7 @@ function evaluate<O, C, S, F extends Failure<Issues<C | OwnCause>>>(
 ): S | F {
 	if (!isObjectValue(value))
 		return reject('notObject', { value })
-	const r = validateDeclaredFields<C | OwnCause>(value, keys, children, key => reject('missingKey', { key }).error, policy)
+	const r = validateDeclaredFields<C | OwnCause>(value, keys, handles, key => reject('missingKey', { key }).error, policy)
 	return r.ok ? accept(r.value as O) : rejectWith(r.error)
 }
 const objectFactory = /* @__PURE__ */ defineValidationStepFactory('object', { mode: 'sync' })
@@ -39,18 +39,18 @@ const objectFactory = /* @__PURE__ */ defineValidationStepFactory('object', { mo
 		requirePolicy(policy)
 		const snapshot = normalizeObjectShape<A[0]>(shape)
 		const keys = Reflect.ownKeys(snapshot)
-		const configured = step<A>({ children: snapshot, execute: ({ value, success, fail, failWith, children }) => evaluate(value, keys, children, policy, success, fail, failWith) })
+		const handles = createFieldHandleList(keys)
+		const configured = step<A>({ children: snapshot, execute: ({ value, success, fail, failWith, children }) => evaluate(value, keys, handles(children), policy, success, fail, failWith) })
 		return registerLowering(configured, (context) => {
 			type C = Cause<A[0][keyof A[0]]>
-			const entries: [PropertyKey, (value: unknown) => Result<unknown, Issues<C>>][] = []
+			const runs: FieldHandle<C>[] = []
 			for (const key of keys) {
 				const run = context.child(snapshot[key]!)
 				if (!run)
 					return undefined
-				entries.push([key, run])
+				runs.push(run)
 			}
-			const children = Object.freeze(Object.fromEntries(entries))
-			return value => evaluate(value, keys, children, policy, success<ShapeOutput<A[0]>>, rejectObject, failure)
+			return value => evaluate(value, keys, runs, policy, success<ShapeOutput<A[0]>>, rejectObject, failure)
 		})
 	})
 	.build()
