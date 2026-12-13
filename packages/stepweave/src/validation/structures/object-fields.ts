@@ -105,12 +105,14 @@ export function validateDeclaredFields<C>(
 			}
 			group = prependPath(key, result.error)
 		}
+		// prependPath returns a fresh list, so a single group is already the
+		// joined issue list and needs no copy (Round 66).
 		if (policy === 'fail-fast')
-			return failure(joinIssueGroups([group]))
+			return failure(group)
 		if (issues)
 			issues.push(group)
 		else
 			issues = [group]
 	}
-	return issues ? failure(joinIssueGroups(issues)) : success(out ?? {})
+	return issues ? failure(issues.length === 1 ? issues[0] : joinIssueGroups(issues)) : success(out ?? {})
 }

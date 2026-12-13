@@ -48,14 +48,15 @@ function evaluate<O, E, S, F1, F2>(
 			continue
 		}
 		const group = prependPath(index, result.error)
+		// A single fresh group needs no copy, as in Object fields (Round 66).
 		if (policy === 'fail-fast')
-			return rejectWith(joinIssueGroups([group]))
+			return rejectWith(group)
 		if (groups)
 			groups.push(group)
 		else
 			groups = [group]
 	}
-	return groups ? rejectWith(joinIssueGroups(groups)) : accept(out)
+	return groups ? rejectWith(groups.length === 1 ? groups[0] : joinIssueGroups(groups)) : accept(out)
 }
 const arrayFactory = /* @__PURE__ */ defineValidationStepFactory('array', { mode: 'sync' })
 	.description('Array')
