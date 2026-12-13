@@ -2222,6 +2222,22 @@ rounds against the PR #82 runtime: rtb failure -5.9% (10/10, main copy
 is within the control.
 [Records](experiments/valchecker-round-65-missing-key-reporter.json).
 
+### Round 66: a single group is the issue list
+
+Status: retained. Object fields and array copied every failure through
+`joinIssueGroups`, even a single group. That group comes from
+`prependPath`, which always returns a fresh list that nothing else
+holds, so a fail-fast failure and a collect-all failure with one group
+now return it as the issue list. Several groups are still joined.
+Mutants that returned the child's issues without the path, or only the
+first of several groups, each failed the structure tests. All recorded
+comparison cases and `then` lookup counts were identical. Paired lower
+quartiles over 10 rounds against main with Rounds 64 and 65: rtb failure
+-15.1% (10/10, main copy 4/10); nested array failure, flat failure,
+strict failure and nested array success stayed within the main copy,
+which moved between -11.9% and +5.1% in this noisy run.
+[Records](experiments/valchecker-round-66-single-group.json).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -2365,6 +2381,8 @@ is within the control.
   about 27% and nested failure about 17% faster; flat failure 8% to 15%.
 - **65. The Step's own helper reports a missing key.** Retain, small:
   rtb failure about 6% faster, success within the control.
+- **66. A single group is the issue list.** Retain: rtb failure about
+  15% faster, other failures within the control.
 
 ## Refactor passes
 
