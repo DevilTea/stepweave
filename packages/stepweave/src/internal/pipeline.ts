@@ -89,6 +89,16 @@ function createPipelineExecutor(mode: Mode, definition: PipelineDefinition, runs
 				return next(firstDirect(input, context), context) as Result<any, any>
 			}
 		}
+		// Three Steps (a type check, a transform and a refinement, as in
+		// string().trim().minLength(n)) get their own call sites as well.
+		const third = runs[2]!
+		if (runs.length === 3) {
+			return (input: unknown, context?: ExecutionContext) => {
+				if (reference !== undefined)
+					reference = checkExecutionReference(definition, reference, context)
+				return third(next(firstDirect(input, context), context) as Result<any, any>, context) as Result<any, any>
+			}
+		}
 		// Index from the frozen run list; slicing a frozen array is slow.
 		const count = runs.length
 		return (input: unknown, context?: ExecutionContext) => {

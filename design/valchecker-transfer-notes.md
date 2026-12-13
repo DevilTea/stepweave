@@ -1958,6 +1958,36 @@ together, which may cost what the saved frame gains.
 [Records](experiments/valchecker-round-52-single-step-direct.json),
 [candidate patch](experiments/valchecker-round-52-candidate.patch.txt).
 
+### Round 53: fixed call sites for three-step Pipelines
+
+Status: retained. A synchronous Pipeline whose first Step has a direct
+entry already had its own executor for one and two Steps; three or more
+Steps went through one shared loop, `runs[index](r, context)`. That
+loop's call site is shared by every longer Pipeline in a program, so it
+sees many kinds of run. A nested-array profile put about 11% of self time
+in it, from `string().trim().minLength(3)`. Three-step Pipelines now get
+a third executor that calls the second and third runs from their own call
+sites, like the two-step one. Longer Pipelines keep the loop.
+
+The executor is covered by existing tests: calling the third run before
+the second fails eight of them, including the Round 23 test that counts
+each kernel and compares the Pipeline with its `run` chain. All unit
+tests pass, and the 981 recorded differential cases are identical.
+
+In two paired runs with longer cells (14 and 20 rounds), the lower
+quartile of trim-min was 16.5% and 17.3% faster (10/14 and 17/20; main
+copy -1.0% and -0.8%) and of nested-array 8.5% and 5.1% faster (9/14 and
+13/20; main copy +2.7% and -1.7%). Minimums moved less, because the
+candidate stays in the faster of the two states a cell can settle in
+more often. Trim-min failure (+1.1%), flat-10 (+1.3%) and trim-min
+construction (-2.0%; main copy -2.2%) stayed with the control.
+The [six-adapter suite](experiments/valchecker-round-53-validator-suite.json)
+verified all 180 cells; trim-min went from 71 to 56 ns and nested-array
+from 790 to 681 ns against the run after Round 50. The measured artifact
+SHA-256 is
+`cc1cdf79c16694e5690e1d4d9672b2e53fdbb7a65dee7afa2dab5953cacbce69`.
+[Records](experiments/valchecker-round-53-three-step.json).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -2074,6 +2104,8 @@ together, which may cost what the saved frame gains.
 - **52. One-step Pipeline children call their Step directly.** Reject:
   flat-10 between 7% and 1% faster, nested-array 5% to 8% slower, all
   within noise.
+- **53. Fixed call sites for three-step Pipelines.** Retain: trim-min
+  about 17% and nested-array about 5% to 8% faster.
 
 ## Refactor passes
 
