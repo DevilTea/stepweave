@@ -16,6 +16,4 @@ const isNaNFactory = /* @__PURE__ */ defineValidationStepFactory('isNaN', { mode
 	.dependent()
 	.implement(({ step }) => () => step(({ value, success, fail }) => Number.isNaN(value) ? success(value) : fail('notNaN', { value })))
 	.build()
-// A closed kernel that returns one fresh Result, so its helpers are bound
-// once at setup like minLength.
 export const isNaN = /* @__PURE__ */ bindInternalLeafHelpers(isNaNFactory)

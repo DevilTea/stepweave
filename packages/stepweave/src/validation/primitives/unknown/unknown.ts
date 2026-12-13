@@ -8,6 +8,4 @@ const unknownFactory = /* @__PURE__ */ defineValidationStepFactory('unknown', { 
 	.contract<UnknownContract>()
 	.implement(({ step }) => () => step(({ value, success }) => success(value)))
 	.build()
-// A closed kernel that returns one fresh Result, so its helpers are bound
-// once at setup like number and string.
 export const unknown = /* @__PURE__ */ bindInternalLeafHelpers(unknownFactory)

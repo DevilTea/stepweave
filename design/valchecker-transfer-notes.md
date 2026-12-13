@@ -1743,6 +1743,15 @@ It now has a comment. No executable code changed, so no paired
 measurement was needed; tests, the 981-case comparison and `pnpm check`
 were run as usual.
 
+### Pass 5: after Rounds 36 to 38
+
+Rounds 36 to 38 registered sixteen built-in leaves with
+`bindInternalLeafHelpers` and gave each the same two-line comment
+restating the binding condition. The condition already sits once above
+`bindInternalLeafHelpers` in `internal/core.ts`, so the sixteen copies
+were removed. The built JavaScript is unchanged apart from comments, so
+no paired measurement was needed; 371 tests and `pnpm check` passed.
+
 ## Next experiment
 
 The remaining per-field work is the bound leaf invocation (a fresh helper

@@ -10,6 +10,4 @@ const bigintFactory = /* @__PURE__ */ defineValidationStepFactory('bigint', { mo
 	.failureDocs({ notBigint: { description: 'Expected bigint' } })
 	.implement(({ step }) => () => step(({ value, success, fail }) => typeof value === 'bigint' ? success(value) : fail('notBigint', { value })))
 	.build()
-// A closed kernel that returns one fresh Result, so its helpers are bound
-// once at setup like number and string.
 export const bigint = /* @__PURE__ */ bindInternalLeafHelpers(bigintFactory)

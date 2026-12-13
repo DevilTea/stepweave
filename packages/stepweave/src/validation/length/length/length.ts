@@ -36,6 +36,4 @@ const lengthFactory = /* @__PURE__ */ defineValidationStepFactory('length', { mo
 		return length === args[0] ? success(value as Parameters<typeof success>[0]) : fail('notLength', { value, expected: args[0], length })
 	} }))
 	.build()
-// A closed kernel that returns one fresh Result, so its helpers are bound
-// once at setup like minLength.
 export const length = /* @__PURE__ */ bindInternalLeafHelpers(lengthFactory)

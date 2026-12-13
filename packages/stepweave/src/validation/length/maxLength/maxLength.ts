@@ -21,6 +21,4 @@ const maxLengthFactory = /* @__PURE__ */ defineValidationStepFactory('maxLength'
 		return length <= args[0] ? success(value) : fail('notMaxLength', { value, maximum: args[0], length })
 	}))
 	.build()
-// A closed kernel that returns one fresh Result, so its helpers are bound
-// once at setup like minLength.
 export const maxLength = /* @__PURE__ */ bindInternalLeafHelpers(maxLengthFactory)

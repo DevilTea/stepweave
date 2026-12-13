@@ -10,6 +10,4 @@ const booleanFactory = /* @__PURE__ */ defineValidationStepFactory('boolean', { 
 	.failureDocs({ notBoolean: { description: 'Expected boolean' } })
 	.implement(({ step }) => () => step(({ value, success, fail }) => typeof value === 'boolean' ? success(value) : fail('notBoolean', { value })))
 	.build()
-// A closed kernel that returns one fresh Result from success or fail, so its
-// helpers can be bound once at setup like number and string.
 export const boolean = /* @__PURE__ */ bindInternalLeafHelpers(booleanFactory)

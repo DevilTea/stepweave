@@ -60,6 +60,4 @@ const multipleOfFactory = /* @__PURE__ */ defineValidationStepFactory('multipleO
 		return step<A>(({ value, success, fail }) => matches(value) ? success(value) : fail('notMultipleOf', { value, divisor: args[0] }))
 	})
 	.build()
-// A closed kernel that returns one fresh Result, so its helpers are bound
-// once at setup like minLength.
 export const multipleOf = /* @__PURE__ */ bindInternalLeafHelpers(multipleOfFactory)
