@@ -1825,6 +1825,33 @@ about two key listings saved per object construction.
 verified all 180 cells. The measured artifact SHA-256 is
 `5c01c4ead1a8dd2e16f37bb76bc7d875c07dd6735d67b3b87a6463d4006e3bca`.
 
+### Round 47: nested Pipeline Definition without a spread
+
+Status: retained; the gain is small but consistent. Construction has no
+single dominant cost: a profile of the flat ten-field object spreads
+about a tenth each over Step configuration, runtime registration,
+Pipeline configuration and the `asStep` wrapper. The wrapper built its
+Definition with a conditional spread of `{}` or `{ evidence }`, which
+clones an intermediate object on every call, and read the last Step's
+evidence each time. It now reads that evidence once per Pipeline and
+picks one of two fixed literals in a private `useDefinition` helper. The
+evidence key stays first when present, and every call still builds its
+own frozen Definition, failure, parameter and child arrays.
+
+A new test checks the key order with and without evidence, the values,
+that every part is frozen and that two `asStep` calls share no part.
+Moving the evidence key after `boundary` or sharing the failure array
+fails it; it passes on main. All 381 tests pass, and the 981 recorded,
+240 strict and 240 loose differential cases are identical.
+
+Over 22 paired rounds against main, construction of the flat object ran
+2.5% to 3.1% faster (16/22; main copy 11/22) and the strict rtb object
+2.4% to 4.4% faster (17/22; main copy 8/22). The nested array object,
+timed in the first 10 rounds only, stayed within the control (-0.6%,
+7/10; main copy 3/10). Execution is unchanged because the wrapper's run
+function is the same, so the six-adapter suite is deferred to the next
+material change. [Records](experiments/valchecker-round-47-use-definition.json).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1927,6 +1954,8 @@ verified all 180 cells. The measured artifact SHA-256 is
   strings about 50% faster.
 - **46. Own keys of internal copies.** Retain: construction about 2% to
   5% faster.
+- **47. Nested Pipeline Definition without a spread.** Retain:
+  construction about 2% to 4% faster.
 
 ## Refactor passes
 
