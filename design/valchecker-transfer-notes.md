@@ -2238,6 +2238,43 @@ strict failure and nested array success stayed within the main copy,
 which moved between -11.9% and +5.1% in this noisy run.
 [Records](experiments/valchecker-round-66-single-group.json).
 
+### Round 67: the frame keeps the rest parameter list
+
+Status: rejected. A factory call records its arguments in the
+configuration frame as `Object.freeze([...params])`, a frozen copy of the
+rest parameter array. That array is already fresh and nothing else holds
+it, so the candidate froze it in place. A nested-array construction
+profile put the copy at about 3% of the time, but paired construction
+stayed with the control: trim/min -0.5% in the lower quartile (3/8)
+against a main copy at -2.8% (5/8), flat-10 -3.1% (5/8) against -2.8%
+(6/8), and nested-array +3.4% (3/8) against 0.0%.
+[Records](experiments/valchecker-round-67-frame-params.json),
+[patch](experiments/valchecker-round-67-candidate.patch.txt).
+
+### Round 68: declared codes checked in an index loop
+
+Status: retained. `requireDeclaredCode` checked a failure code with
+`codes.includes(error.code)`. A trim/min failure profile put about 11% of
+the time on that line. The code list is the frozen `Object.keys` of the
+failure docs, so it holds only strings, and a strict comparison in an
+index loop gives the same answer as `includes` for any code value. The
+helper reads `error.code` once, as before, and still throws the same
+TypeError for a missing error.
+
+A new test returns the second of two declared codes and three failures
+with no usable code (`undefined`, `null` and an error without a code);
+throwing a property read error instead of the declared message for a
+missing error fails it. Comparing only the first code fails 28 tests, an
+off-by-one loop 178, and an inverted comparison 165. All 386 tests pass,
+and the 981 recorded cases, the 240 strict and 240 loose object cases,
+the 144 array cases and the 63 `then` lookup cases are identical.
+
+Paired over ten rounds against main with Rounds 64 to 66: trim/min
+failure -7.3% in the lower quartile (10/10) against a main copy at -0.2%
+(4/10); rtb failure -2.9% (5/10), nested-array failure -0.2% (7/10) and
+flat-10 failure +0.2% (6/10), all within the control.
+[Records](experiments/valchecker-round-68-code-check.json).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -2383,6 +2420,10 @@ which moved between -11.9% and +5.1% in this noisy run.
   rtb failure about 6% faster, success within the control.
 - **66. A single group is the issue list.** Retain: rtb failure about
   15% faster, other failures within the control.
+- **67. The frame keeps the rest parameter list.** Reject: construction
+  within the control.
+- **68. Declared codes checked in an index loop.** Retain: trim/min
+  failure about 7% faster, other failures within the control.
 
 ## Refactor passes
 

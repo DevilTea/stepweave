@@ -158,8 +158,17 @@ export function runChannel(mode: Mode, channel: Channel, r: Result<unknown, unkn
 // provenance set for projected failures (escaped or reentrant callbacks cannot
 // authorize another invocation's failure).
 export function requireDeclaredCode(codes: readonly string[], error: any): void {
-	if (!error || !codes.includes(error.code))
-		throw new TypeError('undeclared own failure')
+	// An index loop over the frozen, internal code list: the same strict
+	// comparison for string codes, without the generic includes call on
+	// frozen elements (Round 68).
+	if (error) {
+		const code = error.code
+		for (let index = 0; index < codes.length; index++) {
+			if (codes[index] === code)
+				return
+		}
+	}
+	throw new TypeError('undeclared own failure')
 }
 function declaredError(codes: readonly string[], args: [string, unknown?]) {
 	const error = args.length === 1 ? { code: args[0] } : { code: args[0], payload: args[1] }
