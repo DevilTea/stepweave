@@ -1,16 +1,19 @@
 export async function loadAdapter(name, valcheckerEntry) {
 	if (name === 'stepweave') {
 		const { createBuilder } = await import('stepweave')
-		const { string, array, object, minLength } = await import('stepweave/validation')
+		const { string, number, boolean, array, object, strictObject, minLength } = await import('stepweave/validation')
 		const { trim } = await import('stepweave/steps')
-		const builder = createBuilder({ string, array, object, minLength, trim })
+		const builder = createBuilder({ string, number, boolean, array, object, strictObject, minLength, trim })
 		return {
 			string: () => builder.string(),
+			number: () => builder.number(),
+			boolean: () => builder.boolean(),
 			trimMin: () => builder.string()
 				.trim()
 				.minLength(3),
 			array: item => builder.array(item, 'collect-all'),
 			object: shape => builder.object(shape, 'collect-all'),
+			strictObject: shape => builder.strictObject(shape, 'collect-all'),
 			run: schema => input => schema.execute(input),
 			ok: result => result.ok,
 			value: result => result.value,
@@ -19,15 +22,18 @@ export async function loadAdapter(name, valcheckerEntry) {
 		}
 	}
 	if (name === 'valchecker') {
-		const { createValchecker, string, array, object, toTrimmed, isLengthAtLeast } = await import(valcheckerEntry)
-		const builder = createValchecker({ steps: [string, array, object, toTrimmed, isLengthAtLeast] })
+		const { createValchecker, string, number, boolean, array, object, strictObject, toTrimmed, isLengthAtLeast } = await import(valcheckerEntry)
+		const builder = createValchecker({ steps: [string, number, boolean, array, object, strictObject, toTrimmed, isLengthAtLeast] })
 		return {
 			string: () => builder.string(),
+			number: () => builder.number(),
+			boolean: () => builder.boolean(),
 			trimMin: () => builder.string()
 				.toTrimmed()
 				.isLengthAtLeast(3),
 			array: item => builder.array(item, { collectAllIssues: true }),
 			object: shape => builder.object(shape, { collectAllIssues: true }),
+			strictObject: shape => builder.strictObject(shape, { collectAllIssues: true }),
 			run: schema => input => schema.execute(input),
 			ok: result => !('issues' in result),
 			value: result => result.value,
@@ -40,9 +46,12 @@ export async function loadAdapter(name, valcheckerEntry) {
 		const config = { abortEarly: false, abortPipeEarly: false }
 		return {
 			string: v.string,
+			number: v.number,
+			boolean: v.boolean,
 			trimMin: () => v.pipe(v.string(), v.trim(), v.minLength(3)),
 			array: v.array,
 			object: v.object,
+			strictObject: v.strictObject,
 			run: schema => input => v.safeParse(schema, input, config),
 			ok: result => result.success,
 			value: result => result.output,
@@ -55,6 +64,8 @@ export async function loadAdapter(name, valcheckerEntry) {
 		const z = mini ? await import('zod/mini') : await import('zod')
 		return {
 			string: z.string,
+			number: z.number,
+			boolean: z.boolean,
 			trimMin: mini
 				? () => z.string()
 						.check(z.trim(), z.minLength(3))
@@ -63,6 +74,7 @@ export async function loadAdapter(name, valcheckerEntry) {
 						.min(3),
 			array: z.array,
 			object: z.object,
+			strictObject: z.strictObject,
 			run(schema) {
 				const parser = name === 'zod-compile' ? z.compile(schema) : schema
 				return input => parser.safeParse(input)
