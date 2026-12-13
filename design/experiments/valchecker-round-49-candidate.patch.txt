@@ -1,0 +1,231 @@
+diff --git a/packages/stepweave/src/internal/core.ts b/packages/stepweave/src/internal/core.ts
+index d229e5e..c4e5db7 100644
+--- a/packages/stepweave/src/internal/core.ts
++++ b/packages/stepweave/src/internal/core.ts
+@@ -297,37 +297,53 @@ function makeProjectChildHandles(roles: readonly PropertyKey[], kids: Readonly<R
+ 			: (value: unknown) => verifyResult(child.run(success(value), context))]
+ 	})))
+ }
+-function createSyncProjectChildrenExecutor(definition: Definition, codes: readonly string[], execute: (ctx: any) => any, projectOwn: (error: unknown) => unknown, roles: readonly PropertyKey[], kids: Readonly<Record<PropertyKey, RuntimeStep>>, reuse: boolean): Execution {
+-	let reference: symbol | null | undefined = null
++function childDirects(roles: readonly PropertyKey[], kids: Readonly<Record<PropertyKey, RuntimeStep>>) {
+ 	// Owned children are already registered; their runtime record is final.
+-	const directs = roles.map(role => RuntimeSlot.get(kids[role]!.definition)?.direct)
+-	if (reuse) {
+-		let contextFreeChildren: ReturnType<typeof makeProjectChildHandles> | undefined
+-		// Trusted built-in kernels return exactly one fresh Result minted by
+-		// success, fail or failWith, so their helpers can be bound once, as for
+-		// bound leaves. Custom kernels keep per-call failure provenance below.
+-		const failWith = (error: unknown) => failure(error)
+-		const fail = (...args: [string, unknown?]) => failure(projectOwn(declaredError(codes, args)))
+-		return (r, context) => {
++	return roles.map(role => RuntimeSlot.get(kids[role]!.definition)?.direct)
++}
++// A trusted built-in structure that keeps its child handles internal. Like a
++// bound leaf it also exposes direct(value), which performs exactly what
++// run(success(value)) performs, so a Pipeline or a parent can call it
++// without allocating the incoming Result.
++function createReusableChildrenExecutor(definition: Definition, codes: readonly string[], execute: (ctx: any) => any, projectOwn: (error: unknown) => unknown, roles: readonly PropertyKey[], kids: Readonly<Record<PropertyKey, RuntimeStep>>): BoundLeafExecutor {
++	let reference: symbol | null | undefined = null
++	const directs = childDirects(roles, kids)
++	let contextFreeChildren: ReturnType<typeof makeProjectChildHandles> | undefined
++	// Trusted built-in kernels return exactly one fresh Result minted by
++	// success, fail or failWith, so their helpers can be bound once, as for
++	// bound leaves. Custom kernels keep per-call failure provenance below.
++	const failWith = (error: unknown) => failure(error)
++	const fail = (...args: [string, unknown?]) => failure(projectOwn(declaredError(codes, args)))
++	const direct: DirectExecution = (value, context) => {
++		if (reference !== undefined)
++			reference = checkExecutionReference(definition, reference, context)
++		// Recursive calls still get handles bound to the current context.
++		const children = context === undefined
++			? contextFreeChildren ??= makeProjectChildHandles(roles, kids, directs)
++			: makeProjectChildHandles(roles, kids, directs, context)
++		const result = execute({ success, fail, children, value, failWith })
++		// Record which helper minted the Result before the checked then
++		// lookup can invoke user code and rewrite it.
++		const producedFailure = result.ok === false
++		verifyResult(result)
++		if (!result.ok && !producedFailure)
++			throw new TypeError('unrecognized failure result')
++		return result
++	}
++	return {
++		direct,
++		run: (r, context) => {
++			if (r.ok)
++				return direct(r.value, context)
+ 			if (reference !== undefined)
+ 				reference = checkExecutionReference(definition, reference, context)
+-			if (!r.ok)
+-				return r
+-			// Only built-in kernels that keep child handles internal opt in.
+-			// Recursive calls still get handles bound to the current context.
+-			const children = context === undefined
+-				? contextFreeChildren ??= makeProjectChildHandles(roles, kids, directs)
+-				: makeProjectChildHandles(roles, kids, directs, context)
+-			const result = execute({ success, fail, children, value: r.ok ? r.value : undefined, failWith })
+-			// Record which helper minted the Result before the checked then
+-			// lookup can invoke user code and rewrite it.
+-			const producedFailure = result.ok === false
+-			verifyResult(result)
+-			if (!result.ok && !producedFailure)
+-				throw new TypeError('unrecognized failure result')
+-			return result
+-		}
++			return r
++		},
+ 	}
++}
++function createSyncProjectChildrenExecutor(definition: Definition, codes: readonly string[], execute: (ctx: any) => any, projectOwn: (error: unknown) => unknown, roles: readonly PropertyKey[], kids: Readonly<Record<PropertyKey, RuntimeStep>>): Execution {
++	let reference: symbol | null | undefined = null
++	const directs = childDirects(roles, kids)
+ 	return (r, context) => {
+ 		if (reference !== undefined)
+ 			reference = checkExecutionReference(definition, reference, context)
+@@ -539,76 +555,79 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
+ 										? createBoundProjectLeafExecutor(definition, codes, execute, projectOwn)
+ 										: createBoundOwnLeafExecutor(definition, codes, execute)
+ 									: undefined
+-								const direct = boundLeaf?.direct
++								const reusable = multiProject && reuse ? createReusableChildrenExecutor(definition, codes, execute, projectOwn, roles, kids) : undefined
++								const direct = boundLeaf?.direct ?? reusable?.direct
+ 								const run: (r: Result<unknown, unknown>, context?: ExecutionContext, selected?: string) => ReturnType<Execution> = boundLeaf
+ 									? boundLeaf.run
+-									: leaf
+-										? createSyncLeafExecutor(definition, codes, policy, execute, projectOwn)
+-										: multiProject
+-											? createSyncProjectChildrenExecutor(definition, codes, execute, projectOwn, roles, kids, reuse)
+-											: (r, context, selected) => {
+-													if (reference !== undefined)
+-														reference = checkExecutionReference(definition, reference, context)
+-													return runChannel(mode, channel, r, () => {
+-														const matches = caseMeta ? caseEntries.filter(c => c.match(r.ok ? r.value : undefined)) : []
+-														if (caseMeta && (matches.length !== 1 || (selected !== undefined && matches[0]!.name !== selected)))
+-															throw new TypeError('invalid case selection')
+-														const chosen = matches[0]
+-														const checkCode = (e: any) => {
+-															if (!e || !(chosen?.codes ?? codes).includes(e.code))
+-																throw new TypeError('undeclared own failure')
+-														}
+-														// Only special policy allocates an execution-local origin set.
+-														let observed: WeakSet<object> | undefined
+-														const mark = (r: any) => {
+-															if (policy !== 'own')
+-																(observed ??= new WeakSet<object>()).add(r)
+-															return r
+-														}
+-														const failWith = (error: unknown) => mark(failure(error))
+-														const fail = (...args: [string, unknown?]) => {
+-															const error = args.length === 1 ? { code: args[0] } : { code: args[0], payload: args[1] }
+-															checkCode(error)
+-															return policy === 'project' ? failWith(projectOwn(error)) : mark(failure(error))
+-														}
+-														const handles = roles.length === 0
+-															? Object.freeze({})
+-															: Object.freeze(Object.fromEntries(roles.map(role => [role, (value: unknown) => {
+-																	const collect = (result: any) => {
+-																		verify(result)
+-																		if (policy === 'forward' && !result.ok)
+-																			mark(result)
++									: reusable
++										? reusable.run
++										: leaf
++											? createSyncLeafExecutor(definition, codes, policy, execute, projectOwn)
++											: multiProject
++												? createSyncProjectChildrenExecutor(definition, codes, execute, projectOwn, roles, kids)
++												: (r, context, selected) => {
++														if (reference !== undefined)
++															reference = checkExecutionReference(definition, reference, context)
++														return runChannel(mode, channel, r, () => {
++															const matches = caseMeta ? caseEntries.filter(c => c.match(r.ok ? r.value : undefined)) : []
++															if (caseMeta && (matches.length !== 1 || (selected !== undefined && matches[0]!.name !== selected)))
++																throw new TypeError('invalid case selection')
++															const chosen = matches[0]
++															const checkCode = (e: any) => {
++																if (!e || !(chosen?.codes ?? codes).includes(e.code))
++																	throw new TypeError('undeclared own failure')
++															}
++															// Only special policy allocates an execution-local origin set.
++															let observed: WeakSet<object> | undefined
++															const mark = (r: any) => {
++																if (policy !== 'own')
++																	(observed ??= new WeakSet<object>()).add(r)
++																return r
++															}
++															const failWith = (error: unknown) => mark(failure(error))
++															const fail = (...args: [string, unknown?]) => {
++																const error = args.length === 1 ? { code: args[0] } : { code: args[0], payload: args[1] }
++																checkCode(error)
++																return policy === 'project' ? failWith(projectOwn(error)) : mark(failure(error))
++															}
++															const handles = roles.length === 0
++																? Object.freeze({})
++																: Object.freeze(Object.fromEntries(roles.map(role => [role, (value: unknown) => {
++																		const collect = (result: any) => {
++																			verify(result)
++																			if (policy === 'forward' && !result.ok)
++																				mark(result)
++																			return result
++																		}
++																		const result = (kids[role]!.run as Execution)(success(value), context)
++																		return mode === 'async'
++																			? Promise.resolve(result)
++																					.then(collect)
++																			: collect(result)
++																	}])))
++															const check = (result: any) => {
++																verify(result)
++																if (!result.ok) {
++																	if (keep && !r.ok && result === r)
+ 																		return result
+-																	}
+-																	const result = (kids[role]!.run as Execution)(success(value), context)
+-																	return mode === 'async'
+-																		? Promise.resolve(result)
+-																				.then(collect)
+-																		: collect(result)
+-																}])))
+-														const check = (result: any) => {
+-															verify(result)
+-															if (!result.ok) {
+-																if (keep && !r.ok && result === r)
+-																	return result
+-																if (policy === 'own')
+-																	checkCode(result.error)
+-																else if (!observed?.has(result))
+-																	throw new TypeError('unrecognized failure result')
++																	if (policy === 'own')
++																		checkCode(result.error)
++																	else if (!observed?.has(result))
++																		throw new TypeError('unrecognized failure result')
++																}
++																return result
+ 															}
+-															return result
+-														}
+-														const ctx = { success, fail, children: handles, ...(channel === 'success' ? { value: r.ok ? r.value : undefined } : channel === 'failure' ? { error: r.ok ? undefined : r.error, result: r } : { result: r }), ...(keep
+-															? { retainFailure: (candidate: unknown) => {
+-																	if (r.ok || candidate !== r)
+-																		throw new TypeError('not incoming failure')
+-																	return r
+-																} }
+-															: {}), ...(policy === 'project' ? { failWith } : {}) }
+-														const result = caseMeta ? handlers[chosen!.name](ctx) : execute(ctx)
+-														return completeResult(mode, result, check)
+-													})
+-												}
++															const ctx = { success, fail, children: handles, ...(channel === 'success' ? { value: r.ok ? r.value : undefined } : channel === 'failure' ? { error: r.ok ? undefined : r.error, result: r } : { result: r }), ...(keep
++																? { retainFailure: (candidate: unknown) => {
++																		if (r.ok || candidate !== r)
++																			throw new TypeError('not incoming failure')
++																		return r
++																	} }
++																: {}), ...(policy === 'project' ? { failWith } : {}) }
++															const result = caseMeta ? handlers[chosen!.name](ctx) : execute(ctx)
++															return completeResult(mode, result, check)
++														})
++													}
+ 								const base = { mode, channel, retainFailure: keep, definition, run: leaf || multiProject ? run : (r: Result<unknown, unknown>, context?: ExecutionContext) => run(r, context) }
+ 								const configured = rememberRuntime(caseMeta
+ 									? { ...base, asUnion: () => rememberRuntime(base, operationIdentity), case: (name: string) => {
