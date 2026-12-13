@@ -2207,6 +2207,21 @@ nested array failure -17.2% (9/10), flat failure -15.0% (8/10, main copy
 the main copy.
 [Records](experiments/valchecker-round-64-single-issue-path.json).
 
+### Round 65: the Step's own helper reports a missing key
+
+Status: retained, small. Object, strictObject and looseObject passed
+`validateDeclaredFields` a closure, created on every call, that turned a
+missing key into issues. They now pass their own fail helper, and the
+field loop calls it with `missingKey` and the key, exactly as the closure
+did. Mutants that changed the reported key, the code or the path each
+failed the existing structure tests. All recorded comparison cases and
+`then` lookup counts were identical. Paired lower quartiles over 10
+rounds against the PR #82 runtime: rtb failure -5.9% (10/10, main copy
++1.0%, 3/10); flat-10, nested array, strict and loose rtb moved between
+-9.1% and -1.4% with the main copy between -7.2% and -0.7%, so success
+is within the control.
+[Records](experiments/valchecker-round-65-missing-key-reporter.json).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -2348,6 +2363,8 @@ the main copy.
   nested array 5% to 21% slower, construction about twice as slow.
 - **64. One prefixed issue without the empty rest.** Retain: rtb failure
   about 27% and nested failure about 17% faster; flat failure 8% to 15%.
+- **65. The Step's own helper reports a missing key.** Retain, small:
+  rtb failure about 6% faster, success within the control.
 
 ## Refactor passes
 
