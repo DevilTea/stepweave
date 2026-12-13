@@ -1,0 +1,86 @@
+diff --git a/packages/stepweave/src/validation/structures/looseObject/looseObject.ts b/packages/stepweave/src/validation/structures/looseObject/looseObject.ts
+index a482188..959ef7d 100644
+--- a/packages/stepweave/src/validation/structures/looseObject/looseObject.ts
++++ b/packages/stepweave/src/validation/structures/looseObject/looseObject.ts
+@@ -2,7 +2,7 @@ import type { ObjectContract, ObjectShape, ShapeOutput } from '../object-fields'
+ import { reuseInternalChildHandles } from '../../../internal/core'
+ import { requirePolicy } from '../../../internal/visit'
+ import { defineValidationStepFactory } from '../../../validation-authoring'
+-import { isObjectValue, prepareObjectShape, validateDeclaredFields, writeObjectField } from '../object-fields'
++import { acceptFields, isObjectValue, prepareObjectShape, validateDeclaredFields, writeObjectField } from '../object-fields'
+ 
+ type LooseOutput<S extends ObjectShape> = ShapeOutput<S> & Record<PropertyKey, unknown>
+ interface LooseObjectContract extends ObjectContract {
+@@ -31,7 +31,7 @@ const looseObjectFactory = /* @__PURE__ */ defineValidationStepFactory('looseObj
+ 				if (descriptor)
+ 					writeObjectField(r.value, key, Reflect.get(value, key), descriptor.enumerable)
+ 			}
+-			return success(r.value as LooseOutput<A[0]>)
++			return acceptFields(r, success<LooseOutput<A[0]>>)
+ 		} })
+ 	})
+ 	.build()
+diff --git a/packages/stepweave/src/validation/structures/object-fields.ts b/packages/stepweave/src/validation/structures/object-fields.ts
+index 0427f22..f0d0b84 100644
+--- a/packages/stepweave/src/validation/structures/object-fields.ts
++++ b/packages/stepweave/src/validation/structures/object-fields.ts
+@@ -1,4 +1,4 @@
+-import type { ArgumentsDependent, Output, Result, Step } from '../../index'
++import type { ArgumentsDependent, Output, Result, Step, Success } from '../../index'
+ import type { Policy } from '../../internal/visit'
+ import type { Issues, ValidationContract } from '../../validation-authoring'
+ import type { Cause, ChildStep, ValidationChild } from '../shared'
+@@ -112,3 +112,9 @@ export function validateDeclaredFields<C>(
+ 	}
+ 	return issues ? failure(joinIssueGroups(issues)) : success(out ?? {})
+ }
++// validateDeclaredFields mints its success with the core helper. A Step
++// accepting with that same helper (every built-in kernel does) returns the
++// fresh Result itself instead of a second copy of it (Round 60).
++export function acceptFields<O, S>(r: Success<Record<PropertyKey, unknown>>, accept: (output: O) => S): S {
++	return (accept as unknown) === success ? r as unknown as S : accept(r.value as O)
++}
+diff --git a/packages/stepweave/src/validation/structures/object/object.ts b/packages/stepweave/src/validation/structures/object/object.ts
+index 284781e..f508fde 100644
+--- a/packages/stepweave/src/validation/structures/object/object.ts
++++ b/packages/stepweave/src/validation/structures/object/object.ts
+@@ -9,7 +9,7 @@ import { registerLowering } from '../../../internal/lowering'
+ import { requirePolicy } from '../../../internal/visit'
+ import { defineValidationStepFactory } from '../../../validation-authoring'
+ import { projectedFailure } from '../../lowering'
+-import { isObjectValue, prepareObjectShape, validateDeclaredFields } from '../object-fields'
++import { acceptFields, isObjectValue, prepareObjectShape, validateDeclaredFields } from '../object-fields'
+ 
+ type OwnCause = Own<ObjectFailures>
+ type RejectArgs = [code: 'notObject', payload: ObjectFailures['notObject']] | [code: 'missingKey', payload: ObjectFailures['missingKey']]
+@@ -28,7 +28,7 @@ function evaluate<O, C, S, F extends Failure<Issues<C | OwnCause>>>(
+ 	if (!isObjectValue(value))
+ 		return reject('notObject', { value })
+ 	const r = validateDeclaredFields<C | OwnCause>(value, keys, handles, key => reject('missingKey', { key }).error, policy)
+-	return r.ok ? accept(r.value as O) : rejectWith(r.error)
++	return r.ok ? acceptFields(r, accept) : rejectWith(r.error)
+ }
+ const objectFactory = /* @__PURE__ */ defineValidationStepFactory('object', { mode: 'sync' })
+ 	.description('Validate declared own properties')
+diff --git a/packages/stepweave/src/validation/structures/strictObject/strictObject.ts b/packages/stepweave/src/validation/structures/strictObject/strictObject.ts
+index 05ed08a..0c51b9a 100644
+--- a/packages/stepweave/src/validation/structures/strictObject/strictObject.ts
++++ b/packages/stepweave/src/validation/structures/strictObject/strictObject.ts
+@@ -3,7 +3,7 @@ import { reuseInternalChildHandles } from '../../../internal/core'
+ import { listOwnKeys } from '../../../internal/own-keys'
+ import { requirePolicy } from '../../../internal/visit'
+ import { defineValidationStepFactory, joinIssueGroups } from '../../../validation-authoring'
+-import { isObjectValue, prepareObjectShape, validateDeclaredFields } from '../object-fields'
++import { acceptFields, isObjectValue, prepareObjectShape, validateDeclaredFields } from '../object-fields'
+ 
+ interface StrictObjectFailures extends ObjectFailures {
+ 	unexpectedKeys: { keys: readonly (string | symbol)[], expectedKeys: readonly (string | symbol)[] }
+@@ -36,7 +36,7 @@ const strictObjectFactory = /* @__PURE__ */ defineValidationStepFactory('strictO
+ 			const r = validateDeclaredFields(value, keys, handles(children), key => fail('missingKey', { key }).error, policy)
+ 			if (unexpected)
+ 				return r.ok ? unexpected : failWith(joinIssueGroups([unexpected.error, r.error]))
+-			return r.ok ? success(r.value as ShapeOutput<A[0]>) : failWith(r.error)
++			return r.ok ? acceptFields(r, success<ShapeOutput<A[0]>>) : failWith(r.error)
+ 		} })
+ 	})
+ 	.build()
