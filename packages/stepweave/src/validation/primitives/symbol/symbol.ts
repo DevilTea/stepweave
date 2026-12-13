@@ -10,6 +10,4 @@ const symbolFactory = /* @__PURE__ */ defineValidationStepFactory('symbol', { mo
 	.failureDocs({ notSymbol: { description: 'Expected symbol' } })
 	.implement(({ step }) => () => step(({ value, success, fail }) => typeof value === 'symbol' ? success(value) : fail('notSymbol', { value })))
 	.build()
-// A closed kernel that returns one fresh Result, so its helpers are bound
-// once at setup like number and string.
 export const symbol = /* @__PURE__ */ bindInternalLeafHelpers(symbolFactory)

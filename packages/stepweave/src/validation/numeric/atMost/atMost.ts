@@ -19,6 +19,4 @@ const atMostFactory = /* @__PURE__ */ defineValidationStepFactory('atMost', { mo
 	.dependent()
 	.implement(({ step }) => <const A extends AtMostContract['params']>(...args: A) => step<A>(({ value, success, fail }) => value <= args[0] ? success(value) : fail('notAtMost', { value, maximum: args[0] })))
 	.build()
-// A closed kernel that returns one fresh Result, so its helpers are bound
-// once at setup like minLength.
 export const atMost = /* @__PURE__ */ bindInternalLeafHelpers(atMostFactory)

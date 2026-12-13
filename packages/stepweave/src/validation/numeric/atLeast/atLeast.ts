@@ -19,6 +19,4 @@ const atLeastFactory = /* @__PURE__ */ defineValidationStepFactory('atLeast', { 
 	.dependent()
 	.implement(({ step }) => <const A extends AtLeastContract['params']>(...args: A) => step<A>(({ value, success, fail }) => value >= args[0] ? success(value) : fail('notAtLeast', { value, minimum: args[0] })))
 	.build()
-// A closed kernel that returns one fresh Result, so its helpers are bound
-// once at setup like minLength.
 export const atLeast = /* @__PURE__ */ bindInternalLeafHelpers(atLeastFactory)

@@ -16,6 +16,4 @@ const integerFactory = /* @__PURE__ */ defineValidationStepFactory('integer', { 
 	.dependent()
 	.implement(({ step }) => () => step(({ value, success, fail }) => Number.isInteger(value) ? success(value) : fail('notInteger', { value })))
 	.build()
-// A closed kernel that returns one fresh Result, so its helpers are bound
-// once at setup like minLength.
 export const integer = /* @__PURE__ */ bindInternalLeafHelpers(integerFactory)

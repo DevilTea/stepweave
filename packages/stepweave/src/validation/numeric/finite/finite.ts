@@ -16,6 +16,4 @@ const finiteFactory = /* @__PURE__ */ defineValidationStepFactory('finite', { mo
 	.dependent()
 	.implement(({ step }) => () => step(({ value, success, fail }) => Number.isFinite(value) ? success(value) : fail('notFinite', { value })))
 	.build()
-// A closed kernel that returns one fresh Result, so its helpers are bound
-// once at setup like minLength.
 export const finite = /* @__PURE__ */ bindInternalLeafHelpers(finiteFactory)

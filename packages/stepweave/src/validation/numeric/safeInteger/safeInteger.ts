@@ -16,6 +16,4 @@ const safeIntegerFactory = /* @__PURE__ */ defineValidationStepFactory('safeInte
 	.dependent()
 	.implement(({ step }) => () => step(({ value, success, fail }) => Number.isSafeInteger(value) ? success(value) : fail('notSafeInteger', { value })))
 	.build()
-// A closed kernel that returns one fresh Result, so its helpers are bound
-// once at setup like minLength.
 export const safeInteger = /* @__PURE__ */ bindInternalLeafHelpers(safeIntegerFactory)

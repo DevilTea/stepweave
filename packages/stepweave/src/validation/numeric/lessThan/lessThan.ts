@@ -19,6 +19,4 @@ const lessThanFactory = /* @__PURE__ */ defineValidationStepFactory('lessThan', 
 	.dependent()
 	.implement(({ step }) => <const A extends LessThanContract['params']>(...args: A) => step<A>(({ value, success, fail }) => value < args[0] ? success(value) : fail('notLessThan', { value, maximum: args[0] })))
 	.build()
-// A closed kernel that returns one fresh Result, so its helpers are bound
-// once at setup like minLength.
 export const lessThan = /* @__PURE__ */ bindInternalLeafHelpers(lessThanFactory)
