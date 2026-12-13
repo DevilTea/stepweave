@@ -1,5 +1,6 @@
 import type { ArgumentsDependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
+import { bindInternalLeafHelpers } from '../../../internal/core'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 
 type Constructor = abstract new (...args: never[]) => unknown
@@ -17,7 +18,7 @@ interface InstanceContract extends ValidationContract, ArgumentsDependent {
 	output: InstanceOutput<this['args'][0]>
 	failures: InstanceFailure<this['args'][0]>
 }
-export const instance = /* @__PURE__ */ defineValidationStepFactory('instance', { mode: 'sync' })
+const instanceFactory = /* @__PURE__ */ defineValidationStepFactory('instance', { mode: 'sync' })
 	.description('Validate native instanceof against a configured constructor.')
 	.contract<InstanceContract>()
 	.failureDocs({ notInstance: { description: 'Expected instanceof match' } })
@@ -28,3 +29,4 @@ export const instance = /* @__PURE__ */ defineValidationStepFactory('instance', 
 		return step<A>(({ value, success, fail }) => value instanceof expected ? success(value as InstanceOutput<(readonly unknown[] & A)[0]>) : fail('notInstance', { value, expected }))
 	})
 	.build()
+export const instance = /* @__PURE__ */ bindInternalLeafHelpers(instanceFactory)

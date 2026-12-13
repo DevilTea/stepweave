@@ -1651,6 +1651,36 @@ dominated by work unrelated to the change, so they are not used.
 verified all 180 cells. The measured artifact SHA-256 is
 `092b2b65aab29e547d33fdd917471bb9f7373ac75270586e6f43c64445ceb290`.
 
+### Round 41: size, measurement, membership, instance and date checks bind their leaf helpers
+
+Status: retained; full local check and six-adapter verification passed.
+`maxSize`, `minSize`, `size`, `empty`, `notEmpty`, `has`, `hasValue`,
+`includes`, `blob`, `file`, `instance` and `date` have closed kernels
+that return one fresh Result from `success` or `fail`, so they now
+register with `bindInternalLeafHelpers`. The conversion and JSON steps
+and `oneOf` pass the same check and are left for the next round, so each
+round stays one family. `before`, `after` and `lookup` are built through
+wrapper factories and are left out.
+
+A new collection test checks all twelve: a direct runtime (fails on
+main), incoming-failure passthrough, identity of accepted values, and
+exact failures inside a collect-all object and alone, including a `NaN`
+member for `hasValue`, an explicit and an omitted `includes` position,
+an invalid `Date`, and a `Blob` that is not a `File`. The behaviour
+assertions also pass on main. All 374 tests pass, and the 981 recorded
+cases and 240 strict differential cases are identical.
+
+On an object of a `Set` checked with `instance`, `minSize`, `maxSize`
+and `has`, an array checked with `includes` and `notEmpty`, and a
+`date()` field (collect-all), 12 paired rounds ran 42.9% faster (12/12,
+the main copy moved +2.2%). The first run showed the untouched format
+object at +7.6%; a repeat put it at -1.7%, with the affix object at
++0.3%, so it was noise. Construction stayed within the control.
+[Records](experiments/valchecker-round-41-collections.json). The
+[six-adapter suite](experiments/valchecker-round-41-validator-suite.json)
+verified all 180 cells. The measured artifact SHA-256 is
+`f88eba4a76e660bc207482cc336576e73daff5f08eaf3d8aeedd58b7cb38852d`.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1741,6 +1771,8 @@ verified all 180 cells. The measured artifact SHA-256 is
   Retain: six leaves; an object of them about 38% faster.
 - **40. Format checks bind their leaf helpers.**
   Retain: sixteen format checks; an object of five about 24% faster.
+- **41. Collection, instance and date checks bind their leaf helpers.**
+  Retain: twelve checks; an object of them about 43% faster.
 
 ## Refactor passes
 

@@ -1,5 +1,6 @@
 import type { ArgumentsDependent, Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
+import { bindInternalLeafHelpers } from '../../../internal/core'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 
 interface HasValueFailure<V, E> { notHasValue: { value: V, expected: E } }
@@ -9,7 +10,7 @@ interface HasValue extends ValidationContract, ArgumentsDependent, Dependent {
 	output: this['currentInput']
 	failures: HasValueFailure<this['currentInput'], this['args'][0]>
 }
-export const hasValue = /* @__PURE__ */ defineValidationStepFactory('hasValue', { mode: 'sync' })
+const hasValueFactory = /* @__PURE__ */ defineValidationStepFactory('hasValue', { mode: 'sync' })
 	.description('Has value')
 	.contract<HasValue>()
 	.failureDocs({ notHasValue: { description: 'Value not present' } })
@@ -22,3 +23,4 @@ export const hasValue = /* @__PURE__ */ defineValidationStepFactory('hasValue', 
 		return fail('notHasValue', { value, expected: args[0] })
 	}))
 	.build()
+export const hasValue = /* @__PURE__ */ bindInternalLeafHelpers(hasValueFactory)

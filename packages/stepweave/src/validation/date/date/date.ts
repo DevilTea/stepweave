@@ -1,4 +1,5 @@
 import type { ValidationContract } from '../../../validation-authoring'
+import { bindInternalLeafHelpers } from '../../../internal/core'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 import { readDateTime } from '../shared'
 
@@ -7,7 +8,7 @@ interface DateContract extends ValidationContract {
 	output: Date
 	failures: { notDate: { value: unknown }, invalidDate: { value: Date } }
 }
-export const date = /* @__PURE__ */ defineValidationStepFactory('date', { mode: 'sync' })
+const dateFactory = /* @__PURE__ */ defineValidationStepFactory('date', { mode: 'sync' })
 	.description('Validate a genuine and valid Date.')
 	.contract<DateContract>()
 	.failureDocs({ notDate: { description: 'Expected Date' }, invalidDate: { description: 'Expected valid Date' } })
@@ -20,3 +21,4 @@ export const date = /* @__PURE__ */ defineValidationStepFactory('date', { mode: 
 		return success(value as Date)
 	}))
 	.build()
+export const date = /* @__PURE__ */ bindInternalLeafHelpers(dateFactory)

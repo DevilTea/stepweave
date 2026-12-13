@@ -1,6 +1,7 @@
 import type { ArgumentsDependent, Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
 import type { SizeBearing } from '../../measurement/shared'
+import { bindInternalLeafHelpers } from '../../../internal/core'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 
 interface MinSizeFailure<V, N> { notMinSize: { value: V, minimum: N, size: number } }
@@ -10,7 +11,7 @@ interface MinSizeContract extends ValidationContract, Dependent, ArgumentsDepend
 	output: this['currentInput']
 	failures: MinSizeFailure<this['currentInput'], this['args'][0]>
 }
-export const minSize = /* @__PURE__ */ defineValidationStepFactory('minSize', { mode: 'sync' })
+const minSizeFactory = /* @__PURE__ */ defineValidationStepFactory('minSize', { mode: 'sync' })
 	.description('Expected size at least the minimum')
 	.contract<MinSizeContract>()
 	.failureDocs({ notMinSize: { description: 'Expected size at least the minimum' } })
@@ -20,3 +21,4 @@ export const minSize = /* @__PURE__ */ defineValidationStepFactory('minSize', { 
 		return size >= args[0] ? success(value) : fail('notMinSize', { value, minimum: args[0], size })
 	}))
 	.build()
+export const minSize = /* @__PURE__ */ bindInternalLeafHelpers(minSizeFactory)
