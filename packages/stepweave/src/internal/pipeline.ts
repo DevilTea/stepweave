@@ -134,16 +134,20 @@ function createPipelineExecutor(mode: Mode, definition: PipelineDefinition, runs
 		return r
 	}
 }
-// The Definition of a Pipeline nested as a Step. Two literals instead of a
-// conditional spread keep the optional evidence key first without cloning
-// an intermediate object on every asStep call.
-function useDefinition(mode: Mode, evidence: unknown, boundary: ReturnType<typeof summarizeBoundary>, definition: PipelineDefinition) {
+// The frozen Definition of a Pipeline nested as a Step. Its last evidence
+// and boundary summary are read from the frozen Step Definitions here, so
+// fluent Pipelines that are never nested skip them (Round 55). Two literals
+// instead of a conditional spread keep the optional evidence key first
+// without cloning an intermediate object (Round 47).
+function useDefinition(mode: Mode, definition: PipelineDefinition) {
+	const evidence = definition.steps.at(-1)?.evidence
+	const boundary = summarizeBoundary(definition.steps)
 	const failures = Object.freeze([])
 	const params = Object.freeze([])
 	const children = Object.freeze([Object.freeze({ role: 'pipeline', definition })])
-	return evidence === undefined
+	return freezeDefinition(evidence === undefined
 		? { boundary, operation: 'use', mode, channel: 'success' as const, retainFailure: false, failureInventory: 'declared' as const, failures, failurePolicy: 'forward' as const, params, children }
-		: { evidence, boundary, operation: 'use', mode, channel: 'success' as const, retainFailure: false, failureInventory: 'declared' as const, failures, failurePolicy: 'forward' as const, params, children }
+		: { evidence, boundary, operation: 'use', mode, channel: 'success' as const, retainFailure: false, failureInventory: 'declared' as const, failures, failurePolicy: 'forward' as const, params, children })
 }
 function configurePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]) {
 	if (mode !== 'sync' && mode !== 'async')
@@ -165,10 +169,7 @@ function configurePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]) {
 	const runs = Object.freeze(runtimes)
 	const execute = createPipelineExecutor(mode, definition, runs, mode === 'sync' && definition.steps.length > 0 ? getDirectRuntime(definition.steps[0]!) : undefined)
 	let reference: symbol | null | undefined = null
-	// The boundary summary and the last evidence only describe this Pipeline
-	// nested as a Step. Intermediate fluent Pipelines are rarely nested, so
-	// both are read from the frozen Definitions when asStep is called.
-	const asStep = () => rememberRuntime({ mode, channel: 'success', definition: freezeDefinition(useDefinition(mode, definition.steps.at(-1)?.evidence, summarizeBoundary(definition.steps), definition)), run: (r: Result<unknown, unknown>, context?: ExecutionContext) => {
+	const asStep = () => rememberRuntime({ mode, channel: 'success', definition: useDefinition(mode, definition), run: (r: Result<unknown, unknown>, context?: ExecutionContext) => {
 		if (reference !== undefined)
 			reference = checkExecutionReference(definition, reference, context)
 		return mode === 'async' ? (async () => r.ok ? await execute(r.value, context) : r)() : r.ok ? execute(r.value, context) : r
