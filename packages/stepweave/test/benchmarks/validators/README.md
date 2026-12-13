@@ -56,6 +56,14 @@ medians in ns/op. Schema construction and execution are separate fixtures.
   To change pins, update both together in an isolated consumer with the
   repo's pnpm policy. Valchecker uses the commit in `fixtures.mjs`.
 
+The `rtb-*` fixtures reuse the object case of
+[typescript-runtime-type-benchmarks](https://github.com/moltar/typescript-runtime-type-benchmarks)
+(MIT, commit `f398533`): its data and its loose and strict schemas.
+That project times only the valid object. Here the loose schema is also
+timed with unknown keys, which must be removed from the output, and with
+one invalid field. A strict schema with an unknown key is not timed,
+because the libraries report that issue at different paths.
+
 To add a case, define its schema, fixed input factory and expected output
 or ordered issue paths in `fixtures.mjs`. To add an adapter, implement the
 schema constructors and native Result accessors in `adapters.mjs` and
