@@ -1713,6 +1713,28 @@ object (+2.7%) and construction stayed within the control.
 verified all 180 cells. The measured artifact SHA-256 is
 `210c642920145cb4f303349b13b94590ab44be083c7f2005a3f5ffbeee633e91`.
 
+### Round 43: bound leaves reuse one helper context
+
+Status: rejected; the runtime remains the Round 42 version. Each bound
+leaf executor allocates a `{ success, fail, value }` context per call.
+The candidate kept one context per executor, set `value` before the
+kernel and cleared it in a `finally`, and documented that a bound kernel
+must read the context on entry and never keep it. All 65 bound kernels
+destructure their parameter, and the 981 recorded cases and 240 strict
+differential cases were identical.
+
+In 12 paired rounds the candidate read +18.2% on trim/min, +1.1% on the
+flat object and -10.2% on the flat failure, with the main copy moving up
+to +27% on the strict rtb object. A second interleaved run of main, a
+main copy, the candidate and a variant without the `finally` read
+trim/min +9.5% and +14.1%, flat +34.5% and +15.1% (main copy +9.5%),
+and a single string +3.4% and +7.3%. Both variants are slower on success
+paths. The likely cause is that V8 already removes the fresh context once
+the kernel is inlined, while a shared mutable object cannot be removed.
+The [samples](experiments/valchecker-round-43-context-reuse.json) and
+[candidate patch](experiments/valchecker-round-43-candidate.patch.txt)
+are kept.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1807,6 +1829,8 @@ verified all 180 cells. The measured artifact SHA-256 is
   Retain: twelve checks; an object of them about 43% faster.
 - **42. Conversion, JSON and oneOf steps bind their leaf helpers.**
   Retain: eleven steps; an object of them about 28% to 34% faster.
+- **43. Bound leaves reuse one helper context.** Reject: slower on
+  success paths, likely because V8 already removes the fresh context.
 
 ## Refactor passes
 
@@ -1897,7 +1921,8 @@ code changed; 375 tests and `pnpm check` passed.
 ## Next experiment
 
 The remaining per-field work is the bound leaf invocation (a fresh helper
-context and the kernel Result check, which stays), the multi-child
+context, which Round 43 showed is cheaper than a shared one, and the kernel
+Result check, which stays), the multi-child
 executor's per-call `fail` and `failWith` closures and helper context, and
 `validateDeclaredFields` (keyed handle lookup and the declared output
 copy). Valchecker calls a prepared array of property executors and writes
