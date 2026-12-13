@@ -221,6 +221,8 @@ function createBuilderCore<M extends Mode, R extends RuntimeRegistry>(mode: M, r
 		// Only the final fluent object escapes. Do not freeze or register the
 		// temporary property record used to configure it.
 		const configured = configurePipeline(mode, steps)
+		// A method definition, as in the former Object.assign source: it is
+		// named use and has no prototype property.
 		const { use } = { use(s: AnyStep | Pipeline<any, any, any, Mode>) {
 			return build([...steps, asStep(s)])
 		} }
