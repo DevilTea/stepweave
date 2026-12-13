@@ -1619,6 +1619,38 @@ stayed within the control.
 verified all 180 cells. The measured artifact SHA-256 is
 `9d115c17e195f0f6b76fd61f79f1955ceb6a00a9d4436e673f9fd639ad51fa7d`.
 
+### Round 40: format checks bind their leaf helpers
+
+Status: retained; full local check and six-adapter verification passed.
+Sixteen format checks (`base64`, `base64Url`, `cuid2`, `email`, `emoji`,
+`hex`, `hostname`, `ip`, `isoDate`, `isoDateTime`, `isoTime`,
+`jwtFormat`, `mac`, `nanoid`, `ulid` and `uuid`) have closed kernels
+that return one fresh Result from `success` or `fail`, so they now
+register with `bindInternalLeafHelpers`. `mimeType` and `url` are built
+through wrapper factories, like `matches`, and are left for a separate
+look.
+
+A new format test checks all sixteen: a direct runtime (fails on main),
+incoming-failure passthrough, one standard valid and one invalid input
+per check with its exact failure code and payload (including the `emoji`
+mode and the `ip` version), and exact failures inside a collect-all
+object. The valid and invalid inputs come from the formats' own
+definitions, and the behaviour assertions also pass on main. All 373
+tests pass, and the 981 recorded cases and 240 strict differential cases
+are identical.
+
+On an object of `hex`, `uuid`, `ulid`, `nanoid` and `isoDate` string
+fields (collect-all), 12 paired rounds ran 24.0% faster (12/12, the
+main copy moved +0.4%). The affix object (-0.9%) and the rtb loose
+object (+0.1%) stayed within the control. Construction of the format
+object and of flat-10 moved within a control that itself moved up to
+7.7% across two paired runs. Cachegrind counts for these harnesses were
+dominated by work unrelated to the change, so they are not used.
+[Records](experiments/valchecker-round-40-formats.json). The
+[six-adapter suite](experiments/valchecker-round-40-validator-suite.json)
+verified all 180 cells. The measured artifact SHA-256 is
+`092b2b65aab29e547d33fdd917471bb9f7373ac75270586e6f43c64445ceb290`.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1707,6 +1739,8 @@ verified all 180 cells. The measured artifact SHA-256 is
   eleven refinements; a refined object about 32% faster.
 - **39. Dependent primitives and text affixes bind their leaf helpers.**
   Retain: six leaves; an object of them about 38% faster.
+- **40. Format checks bind their leaf helpers.**
+  Retain: sixteen format checks; an object of five about 24% faster.
 
 ## Refactor passes
 

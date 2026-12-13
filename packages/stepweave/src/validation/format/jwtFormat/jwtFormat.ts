@@ -1,5 +1,6 @@
 import type { Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
+import { bindInternalLeafHelpers } from '../../../internal/core'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 import { canonicalBase64 } from '../base64-shared'
 
@@ -48,7 +49,7 @@ function createMatcher(): (value: string) => boolean {
 		}
 	}
 }
-export const jwtFormat = /* @__PURE__ */ defineValidationStepFactory('jwtFormat', { mode: 'sync' })
+const jwtFormatFactory = /* @__PURE__ */ defineValidationStepFactory('jwtFormat', { mode: 'sync' })
 	.description('Compact JWS JWT format only; not authentication')
 	.contract<JwtContract>()
 	.failureDocs({ notJwtFormat: { description: 'Expected compact JWT format' } })
@@ -58,3 +59,4 @@ export const jwtFormat = /* @__PURE__ */ defineValidationStepFactory('jwtFormat'
 		return step(({ value, success, fail }) => matches(value) ? success(value) : fail('notJwtFormat', { value }))
 	})
 	.build()
+export const jwtFormat = /* @__PURE__ */ bindInternalLeafHelpers(jwtFormatFactory)

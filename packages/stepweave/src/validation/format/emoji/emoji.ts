@@ -1,5 +1,6 @@
 import type { ArgumentsDependent, Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
+import { bindInternalLeafHelpers } from '../../../internal/core'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 import { structuralPattern } from '../emoji-shared'
 
@@ -26,7 +27,7 @@ function matcher(mode: Mode): (value: string) => boolean {
 		throw new TypeError(`Emoji mode ${mode} is unavailable on this runtime`, { cause })
 	}
 }
-export const emoji = /* @__PURE__ */ defineValidationStepFactory('emoji', { mode: 'sync' })
+const emojiFactory = /* @__PURE__ */ defineValidationStepFactory('emoji', { mode: 'sync' })
 	.description('Emoji sequence text')
 	.contract<EmojiContract>()
 	.failureDocs({ notEmoji: { description: 'Expected emoji sequence text in configured mode' } })
@@ -39,3 +40,4 @@ export const emoji = /* @__PURE__ */ defineValidationStepFactory('emoji', { mode
 		return step<A>(({ value, success, fail }) => matches(value) ? success(value) : fail('notEmoji', { value, mode }))
 	})
 	.build()
+export const emoji = /* @__PURE__ */ bindInternalLeafHelpers(emojiFactory)

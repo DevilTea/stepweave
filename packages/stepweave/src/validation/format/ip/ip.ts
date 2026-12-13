@@ -1,5 +1,6 @@
 import type { ArgumentsDependent, Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
+import { bindInternalLeafHelpers } from '../../../internal/core'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 import { addressVersion } from '../ip-shared'
 
@@ -11,7 +12,7 @@ interface IpContract extends ValidationContract, ArgumentsDependent, Dependent {
 	output: this['currentInput']
 	failures: IpFailure<this['currentInput'], Version<this['args']>>
 }
-export const ip = /* @__PURE__ */ defineValidationStepFactory('ip', { mode: 'sync' })
+const ipFactory = /* @__PURE__ */ defineValidationStepFactory('ip', { mode: 'sync' })
 	.description('IPv4 or IPv6 address text')
 	.contract<IpContract>()
 	.failureDocs({ notIp: { description: 'Expected IP address of configured version' } })
@@ -26,3 +27,4 @@ export const ip = /* @__PURE__ */ defineValidationStepFactory('ip', { mode: 'syn
 		})
 	})
 	.build()
+export const ip = /* @__PURE__ */ bindInternalLeafHelpers(ipFactory)
