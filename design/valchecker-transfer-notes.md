@@ -1735,6 +1735,37 @@ The [samples](experiments/valchecker-round-43-context-reuse.json) and
 [candidate patch](experiments/valchecker-round-43-candidate.patch.txt)
 are kept.
 
+### Round 44: object fields call their handles from a list
+
+Status: retained. `validateDeclaredFields` looked up each field's child
+handle by key on the frozen handle record, a keyed load that sees a
+different key every iteration. `object`, `strictObject` and
+`looseObject` now pass a list of handles in key order. Each configured
+object keeps the list for the last handle record it saw and rebuilds it
+when a different record arrives; context-free calls reuse one record, so
+they reuse one list. A nested call of the same object with a
+context-bound record replaces the kept list, but the outer call already
+holds its own. The private lowering builds its list once.
+
+A new test checks the list order (with a symbol key), that one record
+keeps one list and a new record gets a new one, and runs a recursive
+tree through all three object steps, where the same object runs nested
+before the outer call reaches its last field, for exact outputs and
+failures. Keeping the first list forever, or reversing it, fails both
+tests; the tree test also passes on main. All 377 tests pass, and the 981
+recorded cases and 240 strict differential cases are identical.
+
+In 12 paired rounds against main, the flat object of ten strings ran
+14.4% faster (11/12), the rtb loose object 10.2% (12/12) and the rtb
+strict object 8.1% (11/12), with the main copy within 0.5%. The flat
+failure read -4.2%, the nested array -1.4%, and construction +1.4%
+(main copy +1.0%). A looseObject of ten strings read +3.5% at the median
+and -6.4% at the lower quartile: it does not reuse its handle record, so
+its list is rebuilt per call. [Records](experiments/valchecker-round-44-field-handles.json). The
+[six-adapter suite](experiments/valchecker-round-44-validator-suite.json)
+verified all 180 cells. The measured artifact SHA-256 is
+`e63e06a709414e8f1d95647e0b43ca6ff39942899631b97462c6bf98285a0161`.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1831,6 +1862,8 @@ are kept.
   Retain: eleven steps; an object of them about 28% to 34% faster.
 - **43. Bound leaves reuse one helper context.** Reject: slower on
   success paths, likely because V8 already removes the fresh context.
+- **44. Object fields call their handles from a list.** Retain: flat,
+  rtb loose and rtb strict objects about 8% to 14% faster.
 
 ## Refactor passes
 
@@ -1924,8 +1957,8 @@ The remaining per-field work is the bound leaf invocation (a fresh helper
 context, which Round 43 showed is cheaper than a shared one, and the kernel
 Result check, which stays), the multi-child
 executor's per-call `fail` and `failWith` closures and helper context, and
-`validateDeclaredFields` (keyed handle lookup and the declared output
-copy). Valchecker calls a prepared array of property executors and writes
+`validateDeclaredFields` (the declared output copy and keyed store; Round 44
+replaced the keyed handle lookup with a list). Valchecker calls a prepared array of property executors and writes
 into a plain object. Round 14 bound the multi-child failure helpers but slowed
 nested construction; revisit it only in a construction-neutral form.
 Then look for other trusted leaves that still use the generic leaf

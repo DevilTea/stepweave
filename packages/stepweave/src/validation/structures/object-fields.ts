@@ -45,10 +45,28 @@ function createDeclaredOutput(keys: readonly (string | symbol)[]): Record<Proper
 	return { ...template }
 }
 
+export type FieldHandle<C> = (value: unknown) => Result<unknown, Issues<C>>
+
+// Field handles in key order, so each field indexes a list instead of
+// looking its key up in the handle record. Handle records are frozen, and
+// context-free calls reuse one record, so the list built for the last
+// record is kept and rebuilt only when a different record arrives.
+export function createFieldHandleList(keys: readonly (string | symbol)[]): <C>(children: Readonly<Record<PropertyKey, FieldHandle<C>>>) => readonly FieldHandle<C>[] {
+	let record: object | undefined
+	let list: readonly FieldHandle<any>[] = []
+	return (children) => {
+		if (children !== record) {
+			list = keys.map(key => children[key]!)
+			record = children
+		}
+		return list
+	}
+}
+
 export function validateDeclaredFields<C>(
 	value: object,
 	keys: readonly (string | symbol)[],
-	children: Readonly<Record<PropertyKey, (value: unknown) => Result<unknown, Issues<C>>>>,
+	handles: readonly FieldHandle<C>[],
 	missing: (key: PropertyKey) => Issues<C>,
 	policy: Policy,
 ): Result<Record<PropertyKey, unknown>, Issues<C>> {
@@ -63,7 +81,7 @@ export function validateDeclaredFields<C>(
 			group = prependPath(key, missing(key))
 		}
 		else {
-			const result = children[key]!((value as Record<PropertyKey, unknown>)[key])
+			const result = handles[index]!((value as Record<PropertyKey, unknown>)[key])
 			if (result.ok) {
 				if (!issues) {
 					out ??= createDeclaredOutput(keys)

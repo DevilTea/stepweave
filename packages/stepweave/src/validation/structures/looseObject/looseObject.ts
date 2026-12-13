@@ -1,7 +1,7 @@
 import type { ObjectContract, ObjectShape, ShapeOutput } from '../object-fields'
 import { requirePolicy } from '../../../internal/visit'
 import { defineValidationStepFactory } from '../../../validation-authoring'
-import { isObjectValue, normalizeObjectShape, validateDeclaredFields, writeObjectField } from '../object-fields'
+import { createFieldHandleList, isObjectValue, normalizeObjectShape, validateDeclaredFields, writeObjectField } from '../object-fields'
 
 type LooseOutput<S extends ObjectShape> = ShapeOutput<S> & Record<PropertyKey, unknown>
 interface LooseObjectContract extends ObjectContract {
@@ -17,10 +17,11 @@ export const looseObject = /* @__PURE__ */ defineValidationStepFactory('looseObj
 		const snapshot = normalizeObjectShape<A[0]>(shape)
 		const keys = Reflect.ownKeys(snapshot)
 		const known = new Set(keys)
+		const handles = createFieldHandleList(keys)
 		return step<A>({ children: snapshot, execute: ({ value, success, fail, failWith, children }) => {
 			if (!isObjectValue(value))
 				return fail('notObject', { value })
-			const r = validateDeclaredFields(value, keys, children, key => fail('missingKey', { key }).error, policy)
+			const r = validateDeclaredFields(value, keys, handles(children), key => fail('missingKey', { key }).error, policy)
 			if (!r.ok)
 				return failWith(r.error)
 			// Observe extras only on success, against the original receiver.
