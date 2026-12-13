@@ -220,9 +220,19 @@ function createBuilderCore<M extends Mode, R extends RuntimeRegistry>(mode: M, r
 	function build(steps: readonly AnyStep[]): any {
 		// Only the final fluent object escapes. Do not freeze or register the
 		// temporary property record used to configure it.
-		return rememberPipeline(Object.assign(Object.create(proto), configurePipeline(mode, steps), { use(s: AnyStep | Pipeline<any, any, any, Mode>) {
+		const configured = configurePipeline(mode, steps)
+		const { use } = { use(s: AnyStep | Pipeline<any, any, any, Mode>) {
 			return build([...steps, asStep(s)])
-		} }))
+		} }
+		// Plain assignments in Object.assign's source order: the same [[Set]]
+		// on the inspectable prototype chain, without the generic copy.
+		const pipeline = Object.create(proto)
+		pipeline.mode = configured.mode
+		pipeline.definition = configured.definition
+		pipeline.execute = configured.execute
+		pipeline.asStep = configured.asStep
+		pipeline.use = use
+		return rememberPipeline(pipeline)
 	}
 	const input = <I = unknown>(): Builder<I, I, never, M, R, unknown, EmptyBoundary> => build([])
 	// Native root invocation uses an actual empty Pipeline, not the registry root.

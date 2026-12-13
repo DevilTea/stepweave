@@ -1351,6 +1351,46 @@ verified all 132 cells. The measured artifact SHA-256 is
 `f99426dfeb624b94120f6932d6c63209c2d6f6bce7caefd59c44f2cadca5b339`.
 The core chunk grew by 17 B gzip. Full local pnpm check passed.
 
+### Round 31: plain assignments for the fluent Pipeline
+
+Status: retained; full local check and six-adapter verification passed.
+Each fluent step built the new object with `Object.assign` from the
+temporary record that `configurePipeline` returns plus a one-method
+literal for `use`. The builder now assigns `mode`, `definition`,
+`execute`, `asStep` and `use` one by one, in the same order.
+`Object.assign` uses [[Set]], and so do plain assignments, so a setter
+that a caller places on the inspectable fluent prototype still sees every
+write in the same order. `use` is still a method named `use` without a
+`prototype`.
+
+Results were identical across the 981 cases. A new test puts setters on
+all five keys and checks the write order, the own key order, the `use`
+name and that it has no `prototype`; it passes on main. Swapping two
+assignments fails it, defining `mode` instead of assigning it fails it and
+the existing observable-assignment test, and an anonymous arrow for `use`
+fails it.
+
+Measured against main and an identical main copy (16 rounds each):
+
+| Scenario | vs main | vs main copy | Faster than copy |
+|---|---:|---:|---:|
+| construct-trim-min (run A) | -9.5% | -6.9% | 14/16 |
+| construct-trim-min (run B) | -8.8% | -7.8% | 15/16 |
+| construct-flat-10 (A) | +1.2% | -5.2% | 12/16 |
+| construct-flat-10 (B) | -7.5% | -5.7% | 13/16 |
+| construct-nested-array | -8.7% | -4.5% | 13/16 |
+| trim-min | +0.1% | +1.1% | 5/16 |
+| flat-10 | +0.3% | -0.7% | 10/16 |
+| string | +1.7% | -0.3% | 8/16 |
+
+In run A the main copy ran 4.8% slower than main on construct-flat-10, so
+that row only reads clearly against the copy.
+[Paired samples](experiments/valchecker-round-31-builder-assignments.json).
+The [six-adapter suite](experiments/valchecker-round-31-validator-suite.json)
+verified all 132 cells. The measured artifact SHA-256 is
+`b60e72f26cc888cc20cbb7a4fd88dd0ee1c41eaf92687a912fe942545f779306`.
+The core chunk grew by 54 B gzip. Full local pnpm check passed.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1421,6 +1461,8 @@ The core chunk grew by 17 B gzip. Full local pnpm check passed.
   construction 4% to 6% faster, everything else within the control.
 - **30. One pass when a Pipeline is configured.** Retain: trim/min
   construction about 7% to 9% and nested construction about 4% faster.
+- **31. Plain assignments for the fluent Pipeline.** Retain: trim/min
+  construction about 7%, flat and nested construction about 5% faster.
 
 ## Refactor passes
 

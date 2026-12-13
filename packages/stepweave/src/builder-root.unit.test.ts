@@ -218,3 +218,32 @@ it('retains empty receiver construction when fluent prototype assignment is obse
 	expect(b.string().execute('value')).toEqual(success('value'))
 	expect(writes).toBe(4)
 })
+
+it('assigns fluent Pipeline properties through the prototype in a fixed order', () => {
+	const b = createBuilder({ string })
+	const proto = Object.getPrototypeOf(b.input())
+	const keys = ['mode', 'definition', 'execute', 'asStep', 'use'] as const
+	const writes: string[] = []
+	for (const key of keys) {
+		Object.defineProperty(proto, key, {
+			configurable: true,
+			get() { return undefined },
+			set(value: unknown) {
+				writes.push(key)
+				Object.defineProperty(this, key, { value, enumerable: true, configurable: true, writable: true })
+			},
+		})
+	}
+	try {
+		const p = b.input<string>().use(string())
+		expect(writes).toEqual([...keys, ...keys])
+		expect(Reflect.ownKeys(p)).toEqual([...keys])
+		expect(p.execute('value')).toEqual(success('value'))
+		expect(p.use.name).toBe('use')
+		expect(Object.hasOwn(p.use, 'prototype')).toBe(false)
+	}
+	finally {
+		for (const key of keys)
+			Reflect.deleteProperty(proto, key)
+	}
+})
