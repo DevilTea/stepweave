@@ -1537,6 +1537,33 @@ Paired timing (12 rounds, main copy as control):
 verified all 180 cells. The measured artifact SHA-256 is
 `6618b4150cf5855f35a0b99167a8fea6a0114e831cd0e423642615221f2ca83d`.
 
+### Round 37: other closed primitives bind their leaf helpers
+
+Status: retained; full local check and six-adapter verification passed.
+Round 36 bound `boolean`. `bigint`, `symbol`, `unknown` and `never` have
+the same closed kernels, each returning one fresh Result from `success`
+or `fail` with no parameters, so they now register with
+`bindInternalLeafHelpers` too. `defined`, `nonNull`, `nonNullish` and
+`literal` are dependent factories and are left for a separate round.
+
+A new test checks that the five closed primitives have a direct runtime
+(it fails on main), that an incoming failure passes through unchanged,
+that `unknown` keeps the value's identity, and the exact failures in both
+policies inside an object. All 370 tests pass, and the 981 recorded cases
+and 240 strict differential cases are identical. None of these leaves
+appear in the six-adapter suite, so it only confirms that nothing else
+moved.
+
+On an object with a bigint, a symbol and two unknown fields (collect-all),
+instructions per execution fell from 8,336 (main copy 8,419) to 4,547,
+about 45%. In 12 paired rounds that object ran 50.7% faster (12/12, the
+main copy moved +3.0%); the rtb loose object (+3.0%, control +5.2%) and
+construct-flat-10 (-1.9%, control +1.7%) stayed within the control.
+[Records](experiments/valchecker-round-37-closed-primitives.json). The
+[six-adapter suite](experiments/valchecker-round-37-validator-suite.json)
+verified all 180 cells. The measured artifact SHA-256 is
+`8f562b29240ae688bdb01c131fca4d2879cdbb3101066856e36a1a18340913a4`.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1619,6 +1646,8 @@ verified all 180 cells. The measured artifact SHA-256 is
   instructions, but a Proxy's `ownKeys` trap would run twice.
 - **36. boolean binds its leaf helpers.** Retain: the rtb loose object
   about 20% faster in paired timing, strict about 7%.
+- **37. Other closed primitives bind their leaf helpers.** Retain:
+  bigint, symbol, unknown and never; an object of them about 50% faster.
 
 ## Refactor passes
 
