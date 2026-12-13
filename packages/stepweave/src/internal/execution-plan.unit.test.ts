@@ -1,7 +1,7 @@
 /* eslint-disable no-extend-native -- Exercise and restore the inherited Result then boundary. */
 import assert from 'node:assert/strict'
 import { it } from 'vitest'
-import { createBuilder, failure, success } from '../index'
+import { createBuilder, defineStepFactory, failure, success } from '../index'
 import { trim } from '../steps'
 import { array, literal, minLength, number, object, string } from '../validation'
 import { prepareExecutionPlan } from './execution-plan'
@@ -82,7 +82,11 @@ it('retains checked sync Result behavior when inherited then changes during a ge
 		assert(thrown instanceof TypeError)
 		return { reads, message: thrown.message }
 	}
-	assert.deepEqual(run(plan.execute), run(p.execute))
+	// The bound string leaves do not look up then (Round 62), so both fields
+	// are read before the object Step checks its own Result.
+	const expected = { reads: 2, message: 'thenable in sync callback' }
+	assert.deepEqual(run(p.execute), expected)
+	assert.deepEqual(run(plan.execute), expected)
 })
 
 it('keeps the configured recipe input, output and failure types', () => {
@@ -96,75 +100,88 @@ it('keeps the configured recipe input, output and failure types', () => {
 	}
 })
 
-it('checks failure provenance after a Result is rewritten during then lookup', () => {
+it('does not look up then on a bound leaf Result, as the interpreter does not', () => {
 	const original = Object.getOwnPropertyDescriptor(Object.prototype, 'then')
 	function executeRewritten(execute: (value: string) => unknown) {
-		let thrown: unknown
+		let lookups = 0
 		try {
 			Object.defineProperty(Object.prototype, 'then', {
 				configurable: true,
 				get(this: { ok?: boolean, error?: unknown }) {
+					lookups++
 					if (this.ok === true) {
 						this.ok = false
 						this.error = 'forged'
 					}
 				},
 			})
-			execute('good')
-		}
-		catch (error) {
-			thrown = error
+			return { result: execute('good'), lookups }
 		}
 		finally {
 			if (original)
 				Object.defineProperty(Object.prototype, 'then', original)
 			else Reflect.deleteProperty(Object.prototype, 'then')
 		}
-		assert(thrown instanceof TypeError)
-		return thrown.message
 	}
-	for (const [pipeline, message] of [
-		[b.string(), 'unrecognized failure result'],
-		[b.input<string>()
-			.trim(), 'undeclared own failure'],
-	] as const) {
+	// Round 62: built-in bound leaves skip the per-call Result check, so a
+	// then getter on Object.prototype is never reached and cannot rewrite the
+	// Result. Custom Steps keep the check (see sync-execution tests).
+	for (const pipeline of [b.string(), b.input<string>()
+		.trim()]) {
 		const prepared = prepareExecutionPlan(pipeline)
 		assert.equal(prepared.kind, 'plan')
-		assert.equal(executeRewritten(pipeline.execute), message)
-		assert.equal(executeRewritten(prepared.execute), message)
+		for (const execute of [pipeline.execute, prepared.execute])
+			assert.deepEqual(executeRewritten(execute), { result: success('good'), lookups: 0 })
 	}
 })
 
-it('retains direct primitive Step provenance under a reentrant then getter', () => {
+it('keeps the Result check for a custom leaf under a reentrant then getter', () => {
 	const original = Object.getOwnPropertyDescriptor(Object.prototype, 'then')
+	const custom = defineStepFactory('custom-text', { mode: 'sync' })
+		.description('Custom text')
+		.contract<{ input: unknown, output: unknown }>()
+		.implement(({ step }) => () => step(({ value, success }) => success(value)))
+		.build()()
 	for (const [step, valid, invalid, code] of [
 		[string(), 'text', 1, 'notText'],
 		[number(), 1, 'text', 'notNumber'],
 	] as const) {
 		const prior = failure('prior')
 		assert.equal(step.run(prior), prior)
-		let entering = false
-		let inner: unknown
+		let lookups = 0
+		let result: unknown
+		let customThrown: unknown
 		try {
 			Object.defineProperty(Object.prototype, 'then', {
 				configurable: true,
 				get(this: { ok?: boolean, error?: unknown }) {
-					if (!entering && this.ok === true) {
-						entering = true
-						inner = step.run(success(invalid))
+					lookups++
+					if (this.ok === true) {
 						this.ok = false
 						this.error = 'forged'
 					}
 				},
 			})
-			assert.throws(() => step.run(success(valid)), /unrecognized failure result/)
+			result = step.run(success(valid))
+			try {
+				custom.run(success(valid))
+			}
+			catch (error) {
+				customThrown = error
+			}
 		}
 		finally {
 			if (original)
 				Object.defineProperty(Object.prototype, 'then', original)
 			else Reflect.deleteProperty(Object.prototype, 'then')
 		}
-		assert.deepEqual(inner, failure([{ path: [], cause: { code, payload: { value: invalid } } }]))
+		// Built-in primitive leaves never look up then (Round 62).
+		assert.deepEqual(result, success(valid))
+		// The custom leaf still verifies its Result and catches the rewrite.
+		assert(customThrown instanceof TypeError)
+		assert.match(customThrown.message, /invalid Result|unrecognized|undeclared/)
+		assert(lookups > 0)
+		assert.deepEqual(step.run(success(invalid)), failure([{ path: [], cause: { code, payload: { value: invalid } } }]))
 		assert.deepEqual(step.run(success(valid)), success(valid))
 	}
 })
