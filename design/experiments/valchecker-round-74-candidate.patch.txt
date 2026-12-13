@@ -1,0 +1,37 @@
+diff --git a/packages/stepweave/src/internal/pipeline.ts b/packages/stepweave/src/internal/pipeline.ts
+index 6182685..4e8b4b9 100644
+--- a/packages/stepweave/src/internal/pipeline.ts
++++ b/packages/stepweave/src/internal/pipeline.ts
+@@ -150,14 +150,19 @@ function useDefinition(mode: Mode, definition: PipelineDefinition) {
+ 		? { boundary, operation: 'use', mode, channel: 'success' as const, retainFailure: false, failureInventory: 'declared' as const, failures, failurePolicy: 'forward' as const, params, children }
+ 		: { evidence, boundary, operation: 'use', mode, channel: 'success' as const, retainFailure: false, failureInventory: 'declared' as const, failures, failurePolicy: 'forward' as const, params, children })
+ }
+-function configurePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]) {
++// `fresh` marks a private Step list that the fluent builder made for this
++// call alone; it is read in place instead of copied (Round 74). A caller's
++// list is still copied once, after the mode check, through its iterator.
++function configurePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[], fresh = false) {
+ 	if (mode !== 'sync' && mode !== 'async')
+ 		throw new TypeError('invalid pipeline mode')
+-	// One pass over a private copy checks each Step and collects its
+-	// Definition and runtime; the copy itself is never exposed.
++	// One pass over a private list checks each Step and collects its
++	// Definition and runtime; the list itself is never exposed.
++	const list = fresh ? steps : [...steps]
+ 	const definitions: Definition[] = []
+ 	const runtimes: NonNullable<ReturnType<typeof getRuntime>>[] = []
+-	for (const s of [...steps]) {
++	for (let index = 0; index < list.length; index++) {
++		const s = list[index]!
+ 		requireOwnedStep(s)
+ 		if (mode === 'sync' && s.mode !== 'sync')
+ 			throw new TypeError('async in sync')
+@@ -245,7 +250,7 @@ function createBuilderCore<M extends Mode, R extends RuntimeRegistry>(mode: M, r
+ 	function build(steps: readonly AnyStep[]): any {
+ 		// Only the final fluent object escapes. Do not freeze or register the
+ 		// temporary property record used to configure it.
+-		const configured = configurePipeline(mode, steps)
++		const configured = configurePipeline(mode, steps, true)
+ 		// A method definition, as in the former Object.assign source: it is
+ 		// named use and has no prototype property.
+ 		const { use } = { use(s: AnyStep | Pipeline<any, any, any, Mode>) {
