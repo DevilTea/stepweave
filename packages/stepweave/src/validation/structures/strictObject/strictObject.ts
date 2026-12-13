@@ -1,5 +1,6 @@
 import type { ObjectContract, ObjectFailures, ShapeOutput } from '../object-fields'
 import { reuseInternalChildHandles } from '../../../internal/core'
+import { ownKeysOfCopy } from '../../../internal/own-keys'
 import { requirePolicy } from '../../../internal/visit'
 import { defineValidationStepFactory, joinIssueGroups } from '../../../validation-authoring'
 import { createFieldHandleList, isObjectValue, normalizeObjectShape, validateDeclaredFields } from '../object-fields'
@@ -19,7 +20,7 @@ const strictObjectFactory = /* @__PURE__ */ defineValidationStepFactory('strictO
 		const [shape, policy = 'fail-fast'] = args
 		requirePolicy(policy)
 		const snapshot = normalizeObjectShape<A[0]>(shape)
-		const keys = Object.freeze(Reflect.ownKeys(snapshot))
+		const keys = Object.freeze(ownKeysOfCopy(snapshot))
 		const known = new Set(keys)
 		const handles = createFieldHandleList(keys)
 		return step<A>({ children: snapshot, execute: ({ value, success, fail, failWith, children }) => {
