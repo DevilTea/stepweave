@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { it } from 'vitest'
 import { createBuilder, failure, success } from '../../index'
 import { getDirectRuntime } from '../../internal/core'
-import { atLeast, atMost, bigint, boolean, finite, greaterThan, integer, isNaN, length, lessThan, maxLength, multipleOf, never, number, object, safeInteger, string, symbol, unknown } from '../../validation'
+import { atLeast, atMost, bigint, boolean, defined, endsWith, finite, greaterThan, integer, isNaN, length, lessThan, literal, maxLength, multipleOf, never, nonNull, nonNullish, number, object, safeInteger, startsWith, string, symbol, unknown } from '../../validation'
 
 it('closed primitive leaves run directly and keep their Results inside an object', () => {
 	for (const factory of [bigint, boolean, never, symbol, unknown])
@@ -83,4 +83,43 @@ it('closed numeric and length refinements run directly and keep their exact fail
 	assert.deepEqual(v.number()
 		.atLeast(1)
 		.execute(0), failure([{ path: [], cause: { code: 'notAtLeast', payload: { value: 0, minimum: 1 } } }]))
+})
+
+it('dependent primitives and text affixes run directly and keep their exact failures', () => {
+	const steps = [defined(), nonNull(), nonNullish(), literal('a'), startsWith('a'), endsWith('z', 2)]
+	for (const step of steps)
+		assert.equal(typeof getDirectRuntime(step.definition), 'function', step.definition.operation)
+	const incoming = failure([{ path: [], cause: { code: 'earlier' } }])
+	for (const step of steps)
+		assert.equal(Reflect.apply(step.run, step, [incoming]), incoming)
+	const v = createBuilder({ string, unknown, object, defined, nonNull, nonNullish, literal, startsWith, endsWith })
+	const marker = {}
+	const schema = v.object({
+		d: v.unknown()
+			.defined(),
+		n: v.unknown()
+			.nonNull(),
+		h: v.unknown()
+			.nonNullish(),
+		l: v.unknown()
+			.literal(0),
+		t: v.string()
+			.startsWith('ab', 1)
+			.endsWith('yz'),
+	}, 'collect-all')
+	assert.deepEqual(schema.execute({ d: marker, n: undefined, h: 0, l: 0, t: 'xabyz' }), success({ d: marker, n: undefined, h: 0, l: 0, t: 'xabyz' }))
+	assert.equal((schema.execute({ d: marker, n: 1, h: 1, l: 0, t: 'xabyz' }) as { value: { d: unknown } }).value.d, marker)
+	assert.deepEqual(schema.execute({ d: undefined, n: null, h: undefined, l: -0, t: 'abyz' }), failure([
+		{ path: ['d'], cause: { code: 'notDefined', payload: { value: undefined } } },
+		{ path: ['n'], cause: { code: 'notNonNull', payload: { value: null } } },
+		{ path: ['h'], cause: { code: 'notNonNullish', payload: { value: undefined } } },
+		{ path: ['l'], cause: { code: 'notLiteral', payload: { value: -0, expected: 0 } } },
+		{ path: ['t'], cause: { code: 'notStartsWith', payload: { value: 'abyz', prefix: 'ab', position: 1 } } },
+	]))
+	assert.deepEqual(v.string()
+		.endsWith('z', 2)
+		.execute('zab'), failure([{ path: [], cause: { code: 'notEndsWith', payload: { value: 'zab', suffix: 'z', endPosition: 2 } } }]))
+	assert.deepEqual(v.unknown()
+		.nonNullish()
+		.execute(null), failure([{ path: [], cause: { code: 'notNonNullish', payload: { value: null } } }]))
 })

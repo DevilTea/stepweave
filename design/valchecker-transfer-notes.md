@@ -1591,6 +1591,34 @@ The [six-adapter suite](experiments/valchecker-round-38-validator-suite.json)
 verified all 180 cells. The measured artifact SHA-256 is
 `f05a4a9de79de863581ad56a4bae59d1ae57ed9b8948b82d5074fe8c6847be79`.
 
+### Round 39: dependent primitives and text affixes bind their leaf helpers
+
+Status: retained; full local check and six-adapter verification passed.
+`defined`, `nonNull`, `nonNullish`, `literal`, `startsWith` and
+`endsWith` have closed kernels that return one fresh Result from
+`success` or `fail`, so they now register with
+`bindInternalLeafHelpers`. `matches` is built through a wrapper factory
+and is left for a separate look.
+
+The bound-leaf test now also checks these six: a direct runtime (fails
+on main), incoming-failure passthrough, identity of accepted values, and
+exact failures inside an object and alone, including `-0` against
+`literal(0)` and the `startsWith` position and `endsWith` end position.
+All 372 tests pass, and the 981 recorded cases and 240 strict
+differential cases are identical.
+
+On an object with `unknown().literal('user')`, `string().startsWith(...)`,
+`string().endsWith(...)`, `unknown().nonNullish()` and
+`unknown().defined()` (collect-all), instructions per execution fell from
+12,155 (main copy 12,312) to 7,626, about 37%. In 12 paired rounds it ran
+38.2% faster (12/12, the main copy moved +2.6%); the refined object
+(-1.4%), the rtb loose object (-1.8%) and construct-flat-10 (+1.2%)
+stayed within the control.
+[Records](experiments/valchecker-round-39-affixes.json). The
+[six-adapter suite](experiments/valchecker-round-39-validator-suite.json)
+verified all 180 cells. The measured artifact SHA-256 is
+`9d115c17e195f0f6b76fd61f79f1955ceb6a00a9d4436e673f9fd639ad51fa7d`.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1677,6 +1705,8 @@ verified all 180 cells. The measured artifact SHA-256 is
   bigint, symbol, unknown and never; an object of them about 50% faster.
 - **38. Numeric and length refinements bind their leaf helpers.** Retain:
   eleven refinements; a refined object about 32% faster.
+- **39. Dependent primitives and text affixes bind their leaf helpers.**
+  Retain: six leaves; an object of them about 38% faster.
 
 ## Refactor passes
 
