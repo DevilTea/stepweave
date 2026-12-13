@@ -524,10 +524,13 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 								const evidence = hasEvidence ? Object.freeze(arg.evidence) : undefined
 								// Public Definition children stay a fresh frozen array.
 								const children = roles.length === 0 ? Object.freeze([]) : Object.freeze(roles.map(role => Object.freeze({ role, definition: kids[role]!.definition })))
-								// A fixed-shape literal avoids conditional spread construction in the
-								// common case. Optional metadata retains its existing own-key order.
-								const definition = !hasEvidence && !dependent && !caseMeta
-									? freezeDefinition({ operation, description, mode, channel, retainFailure: keep, failureInventory: 'declared' as const, failures: codes, failureDocs: declaredDocs, failurePolicy: policy, params, children })
+								// Fixed-shape literals avoid conditional spread construction for plain
+								// and dependent-only Steps, the common cases. Optional metadata retains
+								// its existing own-key order.
+								const definition = !hasEvidence && !caseMeta
+									? dependent
+										? freezeDefinition({ operation, description, mode, channel, retainFailure: keep, failureInventory: 'declared' as const, failures: codes, failureDocs: declaredDocs, failurePolicy: policy, dependent: true as const, params, children })
+										: freezeDefinition({ operation, description, mode, channel, retainFailure: keep, failureInventory: 'declared' as const, failures: codes, failureDocs: declaredDocs, failurePolicy: policy, params, children })
 									: freezeDefinition({ ...(hasEvidence ? { evidence } : {}), operation, description, mode, channel, retainFailure: keep, failureInventory: 'declared' as const, failures: codes, failureDocs: declaredDocs, failurePolicy: policy, ...(dependent ? { dependent: true as const } : {}), params, ...(caseMeta ? { cases: caseCodes, caseFailureDocs: caseDocs } : {}), children })
 								const verify = verifyResult
 								let reference: symbol | null | undefined = null
