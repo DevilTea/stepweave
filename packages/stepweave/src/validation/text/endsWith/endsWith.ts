@@ -1,6 +1,7 @@
 import type { ArgumentsDependent, Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
 import type { OptionalSecond } from '../../shared'
+import { bindInternalLeafHelpers } from '../../../internal/core'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 
 interface SuffixFailure<V, S, P> { notEndsWith: { value: V, suffix: S, endPosition: P } }
@@ -10,7 +11,7 @@ interface EndsWith extends ValidationContract, ArgumentsDependent, Dependent {
 	output: this['currentInput']
 	failures: SuffixFailure<this['currentInput'], this['args'][0], OptionalSecond<this['args']>>
 }
-export const endsWith = /* @__PURE__ */ defineValidationStepFactory('endsWith', { mode: 'sync' })
+const endsWithFactory = /* @__PURE__ */ defineValidationStepFactory('endsWith', { mode: 'sync' })
 	.description('Ends with')
 	.contract<EndsWith>()
 	.failureDocs({ notEndsWith: { description: 'Suffix mismatch' } })
@@ -20,3 +21,4 @@ export const endsWith = /* @__PURE__ */ defineValidationStepFactory('endsWith', 
 		return value.endsWith(args[0], endPosition) ? success(value) : fail('notEndsWith', { value, suffix: args[0], endPosition })
 	}))
 	.build()
+export const endsWith = /* @__PURE__ */ bindInternalLeafHelpers(endsWithFactory)
