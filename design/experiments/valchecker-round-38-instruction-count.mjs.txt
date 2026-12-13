@@ -1,0 +1,14 @@
+// Usage: node irrefine.mjs <distDir> <iterations>
+import { pathToFileURL } from 'node:url'
+import { join } from 'node:path'
+const [dist, n] = process.argv.slice(2)
+const imp = f => import(pathToFileURL(join(dist, f)).href)
+const { createBuilder } = await imp('index.mjs')
+const m = await imp('validation.mjs')
+const v = createBuilder({ string: m.string, number: m.number, object: m.object, maxLength: m.maxLength, integer: m.integer, atLeast: m.atLeast, atMost: m.atMost, finite: m.finite, multipleOf: m.multipleOf })
+const s = v.object({ age: v.number().integer().atLeast(0).atMost(150), name: v.string().maxLength(50), score: v.number().finite().multipleOf(0.5) }, 'collect-all')
+const inputs = Array.from({ length: 64 }, (_, i) => ({ age: i, name: `name${i}`, score: i / 2 }))
+let sink
+for (let i = 0; i < 2000; i++) sink = s.execute(inputs[i & 63])
+for (let i = 0, m2 = Number(n); i < m2; i++) sink = s.execute(inputs[i & 63])
+globalThis.sink = sink

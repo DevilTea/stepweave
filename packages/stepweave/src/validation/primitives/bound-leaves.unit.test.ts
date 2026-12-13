@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { it } from 'vitest'
 import { createBuilder, failure, success } from '../../index'
 import { getDirectRuntime } from '../../internal/core'
-import { bigint, boolean, never, object, symbol, unknown } from '../../validation'
+import { atLeast, atMost, bigint, boolean, finite, greaterThan, integer, isNaN, length, lessThan, maxLength, multipleOf, never, number, object, safeInteger, string, symbol, unknown } from '../../validation'
 
 it('closed primitive leaves run directly and keep their Results inside an object', () => {
 	for (const factory of [bigint, boolean, never, symbol, unknown])
@@ -28,4 +28,59 @@ it('closed primitive leaves run directly and keep their Results inside an object
 	]))
 	assert.deepEqual(v.object({ n: v.never(), b: v.bigint() })
 		.execute({ n: 0, b: 1 }), failure([{ path: ['n'], cause: { code: 'neverAccepted', payload: { value: 0 } } }]))
+})
+
+it('closed numeric and length refinements run directly and keep their exact failures', () => {
+	const steps = [maxLength(2), length(2), atLeast(1), atMost(1), greaterThan(1), lessThan(1), integer(), finite(), safeInteger(), multipleOf(0.1), isNaN()]
+	for (const step of steps)
+		assert.equal(typeof getDirectRuntime(step.definition), 'function', step.definition.operation)
+	const incoming = failure([{ path: [], cause: { code: 'earlier' } }])
+	for (const step of steps)
+		assert.equal(Reflect.apply(step.run, step, [incoming]), incoming)
+	const v = createBuilder({ string, number, object, maxLength, length, atLeast, atMost, greaterThan, lessThan, integer, finite, safeInteger, multipleOf, isNaN })
+	const schema = v.object({
+		s: v.string()
+			.maxLength(2),
+		l: v.string()
+			.length(2),
+		n: v.number()
+			.atLeast(1)
+			.atMost(3)
+			.greaterThan(0)
+			.lessThan(4)
+			.integer()
+			.finite()
+			.safeInteger()
+			.multipleOf(0.5),
+		z: v.number()
+			.isNaN(),
+	}, 'collect-all')
+	assert.deepEqual(schema.execute({ s: 'ab', l: 'cd', n: 2, z: Number.NaN }), success({ s: 'ab', l: 'cd', n: 2, z: Number.NaN }))
+	assert.deepEqual(schema.execute({ s: 'abc', l: 'c', n: 3.5, z: 1 }), failure([
+		{ path: ['s'], cause: { code: 'notMaxLength', payload: { value: 'abc', maximum: 2, length: 3 } } },
+		{ path: ['l'], cause: { code: 'notLength', payload: { value: 'c', expected: 2, length: 1 } } },
+		{ path: ['n'], cause: { code: 'notAtMost', payload: { value: 3.5, maximum: 3 } } },
+		{ path: ['z'], cause: { code: 'notNaN', payload: { value: 1 } } },
+	]))
+	assert.deepEqual(v.number()
+		.integer()
+		.execute(1.5), failure([{ path: [], cause: { code: 'notInteger', payload: { value: 1.5 } } }]))
+	assert.deepEqual(v.number()
+		.finite()
+		.execute(Infinity), failure([{ path: [], cause: { code: 'notFinite', payload: { value: Infinity } } }]))
+	assert.deepEqual(v.number()
+		.safeInteger()
+		.execute(2 ** 53), failure([{ path: [], cause: { code: 'notSafeInteger', payload: { value: 2 ** 53 } } }]))
+	assert.deepEqual(v.number()
+		.multipleOf(0.1)
+		.execute(0.35), failure([{ path: [], cause: { code: 'notMultipleOf', payload: { value: 0.35, divisor: 0.1 } } }]))
+	assert.deepEqual(v.number()
+		.greaterThan(1)
+		.execute(1), failure([{ path: [], cause: { code: 'notGreaterThan', payload: { value: 1, minimum: 1 } } }]))
+	assert.deepEqual(v.number()
+		.lessThan(1)
+		.execute(1), failure([{ path: [], cause: { code: 'notLessThan', payload: { value: 1, maximum: 1 } } }]))
+	assert.deepEqual(v.number()
+		.atLeast(1)
+		.execute(0), failure([{ path: [], cause: { code: 'notAtLeast', payload: { value: 0, minimum: 1 } } }]))
 })
