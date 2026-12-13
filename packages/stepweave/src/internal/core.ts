@@ -1,5 +1,6 @@
 import type { FluentOverride, Pipeline } from './pipeline'
 import type { ExecutionContext, RecursiveMetadata } from './references'
+import { ownKeysOfCopy } from './own-keys'
 import { checkExecutionReference, initializeReferences, requireConfigurableReference } from './references'
 
 export interface Success<O> { readonly ok: true, readonly value: O }
@@ -500,7 +501,7 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 								let kids = noChildren
 								if (childSource !== undefined && childSource !== null) {
 									const copy = { ...childSource }
-									roles = Reflect.ownKeys(copy)
+									roles = ownKeysOfCopy(copy)
 									// The spread copy is private and every role is its own data property,
 									// so replacing Pipelines in place keeps keys and order (a `__proto__`
 									// role included) without a second object.
