@@ -34,17 +34,26 @@ export function withReference<T>(id: symbol, configure: () => T): T {
 	finally { configuring = previous }
 }
 
+function joinFreeReference(free: symbol | undefined, child: Definition | PipelineDefinition): symbol | undefined {
+	const id = freeReferences.get(child)
+	if (id === undefined)
+		return free
+	if (free !== undefined && free !== id)
+		throw new TypeError('Multiple unresolved recursive bindings')
+	return id
+}
+
 export function initializeReferences(definition: Definition | PipelineDefinition): void {
 	const recursive = 'steps' in definition ? undefined : definition.recursive
-	const children = 'steps' in definition ? definition.steps : definition.children.map(child => child.definition)
 	let free = recursive?.kind === 'reference' ? recursive.id : undefined
-	for (const child of children) {
-		const id = freeReferences.get(child)
-		if (id === undefined)
-			continue
-		if (free !== undefined && free !== id)
-			throw new TypeError('Multiple unresolved recursive bindings')
-		free = id
+	// Children are read in place, without a mapped copy of their definitions.
+	if ('steps' in definition) {
+		for (const child of definition.steps)
+			free = joinFreeReference(free, child)
+	}
+	else {
+		for (const child of definition.children)
+			free = joinFreeReference(free, child.definition)
 	}
 	if (recursive?.kind === 'binding') {
 		if (free !== undefined && free !== recursive.id)

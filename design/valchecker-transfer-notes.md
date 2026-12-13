@@ -1391,6 +1391,44 @@ verified all 132 cells. The measured artifact SHA-256 is
 `b60e72f26cc888cc20cbb7a4fd88dd0ee1c41eaf92687a912fe942545f779306`.
 The core chunk grew by 54 B gzip. Full local pnpm check passed.
 
+### Round 32: recursive references read children in place
+
+Status: retained; full local check and six-adapter verification passed.
+Every configured Step and Pipeline initializes its recursive references
+once. That check mapped a Step's children to a new array of their
+definitions before it looked each one up. It now reads Pipeline steps or
+Step children in place, and a small helper keeps the same lookup and the
+same throw for each child.
+
+Results were identical across the 981 cases and all 367 tests pass.
+Skipping Step children fails 3 tests. Removing the throw for two
+different unresolved bindings fails no test, and the same mutant also
+survives on main: the lexical check rejects a second free reference first
+(`Recursive reference outside lexical binding`), so that branch is a
+defensive check the public API cannot reach.
+
+Wall-clock pairs could not resolve the effect on this host: main and its
+identical copy differed by up to 9% within a pass. This round therefore
+used instruction counts from cachegrind as the primary measure. Each
+count is the difference between 3000 and 1000 constructions after
+warm-up, divided by 2000, with Node in single-threaded mode.
+
+| Scenario | Main | Main copy | Change | vs main |
+|---|---:|---:|---:|---:|
+| construct-flat-10 | 365,048 | 362,928 | 320,020 | -12.3% |
+| construct-nested-array | 370,614 | 374,861 | 361,813 | -2.4% |
+| construct-trim-min | 83,634 | 85,405 | 82,561 | -1.3% |
+
+Instruction counts are not time, so the table says the change
+does less work per construction, not how much faster it runs. The flat
+fixture configures ten single-step Pipelines as children, so it touches
+this check most often.
+[Records and paired timing passes](experiments/valchecker-round-32-reference-children-in-place.json),
+[instruction-count harness](experiments/valchecker-round-32-instruction-count.mjs.txt).
+The [six-adapter suite](experiments/valchecker-round-32-validator-suite.json)
+verified all 132 cells. The measured artifact SHA-256 is
+`dfc5d047f90dc219bdd71777cdd70b6d6a794095357c23a28198a3727b804344`.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1463,6 +1501,8 @@ The core chunk grew by 54 B gzip. Full local pnpm check passed.
   construction about 7% to 9% and nested construction about 4% faster.
 - **31. Plain assignments for the fluent Pipeline.** Retain: trim/min
   construction about 7%, flat and nested construction about 5% faster.
+- **32. Recursive references read children in place.** Retain: about
+  12% fewer instructions per flat construction, 1% to 3% for the others.
 
 ## Refactor passes
 
