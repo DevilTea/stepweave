@@ -1,9 +1,8 @@
 import type { ObjectContract, ObjectFailures, ShapeOutput } from '../object-fields'
 import { reuseInternalChildHandles } from '../../../internal/core'
-import { ownKeysOfCopy } from '../../../internal/own-keys'
 import { requirePolicy } from '../../../internal/visit'
 import { defineValidationStepFactory, joinIssueGroups } from '../../../validation-authoring'
-import { createFieldHandleList, isObjectValue, normalizeObjectShape, validateDeclaredFields } from '../object-fields'
+import { isObjectValue, prepareObjectShape, validateDeclaredFields } from '../object-fields'
 
 interface StrictObjectFailures extends ObjectFailures {
 	unexpectedKeys: { keys: readonly (string | symbol)[], expectedKeys: readonly (string | symbol)[] }
@@ -19,10 +18,10 @@ const strictObjectFactory = /* @__PURE__ */ defineValidationStepFactory('strictO
 	.implement(({ step }) => <const A extends StrictObjectContract['params']>(...args: A) => {
 		const [shape, policy = 'fail-fast'] = args
 		requirePolicy(policy)
-		const snapshot = normalizeObjectShape<A[0]>(shape)
-		const keys = Object.freeze(ownKeysOfCopy(snapshot))
+		const { snapshot, keys, handles } = prepareObjectShape<A[0]>(shape)
+		// The key list is published as expectedKeys, so it is frozen in place.
+		Object.freeze(keys)
 		const known = new Set(keys)
-		const handles = createFieldHandleList(keys)
 		return step<A>({ children: snapshot, execute: ({ value, success, fail, failWith, children }) => {
 			if (!isObjectValue(value))
 				return fail('notObject', { value })
