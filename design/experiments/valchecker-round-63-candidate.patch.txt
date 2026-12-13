@@ -1,0 +1,183 @@
+diff --git a/packages/stepweave/src/internal/core.ts b/packages/stepweave/src/internal/core.ts
+index 10f2086..2096d16 100644
+--- a/packages/stepweave/src/internal/core.ts
++++ b/packages/stepweave/src/internal/core.ts
+@@ -126,6 +126,16 @@ export function getRuntime(definition: Definition): Execution | undefined {
+ export function getDirectRuntime(definition: Definition): DirectExecution | undefined {
+ 	return RuntimeSlot.get(definition)?.direct
+ }
++// A trusted structural Step also has a value entry that performs exactly
++// what run(success(value)) performs, including its own Result check. It is
++// kept apart from direct on purpose: a child handle or the execution plan
++// calls direct without checking the Result, and a structural parent checks
++// its structural child's Result again, so only a Pipeline that starts with
++// the Step uses this entry (Round 63).
++const structuralStarts = new WeakMap<Definition, DirectExecution>()
++export function getStartRuntime(definition: Definition): DirectExecution | undefined {
++	return getDirectRuntime(definition) ?? structuralStarts.get(definition)
++}
+ export function getImplementationSource(definition: Definition): Readonly<Record<string, string>> | undefined {
+ 	const source = RuntimeSlot.get(definition)?.source
+ 	const callbacks = typeof source === 'function' ? { execute: source } : source
+@@ -308,17 +318,15 @@ function createSyncProjectChildrenExecutor(definition: Definition, codes: readon
+ 		// bound leaves. Custom kernels keep per-call failure provenance below.
+ 		const failWith = (error: unknown) => failure(error)
+ 		const fail = (...args: [string, unknown?]) => failure(projectOwn(declaredError(codes, args)))
+-		return (r, context) => {
++		const start: DirectExecution = (value, context) => {
+ 			if (reference !== undefined)
+ 				reference = checkExecutionReference(definition, reference, context)
+-			if (!r.ok)
+-				return r
+ 			// Only built-in kernels that keep child handles internal opt in.
+ 			// Recursive calls still get handles bound to the current context.
+ 			const children = context === undefined
+ 				? contextFreeChildren ??= makeProjectChildHandles(roles, kids, directs)
+ 				: makeProjectChildHandles(roles, kids, directs, context)
+-			const result = execute({ success, fail, children, value: r.ok ? r.value : undefined, failWith })
++			const result = execute({ success, fail, children, value, failWith })
+ 			// Record which helper minted the Result before the checked then
+ 			// lookup can invoke user code and rewrite it.
+ 			const producedFailure = result.ok === false
+@@ -327,6 +335,14 @@ function createSyncProjectChildrenExecutor(definition: Definition, codes: readon
+ 				throw new TypeError('unrecognized failure result')
+ 			return result
+ 		}
++		structuralStarts.set(definition, start)
++		return (r, context) => {
++			if (r.ok)
++				return start(r.value, context)
++			if (reference !== undefined)
++				reference = checkExecutionReference(definition, reference, context)
++			return r
++		}
+ 	}
+ 	return (r, context) => {
+ 		if (reference !== undefined)
+diff --git a/packages/stepweave/src/internal/pipeline.ts b/packages/stepweave/src/internal/pipeline.ts
+index 6182685..16c6eef 100644
+--- a/packages/stepweave/src/internal/pipeline.ts
++++ b/packages/stepweave/src/internal/pipeline.ts
+@@ -1,6 +1,6 @@
+ import type { AcceptedArgs, AdvanceBoundary, AdvanceFact, AdvanceOutput, AdvanceState, AppendBoundary, ArgMeta, ArgumentsDependent, At, AtArgs, AutoMeta, BoundaryOf, CaseStep, Channel, ComposedEvidence, Configured, Definition, Dependent, DependentStep, EmptyBoundary, EvidenceCarrier, EvidenceOf, FactOf, FactoryMeta, FinalError, FluentMeta, inputBoundary, InputOf, Mode, NextEvidence, PipelineDefinition, RawStep, RecoveryStep, Result, Spec, StartBoundary, Step, stepEvidence, TerminalOf } from './core'
+ import type { ExecutionContext } from './references'
+-import { factoryMode, freezeDefinition, getDirectRuntime, getOperationIdentity, getRuntime, isOwnedPipeline, rememberPipeline, rememberRuntime, requireOwnedStep, success, verifyResult } from './core'
++import { factoryMode, freezeDefinition, getOperationIdentity, getRuntime, getStartRuntime, isOwnedPipeline, rememberPipeline, rememberRuntime, requireOwnedStep, success, verifyResult } from './core'
+ import * as helpers from './inline'
+ import { checkExecutionReference, initializeReferences } from './references'
+ 
+@@ -42,7 +42,7 @@ function summarizeBoundary(steps: readonly Definition[]): RuntimeBoundary | Empt
+ 	}
+ 	return summary && Object.freeze(summary)
+ }
+-function createPipelineExecutor(mode: Mode, definition: PipelineDefinition, runs: readonly NonNullable<ReturnType<typeof getRuntime>>[], firstDirect?: ReturnType<typeof getDirectRuntime>) {
++function createPipelineExecutor(mode: Mode, definition: PipelineDefinition, runs: readonly NonNullable<ReturnType<typeof getRuntime>>[], firstDirect?: ReturnType<typeof getStartRuntime>) {
+ 	let reference: symbol | null | undefined = null
+ 	if (mode === 'async') {
+ 		return (input: unknown, context?: ExecutionContext) => {
+@@ -68,8 +68,9 @@ function createPipelineExecutor(mode: Mode, definition: PipelineDefinition, runs
+ 			return success(input)
+ 		}
+ 	}
+-	// When the first run exposes direct(value), it performs exactly what
+-	// run(success(value)) performs, so the incoming Result is never built.
++	// When the first run exposes direct(value), or a trusted structural Step
++	// its start entry, it performs exactly what run(success(value)) performs,
++	// so the incoming Result is never built.
+ 	// The direct and ordinary branches below are kept apart on purpose:
+ 	// routing both through one start function made trim/min about 19% and
+ 	// flat-10 about 7% slower in a paired measurement.
+@@ -168,7 +169,7 @@ function configurePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]) {
+ 	const definition: PipelineDefinition = Object.freeze({ kind: 'pipeline', mode, steps: Object.freeze(definitions) })
+ 	initializeReferences(definition)
+ 	const runs = Object.freeze(runtimes)
+-	const execute = createPipelineExecutor(mode, definition, runs, mode === 'sync' && definition.steps.length > 0 ? getDirectRuntime(definition.steps[0]!) : undefined)
++	const execute = createPipelineExecutor(mode, definition, runs, mode === 'sync' && definition.steps.length > 0 ? getStartRuntime(definition.steps[0]!) : undefined)
+ 	let reference: symbol | null | undefined = null
+ 	const asStep = () => rememberRuntime({ mode, channel: 'success', definition: useDefinition(mode, definition), run: (r: Result<unknown, unknown>, context?: ExecutionContext) => {
+ 		if (reference !== undefined)
+diff --git a/packages/stepweave/src/validation/structures/structural-start.unit.test.ts b/packages/stepweave/src/validation/structures/structural-start.unit.test.ts
+new file mode 100644
+index 0000000..f502c54
+--- /dev/null
++++ b/packages/stepweave/src/validation/structures/structural-start.unit.test.ts
+@@ -0,0 +1,79 @@
++/* eslint-disable no-extend-native -- Scoped inherited then fixtures restore Object.prototype before assertions. */
++import type { Step } from '../../index'
++import assert from 'node:assert/strict'
++import { it } from 'vitest'
++import { createBuilder, failure, success } from '../../index'
++import { recursive } from '../../steps'
++import { array, looseObject, object, strictObject, string } from '../../validation'
++
++// A Pipeline that starts with a trusted structural Step enters it by value
++// (Round 63). These cases pin what that entry must keep: the Step's own
++// recursive reference check, one Result check per structural Result, and the
++// provenance check that runs before the then lookup.
++const v = createBuilder({ array, looseObject, object, strictObject, string })
++const starts = {
++	object: () => v.object({ a: v.string() }),
++	strictObject: () => v.strictObject({ a: v.string() }),
++	looseObject: () => v.looseObject({ a: v.string() }),
++	array: () => v.array(v.string()),
++}
++const inputs = { object: { a: 'x' }, strictObject: { a: 'x' }, looseObject: { a: 'x' }, array: ['x'] } as const
++const bad = { object: { a: 1 }, strictObject: { a: 1 }, looseObject: { a: 1 }, array: [1] } as const
++const badPath = { object: 'a', strictObject: 'a', looseObject: 'a', array: 0 } as const
++
++function withThen<T>(descriptor: PropertyDescriptor, body: () => T): T {
++	Object.defineProperty(Object.prototype, 'then', { configurable: true, ...descriptor })
++	try {
++		return body()
++	}
++	finally {
++		Reflect.deleteProperty(Object.prototype, 'then')
++	}
++}
++
++it('looks up then once per Result of a Pipeline that starts with a structural Step', () => {
++	for (const [name, make] of Object.entries(starts) as [keyof typeof starts, () => { execute: (input: unknown) => unknown }][]) {
++		const pipeline = make()
++		let lookups = 0
++		const outcome = withThen({ get() {
++			lookups++
++			return undefined
++		} }, () => [pipeline.execute(inputs[name]), lookups, pipeline.execute(bad[name]), lookups])
++		assert.deepEqual(outcome, [
++			success(name === 'array' ? ['x'] : { a: 'x' }),
++			1,
++			failure([{ path: [badPath[name]], cause: { code: 'notString', payload: { value: 1 } } }]),
++			2,
++		], name)
++	}
++})
++
++it('rejects a thenable Result and a Success rewritten into a Failure during the then lookup', () => {
++	for (const [name, make] of Object.entries(starts) as [keyof typeof starts, () => { execute: (input: unknown) => unknown }][]) {
++		const pipeline = make()
++		assert.throws(() => withThen({ value: () => {}, writable: true }, () => pipeline.execute(inputs[name])), /thenable in sync callback/, name)
++		const rewrite = { get(this: { ok?: boolean, value?: unknown, error?: unknown }) {
++			if (this.ok === true && Object.hasOwn(this, 'value')) {
++				this.ok = false
++				this.error = []
++			}
++			return undefined
++		} }
++		assert.throws(() => withThen(rewrite, () => pipeline.execute(inputs[name])), /unrecognized failure result/, name)
++	}
++})
++
++it('keeps the recursive reference check of a structural Step on both channels', () => {
++	type Tree = { a: string, next: Tree[] }
++	const leaked: Step<unknown, unknown, unknown>[] = []
++	const tree = recursive<Tree, unknown>((self) => {
++		leaked.push(object({ a: string(), next: array(self) }), strictObject({ a: string(), next: array(self) }), looseObject({ a: string(), next: array(self) }), array(self))
++		return object({ a: string(), next: array(self) })
++	})
++	const leaf = { a: 'x', next: [] }
++	assert.deepEqual(tree.run(success(leaf)), success(leaf))
++	for (const step of leaked) {
++		assert.throws(() => step.run(success(leaf)), /Unbound/, step.definition.operation)
++		assert.throws(() => step.run(failure('prior')), /Unbound/, step.definition.operation)
++	}
++})
