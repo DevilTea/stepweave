@@ -1,0 +1,54 @@
+diff --git a/packages/stepweave/src/internal/pipeline.ts b/packages/stepweave/src/internal/pipeline.ts
+index f54d09e..8378b32 100644
+--- a/packages/stepweave/src/internal/pipeline.ts
++++ b/packages/stepweave/src/internal/pipeline.ts
+@@ -2,7 +2,7 @@ import type { AcceptedArgs, AdvanceBoundary, AdvanceFact, AdvanceOutput, Advance
+ import type { ExecutionContext } from './references'
+ import { factoryMode, freezeDefinition, getDirectRuntime, getOperationIdentity, getRuntime, isOwnedPipeline, rememberPipeline, rememberRuntime, requireOwnedStep, success, verifyResult } from './core'
+ import * as helpers from './inline'
+-import { checkExecutionReference, initializeReferences } from './references'
++import { checkExecutionReference, hasFreeReference, initializeReferences } from './references'
+ 
+ type Completion<M extends Mode, T> = M extends 'sync' ? T : Promise<T>
+ interface AnyStep { readonly channel: 'success' | 'failure' | 'result', readonly mode: Mode, readonly definition: Definition, readonly run: (r: Result<any, any>) => Result<any, any> | Promise<Result<any, any>> }
+@@ -153,7 +153,13 @@ function configurePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]) {
+ 	const definition: PipelineDefinition = Object.freeze({ kind: 'pipeline', mode, steps: Object.freeze(definitions) })
+ 	initializeReferences(definition)
+ 	const runs = Object.freeze(runtimes)
+-	const execute = createPipelineExecutor(mode, definition, runs, mode === 'sync' && definition.steps.length > 0 ? getDirectRuntime(definition.steps[0]!) : undefined)
++	const firstDirect = mode === 'sync' && definition.steps.length > 0 ? getDirectRuntime(definition.steps[0]!) : undefined
++	const execute = createPipelineExecutor(mode, definition, runs, firstDirect)
++	// The direct entry of this Pipeline nested as a Step. A synchronous
++	// one-step Pipeline without an unresolved recursive binding only forwards
++	// to its Step's direct entry, which checks that Step's own binding, so a
++	// parent may call that entry itself. The public execute is unchanged.
++	const direct = mode !== 'sync' ? undefined : runs.length === 1 && firstDirect && !hasFreeReference(definition) ? firstDirect : execute
+ 	const boundary = summarizeBoundary(definition.steps)
+ 	let reference: symbol | null | undefined = null
+ 	const evidence = definition.steps.at(-1)?.evidence
+@@ -161,7 +167,7 @@ function configurePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]) {
+ 		if (reference !== undefined)
+ 			reference = checkExecutionReference(definition, reference, context)
+ 		return mode === 'async' ? (async () => r.ok ? await execute(r.value, context) : r)() : r.ok ? execute(r.value, context) : r
+-	} }, nestedPipelineOperation, mode === 'sync' ? execute as (value: unknown, context?: ExecutionContext) => Result<any, any> : undefined) as unknown as Step<any, any, any, M>
++	} }, nestedPipelineOperation, direct as ((value: unknown, context?: ExecutionContext) => Result<any, any>) | undefined) as unknown as Step<any, any, any, M>
+ 	return { mode, definition, execute, asStep }
+ }
+ function makePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]): Pipeline<any, any, any, M> {
+diff --git a/packages/stepweave/src/internal/references.ts b/packages/stepweave/src/internal/references.ts
+index a23ef21..31b0106 100644
+--- a/packages/stepweave/src/internal/references.ts
++++ b/packages/stepweave/src/internal/references.ts
+@@ -67,6 +67,12 @@ export function initializeReferences(definition: Definition | PipelineDefinition
+ 	}
+ }
+ 
++// Whether a configured node carries an unresolved recursive binding. Like
++// the binding itself, the answer is fixed once references are initialized.
++export function hasFreeReference(definition: Definition | PipelineDefinition): boolean {
++	return freeReferences.has(definition)
++}
++
+ export function requireConfigurableReference(definition: Definition | PipelineDefinition): void {
+ 	const id = freeReferences.get(definition)
+ 	if (id !== undefined && id !== configuring)
