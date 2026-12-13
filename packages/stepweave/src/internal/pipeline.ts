@@ -124,6 +124,17 @@ function createPipelineExecutor(mode: Mode, definition: PipelineDefinition, runs
 		return r
 	}
 }
+// The Definition of a Pipeline nested as a Step. Two literals instead of a
+// conditional spread keep the optional evidence key first without cloning
+// an intermediate object on every asStep call.
+function useDefinition(mode: Mode, evidence: unknown, boundary: ReturnType<typeof summarizeBoundary>, definition: PipelineDefinition) {
+	const failures = Object.freeze([])
+	const params = Object.freeze([])
+	const children = Object.freeze([Object.freeze({ role: 'pipeline', definition })])
+	return evidence === undefined
+		? { boundary, operation: 'use', mode, channel: 'success' as const, retainFailure: false, failureInventory: 'declared' as const, failures, failurePolicy: 'forward' as const, params, children }
+		: { evidence, boundary, operation: 'use', mode, channel: 'success' as const, retainFailure: false, failureInventory: 'declared' as const, failures, failurePolicy: 'forward' as const, params, children }
+}
 function configurePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]) {
 	if (mode !== 'sync' && mode !== 'async')
 		throw new TypeError('invalid pipeline mode')
@@ -145,7 +156,8 @@ function configurePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]) {
 	const execute = createPipelineExecutor(mode, definition, runs, mode === 'sync' && definition.steps.length > 0 ? getDirectRuntime(definition.steps[0]!) : undefined)
 	const boundary = summarizeBoundary(definition.steps)
 	let reference: symbol | null | undefined = null
-	const asStep = () => rememberRuntime({ mode, channel: 'success', definition: freezeDefinition({ ...(definition.steps.at(-1)?.evidence === undefined ? {} : { evidence: definition.steps.at(-1)!.evidence }), boundary, operation: 'use', mode, channel: 'success' as const, retainFailure: false, failureInventory: 'declared' as const, failures: Object.freeze([]), failurePolicy: 'forward' as const, params: Object.freeze([]), children: Object.freeze([Object.freeze({ role: 'pipeline', definition })]) }), run: (r: Result<unknown, unknown>, context?: ExecutionContext) => {
+	const evidence = definition.steps.at(-1)?.evidence
+	const asStep = () => rememberRuntime({ mode, channel: 'success', definition: freezeDefinition(useDefinition(mode, evidence, boundary, definition)), run: (r: Result<unknown, unknown>, context?: ExecutionContext) => {
 		if (reference !== undefined)
 			reference = checkExecutionReference(definition, reference, context)
 		return mode === 'async' ? (async () => r.ok ? await execute(r.value, context) : r)() : r.ok ? execute(r.value, context) : r
