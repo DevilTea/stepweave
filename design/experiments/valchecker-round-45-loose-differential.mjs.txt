@@ -1,0 +1,32 @@
+import { isDeepStrictEqual } from 'node:util'
+const load = async d => ({ ...(await import(d + '/index.mjs')), ...(await import(d + '/validation.mjs')), ...(await import(d + '/steps.mjs')) })
+const [A, B] = await Promise.all(process.argv.slice(2).map(load))
+function build(L) {
+	const v = L.createBuilder({ looseObject: L.looseObject, object: L.object, string: L.string, number: L.number, array: L.array, recursive: L.recursive })
+	const out = []
+	for (const policy of ['fail-fast', 'collect-all']) {
+		out.push(v.looseObject({ a: v.string(), b: v.number() }, policy))
+		out.push(v.looseObject({ a: v.string(), n: v.looseObject({ x: v.number() }, policy) }, policy))
+		out.push(v.object({ s: v.looseObject({ a: v.string() }, policy) }, policy))
+		out.push(v.array(v.looseObject({ a: v.string() }, policy), policy))
+		out.push(v.recursive(self => v.looseObject({ a: v.string(), kids: v.array(self, policy) }, policy)))
+	}
+	return out
+}
+const sa = build(A), sb = build(B)
+const sym = Symbol('k')
+const inputs = [null, 1, 'x', [], {}, { a: 'x', b: 1 }, { a: 'x', b: 1, c: 2 }, { a: 1, b: 'y', c: 2, d: 3 }, { b: 1 }, { a: 'x' },
+	{ a: 'x', n: { x: 1 } }, { a: 'x', n: { x: 1, y: 2 } }, { a: 2, n: { y: 2 } }, { a: 'x', n: null }, { s: { a: 'x' } }, { s: { a: 'x', z: 1 } }, { s: { z: 1 } },
+	[{ a: 'x' }, { a: 'y', q: 1 }, { b: 1 }], { a: 'x', kids: [] }, { a: 'x', kids: [{ a: 'y', kids: [], e: 1 }] }, { a: 'x', kids: [{ a: 1, kids: [{ a: 'z', kids: [] }] }] },
+	{ a: 'x', b: 1, [sym]: 1 }, Object.assign(Object.create(null), { a: 'x', b: 1 }), { a: 'x', b: 1, ['__proto__']: 3 }]
+let n = 0, diff = 0
+for (let i = 0; i < sa.length; i++) for (const input of inputs) {
+	n++
+	let ra, rb
+	try { ra = sa[i].execute(input) } catch (e) { ra = 'throw:' + e.message }
+	try { rb = sb[i].execute(input) } catch (e) { rb = 'throw:' + e.message }
+	// repeat to exercise cached handles
+	try { sb[i].execute(input) } catch {}
+	if (!isDeepStrictEqual(ra, rb)) { diff++; if (diff < 4) console.log('DIFF', i, input, JSON.stringify(ra), JSON.stringify(rb)) }
+}
+console.log(diff ? `DIFF ${diff}/${n}` : `IDENTICAL ${n}`)

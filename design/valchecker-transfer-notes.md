@@ -1766,6 +1766,33 @@ its list is rebuilt per call. [Records](experiments/valchecker-round-44-field-ha
 verified all 180 cells. The measured artifact SHA-256 is
 `e63e06a709414e8f1d95647e0b43ca6ff39942899631b97462c6bf98285a0161`.
 
+### Round 45: looseObject reuses child handles
+
+Status: retained. `object` (from the start) and `strictObject` (Round 33)
+are registered with `reuseInternalChildHandles`; `looseObject` was not, so
+every context-free call rebuilt a frozen record of child handles and,
+after Round 44, its field handle list. Its kernel meets the same
+conditions: it keeps the handles internal and returns a Result minted by
+its own helpers. It is now registered the same way, and recursive calls
+still get handles bound to their context.
+
+No runtime behaviour changes, and handle reuse is not observable through
+the public API, so no new test discriminates it; Round 44's tree test
+already runs `looseObject` recursively with context-bound handles. All 377
+tests pass. The 981 recorded cases and 240 strict cases are identical, and
+a new [differential check](experiments/valchecker-round-45-loose-differential.mjs.txt)
+runs the strict check's 240 cases through `looseObject` (both policies,
+nesting, recursion, symbol, null-prototype and `__proto__` keys): all
+identical.
+
+In 12 paired rounds against main, a looseObject of ten strings ran 50.3%
+faster (12/12), while the main copy read +2.1%. The flat object (-2.1%),
+the rtb loose object (+1.2%) and construction (+0.2%) stayed within the
+control. [Records](experiments/valchecker-round-45-loose-handles.json). The
+[six-adapter suite](experiments/valchecker-round-45-validator-suite.json)
+verified all 180 cells. The measured artifact SHA-256 is
+`3728e0b0102fde2a81fed7d00ac6092b42f4a90a15a08bdc0767cd5129e3dfa2`.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1864,6 +1891,8 @@ verified all 180 cells. The measured artifact SHA-256 is
   success paths, likely because V8 already removes the fresh context.
 - **44. Object fields call their handles from a list.** Retain: flat,
   rtb loose and rtb strict objects about 8% to 14% faster.
+- **45. looseObject reuses child handles.** Retain: a looseObject of ten
+  strings about 50% faster.
 
 ## Refactor passes
 
