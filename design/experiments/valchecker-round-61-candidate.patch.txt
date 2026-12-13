@@ -1,0 +1,60 @@
+diff --git a/packages/stepweave/src/internal/own-keys.ts b/packages/stepweave/src/internal/own-keys.ts
+index 7896230..7cd9a2c 100644
+--- a/packages/stepweave/src/internal/own-keys.ts
++++ b/packages/stepweave/src/internal/own-keys.ts
+@@ -1,11 +1,29 @@
+ // Own keys of an object in the order Reflect.ownKeys returns them (integer
+ // keys, other strings in creation order, then symbols). V8 builds the two
+ // lists on a much faster path than Reflect.ownKeys. A Proxy sees two calls
+-// of its ownKeys trap instead of one, so use this on a caller's value only
++// of its ownKeys trap instead of one, so read a caller's value this way only
+ // where that is an accepted part of the contract: strictObject's undeclared
+-// key check (Round 48). Other caller values keep Reflect.ownKeys.
++// key check (Round 48, through listOwnKeysOutside). Other caller values keep
++// Reflect.ownKeys.
+ export function listOwnKeys(object: object): (string | symbol)[] {
+ 	const names: (string | symbol)[] = Object.getOwnPropertyNames(object)
+ 	const symbols = Object.getOwnPropertySymbols(object)
+ 	return symbols.length === 0 ? names : names.concat(symbols)
+ }
++// The own keys of an object that a set does not hold, in listOwnKeys order,
++// or undefined when there are none. It reads the two lists the same way, so
++// an object whose keys are all in the set makes no further array (Round 61).
++export function listOwnKeysOutside(object: object, known: ReadonlySet<string | symbol>): (string | symbol)[] | undefined {
++	const names = Object.getOwnPropertyNames(object)
++	const symbols = Object.getOwnPropertySymbols(object)
++	let outside: (string | symbol)[] | undefined
++	for (let index = 0; index < names.length; index++) {
++		if (!known.has(names[index]!))
++			(outside ??= []).push(names[index]!)
++	}
++	for (let index = 0; index < symbols.length; index++) {
++		if (!known.has(symbols[index]!))
++			(outside ??= []).push(symbols[index]!)
++	}
++	return outside
++}
+diff --git a/packages/stepweave/src/validation/structures/strictObject/strictObject.ts b/packages/stepweave/src/validation/structures/strictObject/strictObject.ts
+index 05ed08a..efa1499 100644
+--- a/packages/stepweave/src/validation/structures/strictObject/strictObject.ts
++++ b/packages/stepweave/src/validation/structures/strictObject/strictObject.ts
+@@ -1,6 +1,6 @@
+ import type { ObjectContract, ObjectFailures, ShapeOutput } from '../object-fields'
+ import { reuseInternalChildHandles } from '../../../internal/core'
+-import { listOwnKeys } from '../../../internal/own-keys'
++import { listOwnKeysOutside } from '../../../internal/own-keys'
+ import { requirePolicy } from '../../../internal/visit'
+ import { defineValidationStepFactory, joinIssueGroups } from '../../../validation-authoring'
+ import { isObjectValue, prepareObjectShape, validateDeclaredFields } from '../object-fields'
+@@ -28,9 +28,8 @@ const strictObjectFactory = /* @__PURE__ */ defineValidationStepFactory('strictO
+ 				return fail('notObject', { value })
+ 			// A Proxy input sees its ownKeys trap run twice here, once for names and
+ 			// once for symbols; the owner accepted that for the faster listing.
+-			const extras = listOwnKeys(value)
+-				.filter(key => !known.has(key))
+-			const unexpected = extras.length ? fail('unexpectedKeys', { keys: Object.freeze(extras), expectedKeys: keys }) : undefined
++			const extras = listOwnKeysOutside(value, known)
++			const unexpected = extras ? fail('unexpectedKeys', { keys: Object.freeze(extras), expectedKeys: keys }) : undefined
+ 			if (unexpected && policy === 'fail-fast')
+ 				return unexpected
+ 			const r = validateDeclaredFields(value, keys, handles(children), key => fail('missingKey', { key }).error, policy)

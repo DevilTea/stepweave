@@ -2129,6 +2129,50 @@ lower quartile (6/12, 8/12, 6/12 and 8/12; main copy +4.8%, +2.9%, -0.6%
 and -3.5%). [Records](experiments/valchecker-round-60-reuse-field-result.json),
 [patch](experiments/valchecker-round-60-candidate.patch.txt).
 
+### Round 61: list only the undeclared keys
+
+Status: rejected. `strictObject` listed every own key and then kept the
+keys outside the shape. A helper read the names and then the symbols, as
+`listOwnKeys` does, and collected only the keys outside the set, so an
+object with no extra key made no further array. Execution stayed with the
+control: strict rtb -5.4% in the lower quartile (10/14) against a main copy
+at -4.9% (8/14), and strict failure +0.7%.
+[Records](experiments/valchecker-round-61-key-list-outside.json),
+[patch](experiments/valchecker-round-61-candidate.patch.txt).
+
+### Round 62: no per-call Result check in bound leaves
+
+Status: retained, as an exception to the issue 31 rule against weakened
+Result checks. The owner approved it on 2026-12-13 after a written
+comparison of the gain and the costs. Bound leaf executors (built-in
+factories registered through `bindInternalLeafHelpers`) now return their
+kernel's Result without `verifyResult`, and a projected leaf no longer
+checks that a failure came from its own `fail`. An own leaf still
+requires a declared failure code. Custom Steps keep every check through the
+generic leaf executor, and the registration stays internal. The internal
+execution plan follows the interpreter: it does not check a bound leaf or a
+nested Pipeline again at a step or child-handle boundary.
+
+What changes: with a `then` on `Object.prototype`, a bound leaf no longer
+throws and a getter there can no longer rewrite its Result; a bug in a
+built-in kernel that returned a malformed Result would no longer throw at
+that leaf. A new contract test runs every bound leaf (65 operations, with
+a coverage check) over a wide input set and checks with its own oracle that
+each call returns one fresh plain Result with exactly `ok` and `value` or
+`error`, that a failure carries declared codes, and that `direct` and
+`run` agree. Mutants that added a key, reused a cached Result, returned an
+undeclared code or dropped a leaf from the list each failed it. The three
+execution-plan tests that pinned the old then lookups were rewritten to the
+new behaviour (they fail on main), including one that keeps the check for a
+custom leaf. All recorded comparison cases (981-character record, 240
+strict, 240 loose, 144 array) were identical. Paired lower quartiles:
+trim/min -56.8% (14/14) and -41.2% (10/10), flat -24.4% (14/14), nested
+array -13.6% (12/14), strict rtb -15.9% (10/10), loose -11.3% (10/10),
+trim/min failure -30.1% (10/10), nested array failure -6.6% (9/10) and
+flat failure -5.1% (6/10, within the control); the main copy moved
+between -3.4% and +6.9%.
+[Records](experiments/valchecker-round-62-trusted-leaf-results.json).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -2261,6 +2305,11 @@ and -3.5%). [Records](experiments/valchecker-round-60-reuse-field-result.json),
   about 3 to 5% faster, success and failure.
 - **60. Return the Result the field check minted.** Reject: execution
   within the control.
+- **61. List only the undeclared keys.** Reject: execution within the
+  control.
+- **62. No per-call Result check in bound leaves.** Retain (owner-approved
+  exception to issue 31): trim/min about 40 to 57% faster, flat about 24%,
+  nested array about 14%, strict and loose objects about 11 to 16%.
 
 ## Refactor passes
 
@@ -2430,8 +2479,8 @@ round. The measured artifact SHA-256 is
 ## Next experiment
 
 The remaining per-field work is the bound leaf invocation (a fresh helper
-context, which Round 43 showed is cheaper than a shared one, and the kernel
-Result check, which stays), the multi-child
+context, which Round 43 showed is cheaper than a shared one; Round 62
+removed its per-call Result check), the multi-child
 executor's per-call `fail` and `failWith` closures and helper context, and
 `validateDeclaredFields` (the declared output copy and keyed store; Round 44
 replaced the keyed handle lookup with a list). Valchecker calls a prepared array of property executors and writes
@@ -2452,7 +2501,9 @@ checks, Definition list, runtime list and boundary summary) on every
 `use`, and the remaining per-Step allocation.
 Construction remains about 5 to 14 times slower than Valchecker; build
 a longer construction harness before testing a construction factor. No weakening of ownership, callback Result checks,
-immutability or public metadata is authorized.
+immutability or public metadata is authorized beyond the bound-leaf
+exception the owner approved in Round 62; custom Steps, structural Steps
+and asynchronous Pipelines keep their checks.
 
 These rounds are experiments. Each recorded outcome should identify its
 source pointers, correctness checks, measured impact and adoption status.
