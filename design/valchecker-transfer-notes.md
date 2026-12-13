@@ -1926,6 +1926,38 @@ stayed near the control. Execution of trim-min, nested-array and refined
 stayed within the control (+0.8% for trim-min in a longer rerun, 6/12).
 [Records](experiments/valchecker-round-50-dependent-definition.json).
 
+### Round 51: last evidence read by index
+
+Status: rejected; the runtime is unchanged. A construction profile put
+about 4% of self time on `definition.steps.at(-1)?.evidence` in
+`configurePipeline`. The candidate read the last Definition from the
+local list by index. In 20 paired rounds construction ran 1.6% to 3.7%
+faster (13 to 16 of 20 faster), but the main copy also won 6 to 12 of 20
+and moved by up to 1.7%, so the difference is within the measurement
+noise. A first run against a stale control looked larger; it is not
+recorded. [Records](experiments/valchecker-round-51-evidence-read.json).
+
+### Round 52: one-step Pipeline children call their Step directly
+
+Status: rejected; the runtime is unchanged. A flat object field such as
+`v.string()` is a one-step Pipeline nested as a Step. Its parent handle
+calls the Pipeline's synchronous executor, which only checks the
+Pipeline's recursive binding and calls the Step's direct entry. The
+candidate registered the Step's direct entry as the nested Pipeline's own
+when the Pipeline is synchronous, has one Step with a direct entry and
+has no unresolved recursive binding, which is fixed once references are
+initialized. The public `execute` was unchanged, and the 981 recorded
+differential cases were identical.
+
+In 12 rounds flat-10 ran 6.9% faster (9/12; main copy +8.7%), but
+nested-array ran 5.4% slower (5/12). A second run with longer cells gave
+flat-10 -0.6% (9/12; main copy -4.1%) and nested-array +7.7% (4/12; main
+copy +7.8%), so neither the gain nor the loss is clear of the noise. The
+parent handle's call site now sees leaf entries and Pipeline executors
+together, which may cost what the saved frame gains.
+[Records](experiments/valchecker-round-52-single-step-direct.json),
+[candidate patch](experiments/valchecker-round-52-candidate.patch.txt).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -2037,6 +2069,11 @@ stayed within the control (+0.8% for trim-min in a longer rerun, 6/12).
   5% faster, but flat and nested-array objects 9% to 12% slower.
 - **50. Fixed literal for dependent Definitions.** Retain: nested-array
   construction about 10% and refined construction about 4% faster.
+- **51. Last evidence read by index.** Reject: construction 2% to 4%
+  faster, within the main copy's spread.
+- **52. One-step Pipeline children call their Step directly.** Reject:
+  flat-10 between 7% and 1% faster, nested-array 5% to 8% slower, all
+  within noise.
 
 ## Refactor passes
 
