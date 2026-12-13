@@ -1881,6 +1881,29 @@ control; their built code is unchanged.
 verified all 180 cells, also covering Round 47. The measured artifact
 SHA-256 is `4c5f366aa1715409d6821fe68ac906be453b37b4bf81e0146bba4c53788803c4`.
 
+### Round 49: direct entry for trusted structures
+
+Status: rejected; the runtime is unchanged. Bound leaves expose
+`direct(value)`, which does what `run(success(value))` does without the
+incoming Result, and Pipelines and parent child handles call it when it
+exists. The candidate gave the same entry to trusted structures with
+reusable child handles (`object`, `strictObject`, `looseObject` and the
+other `reuseInternalChildHandles` factories), so a nested object and a
+top-level object Pipeline would skip one Result allocation and one run
+wrapper. Tests and the 981, 240 and 240 differential cases were unchanged.
+
+The rtb loose object, whose nested object is a child Pipeline, ran 3.8%
+and 5.4% faster in two runs (8/10 and 11/12). The flat object and the
+nested array got slower: in a third run of 14 rounds with longer cells,
+flat-10 was 9.4% slower (1/14 faster; main copy -1.7%) and nested-array
+12.4% slower (3/14; main copy -0.8%). Calling the object kernel through
+the direct entry from the Pipeline executor costs more than the Result it
+saves at the top level. A version that keeps the top-level Pipeline on
+`run` and uses `direct` only from parent handles would need a second
+registration path; it is not tested here.
+[Records](experiments/valchecker-round-49-direct-structures.json),
+[candidate patch](experiments/valchecker-round-49-candidate.patch.txt).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1988,6 +2011,8 @@ SHA-256 is `4c5f366aa1715409d6821fe68ac906be453b37b4bf81e0146bba4c53788803c4`.
 - **48. strictObject lists own keys in two calls.** Retain by owner
   decision: Round 35's change, accepting two Proxy trap calls; the strict
   rtb object about 32% faster.
+- **49. Direct entry for trusted structures.** Reject: rtb loose about
+  5% faster, but flat and nested-array objects 9% to 12% slower.
 
 ## Refactor passes
 
