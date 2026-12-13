@@ -2,7 +2,9 @@ import type { ErrorOf, Output } from '../../../index'
 import type { Issues } from '../../../validation-authoring'
 import assert from 'node:assert/strict'
 import { it } from 'vitest'
-import { failure, success } from '../../../index'
+import { createBuilder, failure, success } from '../../../index'
+import { getDirectRuntime } from '../../../internal/core'
+import { object } from '../../structures/object/object'
 import { boolean } from './boolean'
 
 type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
@@ -34,4 +36,22 @@ it('declares its exact own failure inventory', () => {
 	assert.deepEqual(definition.params, [])
 	assert.deepEqual(definition.failures, ['notBoolean'])
 	assert.equal(definition.failureDocs?.notBoolean?.description, 'Expected boolean')
+})
+
+it('passes an incoming failure through and validates object fields in both policies', () => {
+	const incoming = failure([{ path: [], cause: { code: 'earlier' } }])
+	assert.equal(boolean()
+		.run(incoming as never), incoming)
+	assert.equal(typeof getDirectRuntime(boolean().definition), 'function')
+	const v = createBuilder({ boolean, object })
+	const input = { a: true, b: 'no', c: 0 }
+	assert.deepEqual(v.object({ a: v.boolean(), b: v.boolean(), c: v.boolean() }, 'collect-all')
+		.execute(input), failure([
+		{ path: ['b'], cause: { code: 'notBoolean', payload: { value: 'no' } } },
+		{ path: ['c'], cause: { code: 'notBoolean', payload: { value: 0 } } },
+	]))
+	assert.deepEqual(v.object({ a: v.boolean(), b: v.boolean() })
+		.execute(input), failure([{ path: ['b'], cause: { code: 'notBoolean', payload: { value: 'no' } } }]))
+	assert.deepEqual(v.object({ a: v.boolean() })
+		.execute({ a: false }), success({ a: false }))
 })

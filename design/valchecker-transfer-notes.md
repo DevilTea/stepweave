@@ -1495,6 +1495,48 @@ objects. A new unit test asserts that strictObject runs the `ownKeys`
 trap once and still reports non-enumerable and symbol keys; the change
 fails it. [Records](experiments/valchecker-round-34-35-strict-keys.json).
 
+### Round 36: boolean binds its leaf helpers
+
+Status: retained; full local check and six-adapter verification passed.
+A profile of the shared typescript-runtime-type-benchmarks object put
+about 11% of loose execution in the generic leaf wrapper. Of the object's
+leaves, `number` and `string` were already registered with
+`bindInternalLeafHelpers`, but `boolean` was not, so each boolean field
+built a fresh helper context, `fail` and `failWith` closures and a lazy
+WeakSet on every call. The boolean kernel is closed and returns one fresh
+Result from `success` or `fail`, the condition for binding, so it is now
+registered the same way and uses the bound projected executor.
+
+A new test checks that an incoming failure passes through unchanged, that
+both policies report the exact `notBoolean` failures inside an object,
+and that boolean has a direct runtime; the direct-runtime assertion fails
+on main. All 369 tests pass, the 981 recorded cases and 240 strict
+differential cases are identical.
+
+Instruction counts per execution (cachegrind; loose from 10000 and 30000
+calls, strict from 30000 and 90000 calls, construction from 1000 and
+3000):
+
+| Case | Main | Main copy | Change | vs main |
+|---|---:|---:|---:|---:|
+| loose object | 11,741 | 11,808 | 11,288 | -3.9% |
+| strict object | 20,418 | 20,722 | 18,395 | -9.9% |
+| flat construction | 322,377 | | 321,008 | -0.4% |
+
+Paired timing (12 rounds, main copy as control):
+
+| Scenario | Change | Faster rounds | Control change |
+|---|---:|---:|---:|
+| rtb loose object | -19.8% | 11/12 | -4.2% |
+| rtb strict object | -7.1% | 11/12 | +6.5% |
+| flat-10 (no boolean) | +3.2% | 5/12 | -1.4% |
+| construct-flat-10 | -1.1% | 5/12 | -3.6% |
+
+[Records](experiments/valchecker-round-36-boolean-bound.json). The
+[six-adapter suite](experiments/valchecker-round-36-validator-suite.json)
+verified all 180 cells. The measured artifact SHA-256 is
+`6618b4150cf5855f35a0b99167a8fea6a0114e831cd0e423642615221f2ca83d`.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1575,6 +1617,8 @@ fails it. [Records](experiments/valchecker-round-34-35-strict-keys.json).
   instructions per call.
 - **35. Own-key enumeration for strictObject.** Reject: 19% fewer
   instructions, but a Proxy's `ownKeys` trap would run twice.
+- **36. boolean binds its leaf helpers.** Retain: the rtb loose object
+  about 20% faster in paired timing, strict about 7%.
 
 ## Refactor passes
 
