@@ -164,10 +164,11 @@ function configurePipeline<M extends Mode>(mode: M, steps: readonly AnyStep[]) {
 	initializeReferences(definition)
 	const runs = Object.freeze(runtimes)
 	const execute = createPipelineExecutor(mode, definition, runs, mode === 'sync' && definition.steps.length > 0 ? getDirectRuntime(definition.steps[0]!) : undefined)
-	const boundary = summarizeBoundary(definition.steps)
 	let reference: symbol | null | undefined = null
-	const evidence = definition.steps.at(-1)?.evidence
-	const asStep = () => rememberRuntime({ mode, channel: 'success', definition: freezeDefinition(useDefinition(mode, evidence, boundary, definition)), run: (r: Result<unknown, unknown>, context?: ExecutionContext) => {
+	// The boundary summary and the last evidence only describe this Pipeline
+	// nested as a Step. Intermediate fluent Pipelines are rarely nested, so
+	// both are read from the frozen Definitions when asStep is called.
+	const asStep = () => rememberRuntime({ mode, channel: 'success', definition: freezeDefinition(useDefinition(mode, definition.steps.at(-1)?.evidence, summarizeBoundary(definition.steps), definition)), run: (r: Result<unknown, unknown>, context?: ExecutionContext) => {
 		if (reference !== undefined)
 			reference = checkExecutionReference(definition, reference, context)
 		return mode === 'async' ? (async () => r.ok ? await execute(r.value, context) : r)() : r.ok ? execute(r.value, context) : r
