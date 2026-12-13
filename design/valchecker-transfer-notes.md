@@ -1904,6 +1904,28 @@ registration path; it is not tested here.
 [Records](experiments/valchecker-round-49-direct-structures.json),
 [candidate patch](experiments/valchecker-round-49-candidate.patch.txt).
 
+### Round 50: fixed literal for dependent Definitions
+
+Status: retained. Round 9 gave ordinary Steps a fixed-shape Definition
+literal; Steps with evidence, a dependent flag or cases still built theirs
+from three conditional spreads. Dependent Steps without evidence or cases
+are common (`minLength` and the other argument-dependent refinements), so
+they now get a second fixed literal with `dependent` in the same place.
+Steps with evidence or cases keep the spread form.
+
+The existing Definition shape test already pins the key order of
+`minLength(2).definition`; moving `dependent` after `params` fails it.
+All 382 tests pass, and the 981 recorded, 240 strict and 240 loose
+differential cases are identical.
+
+In 12 paired rounds against main, construction of the nested array
+object ran 10.3% faster (12/12; main copy -1.2%) and of the refined object
+4.1% faster (11/12; main copy -0.5%). Trim/min construction (-2.3%, 7/12)
+and flat construction (+0.1%), which have no dependent Step or one only,
+stayed near the control. Execution of trim-min, nested-array and refined
+stayed within the control (+0.8% for trim-min in a longer rerun, 6/12).
+[Records](experiments/valchecker-round-50-dependent-definition.json).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -2013,6 +2035,8 @@ registration path; it is not tested here.
   rtb object about 32% faster.
 - **49. Direct entry for trusted structures.** Reject: rtb loose about
   5% faster, but flat and nested-array objects 9% to 12% slower.
+- **50. Fixed literal for dependent Definitions.** Retain: nested-array
+  construction about 10% and refined construction about 4% faster.
 
 ## Refactor passes
 
