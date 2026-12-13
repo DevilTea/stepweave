@@ -6,8 +6,19 @@ export type NonEmpty<T> = readonly [T, ...T[]]
 export interface Issue<C> { readonly path: readonly PropertyKey[], readonly cause: C, readonly provenance?: readonly ({ readonly kind: 'union', readonly branchIndex: number } | { readonly kind: 'intersection', readonly branchIndex: number } | { readonly kind: 'variant', readonly discriminator: string | symbol, readonly discriminatorValue: Primitive, readonly branchIndex: number } | { readonly kind: 'record-key' } | { readonly kind: 'tuple-spread', readonly startIndex: number, readonly endIndexExclusive: number })[] }
 export type Issues<C> = NonEmpty<Issue<C>>
 export const issue = <C>(cause: C): Issues<C> => [{ path: [], cause }]
+// The input is still read through its iterator. The rest list is a fresh
+// array, so a single issue, the usual case, returns without mapping and
+// spreading an empty rest (Round 64).
 export function prependPath<C>(key: PropertyKey, [first, ...rest]: Issues<C>): Issues<C> {
-	return [{ ...first, path: [key, ...first.path] }, ...rest.map(i => ({ ...i, path: [key, ...i.path] }))]
+	const head = { ...first, path: [key, ...first.path] }
+	if (rest.length === 0)
+		return [head]
+	const out: Issue<C>[] = [head]
+	for (let index = 0; index < rest.length; index++) {
+		const item = rest[index]!
+		out.push({ ...item, path: [key, ...item.path] })
+	}
+	return out as unknown as Issues<C>
 }
 export function prependBranch<C>(branchIndex: number, [first, ...rest]: Issues<C>): Issues<C> {
 	const annotate = (i: Issue<C>) => ({ ...i, provenance: [{ kind: 'union' as const, branchIndex }, ...(i.provenance ?? [])] })

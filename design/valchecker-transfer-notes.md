@@ -2173,6 +2173,40 @@ flat failure -5.1% (6/10, within the control); the main copy moved
 between -3.4% and +6.9%.
 [Records](experiments/valchecker-round-62-trusted-leaf-results.json).
 
+### Round 63: a start entry for trusted structures, again
+
+Status: rejected. This retried Round 49 in a narrower form: only a
+Pipeline that starts with a trusted structural Step (object,
+strictObject, looseObject or array) entered it by value, through a
+start entry kept apart from `direct` so that child handles and the
+execution plan kept their Result checks. Results and `then` lookups were
+identical to main on every recorded case. It was slower: flat-10 lower
+quartile +20.6% and nested array +4.5% against a main copy of +7.1% and
+-2.3%, and nested array construction +98% (the start entries sat in a
+WeakMap). Profiles showed the bound string leaf no longer inlined into
+the field loop. See the
+[samples](experiments/valchecker-round-63-structural-start.json) and
+[candidate patch](experiments/valchecker-round-63-candidate.patch.txt).
+
+### Round 64: one prefixed issue without the empty rest
+
+Status: retained. This retried Round 4's path-only variant, which was
+within noise when the runtime was several times slower. `prependPath`
+still reads its input through the iterator, but a single issue, the usual
+case, now returns a one-element list without mapping and spreading the
+empty rest, and further issues are prefixed in an index loop over the
+fresh rest array. A new test pins the issue count to what the iterator
+yields and checks that each call returns fresh issues; mutants that
+skipped the second issue, returned the original issue, dropped the
+prefix on later issues or took the single-issue path for two issues each
+failed the authoring tests. All recorded comparison cases were identical.
+Paired lower quartiles over 10 rounds: the benchmark suite's rtb failure
+schema (a default fail-fast object with an invalid number) -27.4% (10/10),
+nested array failure -17.2% (9/10), flat failure -15.0% (8/10, main copy
+-6.9%), trim/min failure +0.9% and nested array success -0.6%, both within
+the main copy.
+[Records](experiments/valchecker-round-64-single-issue-path.json).
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -2310,6 +2344,10 @@ between -3.4% and +6.9%.
 - **62. No per-call Result check in bound leaves.** Retain (owner-approved
   exception to issue 31): trim/min about 40 to 57% faster, flat about 24%,
   nested array about 14%, strict and loose objects about 11 to 16%.
+- **63. A start entry for trusted structures, again.** Reject: flat and
+  nested array 5% to 21% slower, construction about twice as slow.
+- **64. One prefixed issue without the empty rest.** Retain: rtb failure
+  about 27% and nested failure about 17% faster; flat failure 8% to 15%.
 
 ## Refactor passes
 

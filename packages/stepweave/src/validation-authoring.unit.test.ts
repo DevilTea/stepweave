@@ -49,6 +49,24 @@ it('prefixes a single frozen issue without changing the cause or provenance', ()
 	assert.deepEqual(prependPath('outer', custom), [result[0], result[0]])
 })
 
+it('takes the issue count from the iterator and returns a fresh list each call', () => {
+	const first = { path: [] as PropertyKey[], cause: 'a' }
+	const second = { path: [] as PropertyKey[], cause: 'b' }
+	// Two slots, but the iterator yields only the first issue.
+	const shorter = [first, second] as [typeof first, typeof second]
+	Object.defineProperty(shorter, Symbol.iterator, { * value() {
+		yield first
+	} })
+	assert.deepEqual(prependPath('k', shorter), [{ path: ['k'], cause: 'a' }])
+	const single = [first] as const
+	const one = prependPath(0, single)
+	const two = prependPath(0, single)
+	assert.notEqual(one, two)
+	assert.notEqual(one[0], two[0])
+	assert.deepEqual(one, [{ path: [0], cause: 'a' }])
+	assert.deepEqual(prependPath(1, [first, second, first]), [{ path: [1], cause: 'a' }, { path: [1], cause: 'b' }, { path: [1], cause: 'a' }])
+})
+
 it('preserves multiple ordered issues when one projected child group fails', () => {
 	const invalid = { invalid: true }
 	const schema = object({
