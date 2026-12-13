@@ -530,7 +530,7 @@ export function defineStepFactory<M extends Mode, C extends Channel = 'success',
 								const hasEvidence = !caseMeta && channel === 'success' && arg.evidence !== undefined
 								const evidence = hasEvidence ? Object.freeze(arg.evidence) : undefined
 								// Public Definition children stay a fresh frozen array.
-								const children = Object.freeze(roles.length === 0 ? [] : childEntries!)
+								const children = Object.freeze(childEntries ?? [])
 								// Fixed-shape literals avoid conditional spread construction for plain
 								// and dependent-only Steps, the common cases. Optional metadata retains
 								// its existing own-key order.
