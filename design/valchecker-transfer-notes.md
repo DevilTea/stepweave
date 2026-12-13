@@ -1793,6 +1793,38 @@ control. [Records](experiments/valchecker-round-45-loose-handles.json). The
 verified all 180 cells. The measured artifact SHA-256 is
 `3728e0b0102fde2a81fed7d00ac6092b42f4a90a15a08bdc0767cd5129e3dfa2`.
 
+### Round 46: own keys of internal copies
+
+Status: retained; the gain is small but consistent. Round 35 found that
+`Reflect.ownKeys` takes about 240 ns on a 7-key object, while
+`Object.getOwnPropertyNames` followed by `Object.getOwnPropertySymbols`
+returns the same keys in the same order for an ordinary object, and
+rejected the pair for caller values because a Proxy would run its
+`ownKeys` trap twice. Four construction sites list the keys of objects
+the package creates itself: the spread copy of a Step's children in
+`internal/core.ts` and the frozen shape snapshots in `object`,
+`strictObject` and `looseObject`. These cannot be a Proxy, so they now use
+a private `ownKeysOfCopy` helper built on the pair. Caller values,
+including object shapes and validated inputs, keep `Reflect.ownKeys`.
+
+A new test compares the helper with `Reflect.ownKeys` on objects with
+integer, `__proto__`, symbol and non-enumerable keys, frozen and
+null-prototype objects and a spread copy, and checks that `object` and
+`strictObject` keep the declared role and output order for numeric,
+`__proto__` and symbol keys. Putting symbols first or dropping them fails
+both tests. All 379 tests pass, and the 981 recorded, 240 strict and 240
+loose differential cases are identical.
+
+In 12 paired rounds against main, construction of the flat object ran
+2.4% faster (10/12; main copy +0.2%), the strict rtb object 5.0% (10/12;
+main copy -1.8%) and the nested array 2.3% (11/12; main copy +0.7%).
+Execution of the flat object stayed within the control. The gain matches
+about two key listings saved per object construction.
+[Records](experiments/valchecker-round-46-own-keys.json). The
+[six-adapter suite](experiments/valchecker-round-46-validator-suite.json)
+verified all 180 cells. The measured artifact SHA-256 is
+`5c01c4ead1a8dd2e16f37bb76bc7d875c07dd6735d67b3b87a6463d4006e3bca`.
+
 ## Round sequence
 
 - **1. Child dispatch.** Check whether context-free Object and Array can
@@ -1893,6 +1925,8 @@ verified all 180 cells. The measured artifact SHA-256 is
   rtb loose and rtb strict objects about 8% to 14% faster.
 - **45. looseObject reuses child handles.** Retain: a looseObject of ten
   strings about 50% faster.
+- **46. Own keys of internal copies.** Retain: construction about 2% to
+  5% faster.
 
 ## Refactor passes
 
