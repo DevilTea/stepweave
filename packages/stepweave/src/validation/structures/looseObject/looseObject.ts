@@ -1,4 +1,5 @@
 import type { ObjectContract, ObjectShape, ShapeOutput } from '../object-fields'
+import { reuseInternalChildHandles } from '../../../internal/core'
 import { requirePolicy } from '../../../internal/visit'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 import { createFieldHandleList, isObjectValue, normalizeObjectShape, validateDeclaredFields, writeObjectField } from '../object-fields'
@@ -7,7 +8,7 @@ type LooseOutput<S extends ObjectShape> = ShapeOutput<S> & Record<PropertyKey, u
 interface LooseObjectContract extends ObjectContract {
 	output: LooseOutput<Extract<this['args'][0], ObjectShape>>
 }
-export const looseObject = /* @__PURE__ */ defineValidationStepFactory('looseObject', { mode: 'sync' })
+const looseObjectFactory = /* @__PURE__ */ defineValidationStepFactory('looseObject', { mode: 'sync' })
 	.description('Validate declared own properties and preserve undeclared own values.')
 	.contract<LooseObjectContract>()
 	.failureDocs({ notObject: { description: 'Expected a non-array object' }, missingKey: { description: 'Missing required own property' } })
@@ -36,3 +37,6 @@ export const looseObject = /* @__PURE__ */ defineValidationStepFactory('looseObj
 		} })
 	})
 	.build()
+// Like object, the kernel keeps child handles internal and returns a Result
+// minted by its helpers, so context-free calls can bind the handles once.
+export const looseObject = /* @__PURE__ */ reuseInternalChildHandles(looseObjectFactory)
