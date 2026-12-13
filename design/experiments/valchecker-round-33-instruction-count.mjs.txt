@@ -1,0 +1,16 @@
+// Usage: node irexec.mjs <distDir> <scenario: strict|strict-extra|loose> <iterations>
+import { pathToFileURL } from 'node:url'
+import { join } from 'node:path'
+const [dist, scenario, n] = process.argv.slice(2)
+const imp = f => import(pathToFileURL(join(dist, f)).href)
+const { createBuilder } = await imp('index.mjs')
+const { string, number, boolean, object, strictObject } = await imp('validation.mjs')
+const v = createBuilder({ string, number, boolean, object, strictObject })
+const schema = obj => obj({ number: v.number(), negNumber: v.number(), maxNumber: v.number(), string: v.string(), longString: v.string(), boolean: v.boolean(), deeplyNested: obj({ foo: v.string(), num: v.number(), bool: v.boolean() }, 'collect-all') }, 'collect-all')
+const data = () => ({ number: 1, negNumber: -1, maxNumber: Number.MAX_VALUE, string: 'string', longString: 'x'.repeat(1000), boolean: true, deeplyNested: { foo: 'bar', num: 1, bool: false } })
+const s = scenario === 'loose' ? schema(v.object) : schema(v.strictObject)
+const inputs = Array.from({ length: 64 }, () => scenario === 'strict-extra' ? { ...data(), extra: 1 } : data())
+let sink
+for (let i = 0; i < 2000; i++) sink = s.execute(inputs[i & 63])
+for (let i = 0, m = Number(n); i < m; i++) sink = s.execute(inputs[i & 63])
+globalThis.sink = sink

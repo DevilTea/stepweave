@@ -1,0 +1,154 @@
+{
+	"format": 1,
+	"experiment": "valchecker-round-33-strict-handles",
+	"source": {
+		"base": "c75405b",
+		"changes": [
+			"packages/stepweave/src/validation/structures/strictObject/strictObject.ts: strictObject is registered with reuseInternalChildHandles, as object is"
+		]
+	},
+	"artifacts": {
+		"stepweaveTarballSha256": "b77f66bcb459ee0a795457120ea8f7394c2e347a5112091d12b634c3043a712a"
+	},
+	"host": {
+		"node": "v22.23.5",
+		"platform": "linux",
+		"arch": "x64",
+		"cpus": 4
+	},
+	"measurement": {
+		"instructions": {
+			"harness": "design/experiments/valchecker-round-33-instruction-count.mjs.txt",
+			"design": "cachegrind Ir, (30000 - 10000 calls) / 20000, node --single-threaded"
+		},
+		"paired": {
+			"harness": "design/experiments/valchecker-round-28-paired-cell.mjs.txt",
+			"design": "rotated paired fresh processes, median of per-round ratios"
+		},
+		"differential": {
+			"harness": "design/experiments/valchecker-round-33-strict-differential.mjs.txt",
+			"result": "IDENTICAL 240"
+		}
+	},
+	"instructionsPerCall": {
+		"strict": {
+			"main": 34605,
+			"mainCopy": 33737,
+			"change": 20193
+		},
+		"strictExtraKey": {
+			"main": 36638,
+			"mainCopy": 36911,
+			"change": 22873
+		},
+		"looseControl": {
+			"main": 12062,
+			"mainCopy": 12037,
+			"change": 11915
+		}
+	},
+	"pairedTiming": {
+		"strict-failure": {
+			"rounds": 12,
+			"changeVsMainPct": -28.1,
+			"changeVsCopyPct": -26.8,
+			"mainVsCopyPct": 1.8,
+			"raw": {
+				"base": [
+					1608.7289158555318,
+					1669.3975105932202,
+					1585.2329889112898,
+					1443.2444852941182,
+					1533.9489135742183,
+					1505.037605168269,
+					1627.1082881804446,
+					1724.9277001096493,
+					1564.0121217757937,
+					1452.4262838924637,
+					1438.2702636718748,
+					1610.3267321977467
+				],
+				"basecopy": [
+					1566.133804563492,
+					1526.5334735576914,
+					1562.1293402777776,
+					1499.593246922349,
+					1609.497214395491,
+					1486.426698626894,
+					1543.2787170410154,
+					1499.7088068181815,
+					1536.3135223388658,
+					1603.920642289958,
+					1444.4651740579043,
+					1550.9438476562498
+				],
+				"name": [
+					1082.6505945226643,
+					1153.4326171874998,
+					1112.8342729048293,
+					1171.4932338169644,
+					1113.46464399858,
+					1168.459228515625,
+					1145.0788744549416,
+					1241.0636001780065,
+					1124.3732040229886,
+					1155.7123391544117,
+					1011.5233871617263,
+					1127.5650856711654
+				]
+			}
+		},
+		"flat-10": {
+			"rounds": 12,
+			"changeVsMainPct": 0.8,
+			"changeVsCopyPct": 3.1,
+			"mainVsCopyPct": 1.6,
+			"raw": {
+				"base": [
+					591.413715408509,
+					588.6398706493263,
+					656.4888514576343,
+					604.3835720486113,
+					602.0524587806749,
+					580.0642913276627,
+					614.9011399371067,
+					531.5357559867526,
+					585.2436377245509,
+					607.5463594235252,
+					591.1965773249248,
+					604.7338927469134
+				],
+				"basecopy": [
+					590.2822559770333,
+					587.4392367608534,
+					614.7823739681604,
+					598.1376000381099,
+					585.5387291822603,
+					571.042048964389,
+					578.4721535225591,
+					572.5070415296052,
+					582.3887532552084,
+					585.1678634917663,
+					576.8872587316176,
+					599.9975915452453
+				],
+				"name": [
+					596.1279296874999,
+					626.1173127003209,
+					581.8991641090028,
+					616.7329869300313,
+					611.2338439941407,
+					673.8881667564652,
+					598.2506431021343,
+					605.0725851176697,
+					575.7338235294119,
+					491.62431787845486,
+					505.5073846246776,
+					575.0143324908089
+				]
+			}
+		}
+	},
+	"decision": "retain",
+	"reason": "About 40% fewer instructions per strict call and strict-failure 27% to 28% faster (12/12) with the loose control unchanged; results identical across 981 recorded cases, 240 strict differential cases and 367 tests."
+}

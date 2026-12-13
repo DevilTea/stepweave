@@ -1,4 +1,5 @@
 import type { ObjectContract, ObjectFailures, ShapeOutput } from '../object-fields'
+import { reuseInternalChildHandles } from '../../../internal/core'
 import { requirePolicy } from '../../../internal/visit'
 import { defineValidationStepFactory, joinIssueGroups } from '../../../validation-authoring'
 import { isObjectValue, normalizeObjectShape, validateDeclaredFields } from '../object-fields'
@@ -10,7 +11,7 @@ interface StrictObjectContract extends ObjectContract {
 	failures: StrictObjectFailures
 }
 
-export const strictObject = /* @__PURE__ */ defineValidationStepFactory('strictObject', { mode: 'sync' })
+const strictObjectFactory = /* @__PURE__ */ defineValidationStepFactory('strictObject', { mode: 'sync' })
 	.description('Validate declared own properties and reject undeclared own keys.')
 	.contract<StrictObjectContract>()
 	.failureDocs({ notObject: { description: 'Expected a non-array object' }, missingKey: { description: 'Missing required own property' }, unexpectedKeys: { description: 'Undeclared own properties' } })
@@ -35,3 +36,6 @@ export const strictObject = /* @__PURE__ */ defineValidationStepFactory('strictO
 		} })
 	})
 	.build()
+// Like object, the kernel keeps child handles internal and returns a Result
+// minted by its helpers, so context-free calls can bind the handles once.
+export const strictObject = /* @__PURE__ */ reuseInternalChildHandles(strictObjectFactory)
