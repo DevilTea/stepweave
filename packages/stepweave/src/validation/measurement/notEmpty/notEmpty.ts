@@ -1,6 +1,7 @@
 import type { ArgumentsDependent, Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
 import type { MeasurementInput, MeasurementKey } from '../shared'
+import { bindInternalLeafHelpers } from '../../../internal/core'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 
 interface NotEmptyFailure<V, K> { notNonEmpty: { value: V, property: K, observed: number } }
@@ -10,7 +11,7 @@ interface NotEmptyContract extends ValidationContract, Dependent, ArgumentsDepen
 	output: this['currentInput']
 	failures: NotEmptyFailure<this['currentInput'], this['args'][0]>
 }
-export const notEmpty = /* @__PURE__ */ defineValidationStepFactory('notEmpty', { mode: 'sync' })
+const notEmptyFactory = /* @__PURE__ */ defineValidationStepFactory('notEmpty', { mode: 'sync' })
 	.description('Expected positive measurement')
 	.contract<NotEmptyContract>()
 	.failureDocs({ notNonEmpty: { description: 'Expected positive measurement' } })
@@ -22,3 +23,4 @@ export const notEmpty = /* @__PURE__ */ defineValidationStepFactory('notEmpty', 
 		return observed > 0 ? success(value) : fail('notNonEmpty', { value, property: args[0], observed })
 	}))
 	.build()
+export const notEmpty = /* @__PURE__ */ bindInternalLeafHelpers(notEmptyFactory)

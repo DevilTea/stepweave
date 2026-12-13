@@ -1,6 +1,7 @@
 import type { ArgumentsDependent, Dependent } from '../../../index'
 import type { ValidationContract } from '../../../validation-authoring'
 import type { SizeBearing } from '../../measurement/shared'
+import { bindInternalLeafHelpers } from '../../../internal/core'
 import { defineValidationStepFactory } from '../../../validation-authoring'
 
 interface MaxSizeFailure<V, N> { notMaxSize: { value: V, maximum: N, size: number } }
@@ -10,7 +11,7 @@ interface MaxSizeContract extends ValidationContract, Dependent, ArgumentsDepend
 	output: this['currentInput']
 	failures: MaxSizeFailure<this['currentInput'], this['args'][0]>
 }
-export const maxSize = /* @__PURE__ */ defineValidationStepFactory('maxSize', { mode: 'sync' })
+const maxSizeFactory = /* @__PURE__ */ defineValidationStepFactory('maxSize', { mode: 'sync' })
 	.description('Expected size at most the maximum')
 	.contract<MaxSizeContract>()
 	.failureDocs({ notMaxSize: { description: 'Expected size at most the maximum' } })
@@ -20,3 +21,4 @@ export const maxSize = /* @__PURE__ */ defineValidationStepFactory('maxSize', { 
 		return size <= args[0] ? success(value) : fail('notMaxSize', { value, maximum: args[0], size })
 	}))
 	.build()
+export const maxSize = /* @__PURE__ */ bindInternalLeafHelpers(maxSizeFactory)
