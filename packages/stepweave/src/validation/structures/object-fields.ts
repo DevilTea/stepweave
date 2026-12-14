@@ -4,8 +4,9 @@ import type { Issues, ValidationContract } from '../../validation-authoring'
 import type { Cause, ChildStep, ValidationChild } from '../shared'
 import { failure, success } from '../../index'
 import { listOwnKeys } from '../../internal/own-keys'
-import { joinIssueGroups, prependPath } from '../../validation-authoring'
+import { prependPath } from '../../validation-authoring'
 import { normalizeValidationChild } from '../shared'
+import { joinFreshIssueGroups } from './shared'
 
 export type ObjectShape = Readonly<Record<PropertyKey, ValidationChild>>
 export type ShapeOutput<S extends ObjectShape> = { -readonly [K in keyof S]: Output<ChildStep<S[K]>> }
@@ -105,8 +106,7 @@ export function validateDeclaredFields<C>(
 			}
 			group = prependPath(key, result.error)
 		}
-		// prependPath returns a fresh list, so a single group is already the
-		// joined issue list and needs no copy (Round 66).
+		// A fresh group from prependPath is already an issue list (Round 66).
 		if (policy === 'fail-fast')
 			return failure(group)
 		if (issues)
@@ -114,5 +114,5 @@ export function validateDeclaredFields<C>(
 		else
 			issues = [group]
 	}
-	return issues ? failure(issues.length === 1 ? issues[0] : joinIssueGroups(issues)) : success(out ?? {})
+	return issues ? failure(joinFreshIssueGroups(issues)) : success(out ?? {})
 }
