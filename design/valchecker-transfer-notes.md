@@ -2712,6 +2712,20 @@ failure +0.8% (6/10) against +0.2% (6/10), and the fail-fast rtb failure
 -1.8% (7/10) against -0.8% (7/10)
 ([records](experiments/valchecker-pass-11-paired.json)).
 
+The six-adapter suite verified all cells twice on the merged pass
+([run 1](experiments/valchecker-pass-11-validator-suite.json),
+[run 2](experiments/valchecker-pass-11-validator-suite-run-2.json)) on a
+different and quieter host than pass 10 (Xeon at 2.30 GHz). Averaged over
+both runs, stepweave against the faster of Valchecker and Valibot was
+0.70 on trim/min, 0.96 on flat-10, 1.16 on string, 1.18 on flat-10
+failure, 1.50 on nested-array, 1.26 on the rtb object, 1.22 on its
+failure and 1.54 on its strict form; construction was 2.6 to 3.7 times
+Valchecker. Normalized to Valchecker in the same run, execution is 4.6 to
+16.7 times faster and construction about 11 times faster than in the
+[baseline](experiments/validator-suite-baseline.json). The measured
+artifact SHA-256 is
+`58e944d0704877a956c0ce4a37450f7ba9667e962c1957e57441dfc66ea98ea2`.
+
 ## Next experiment
 
 The remaining per-field work is the bound leaf invocation (a fresh helper
@@ -2755,6 +2769,16 @@ change the issue 31 direction. Rounds 63 to 66 formed the first batch
 toward the second condition. The third batch began with Rounds 72 to
 74, none retained; the host was noisy for Rounds 73 and 74, so a gain
 of a few percent could not be resolved there.
+
+On 2026-12-14 the owner ended the interpreter rounds after Rounds 72 to
+74, before the stop rule's second condition was reached. A side-by-side
+profile of nested-array against Valchecker put the remaining gap in
+places the rules keep: a fresh helper context per bound leaf call (Round
+43 showed that sharing one is slower), the template copy that keeps
+inherited setters from running on output (Round 3), the freezing of
+public metadata at construction, and the private execution plan, which
+issue 31 keeps unwired. A compiled tier, or wiring that plan, needs the
+owner to change the issue 31 direction first.
 
 These rounds are experiments. Each recorded outcome should identify its
 source pointers, correctness checks, measured impact and adoption status.
