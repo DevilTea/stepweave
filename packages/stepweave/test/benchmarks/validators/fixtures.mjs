@@ -1,4 +1,4 @@
-export const adapters = ['stepweave', 'zod-classic', 'zod-mini', 'zod-compile', 'valibot', 'valchecker']
+export const adapters = ['stepweave', 'stepweave-compiled', 'zod-classic', 'zod-mini', 'zod-compile', 'valibot', 'valchecker']
 export const valcheckerCommit = '38a71630495b4a0f23bcc04d501810cfcd9e7b6c'
 
 const keys = Array.from({ length: 10 }, (_, index) => `f${index}`)

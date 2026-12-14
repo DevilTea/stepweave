@@ -1,5 +1,18 @@
+// Spike: the executor that the compile-time plugin would emit for the
+// schema, loaded here through new Function in place of the built module.
+async function compiledRunner() {
+	const { generateExecutorFactory } = await import('stepweave/compile')
+	return (schema) => {
+		const source = generateExecutorFactory(schema)
+		if (!source)
+			throw new TypeError('schema outside the compiled set')
+		// eslint-disable-next-line no-new-func -- stands in for the emitted module.
+		return new Function(`return ${source}`)()(input => schema.execute(input))
+	}
+}
+
 export async function loadAdapter(name, valcheckerEntry) {
-	if (name === 'stepweave') {
+	if (name === 'stepweave' || name === 'stepweave-compiled') {
 		const { createBuilder } = await import('stepweave')
 		const { string, number, boolean, array, object, strictObject, minLength } = await import('stepweave/validation')
 		const { trim } = await import('stepweave/steps')
@@ -14,7 +27,9 @@ export async function loadAdapter(name, valcheckerEntry) {
 			array: item => builder.array(item, 'collect-all'),
 			object: shape => builder.object(shape, 'collect-all'),
 			strictObject: shape => builder.strictObject(shape, 'collect-all'),
-			run: schema => input => schema.execute(input),
+			run: name === 'stepweave'
+				? schema => input => schema.execute(input)
+				: await compiledRunner(),
 			ok: result => result.ok,
 			value: result => result.value,
 			issues: result => result.error,

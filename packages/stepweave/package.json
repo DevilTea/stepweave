@@ -31,6 +31,14 @@
 		"./standard-schema": {
 			"types": "./dist/standard-schema.d.mts",
 			"import": "./dist/standard-schema.mjs"
+		},
+		"./compile": {
+			"types": "./dist/compile.d.mts",
+			"import": "./dist/compile.mjs"
+		},
+		"./vite": {
+			"types": "./dist/vite.d.mts",
+			"import": "./dist/vite.mjs"
 		}
 	},
 	"main": "./dist/index.mjs",
