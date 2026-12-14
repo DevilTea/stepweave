@@ -246,8 +246,8 @@ export function bindInternalLeafHelpers<F extends (...params: never[]) => unknow
 // contract is checked by the kernel tests, not on every call. Custom Steps
 // keep every check in createSyncLeafExecutor.
 
-// An own kernel still requires a declared code on failure. Only the helper
-// context is shared.
+// An own kernel still requires a declared code on failure. The fail helper
+// is created once per configured Step and reused by every call.
 function createBoundOwnLeafExecutor(definition: Definition, codes: readonly string[], execute: (ctx: any) => any): BoundLeafExecutor {
 	let reference: symbol | null | undefined = null
 	const fail = (...args: [string, unknown?]) => failure(declaredError(codes, args))

@@ -4,6 +4,13 @@ import type { Issues } from '../../validation-authoring'
 import { failure, success } from '../../index'
 import { joinIssueGroups } from '../../validation-authoring'
 
+// Joins the issue groups of one Object or Array check. Each group is a fresh
+// list from prependPath, so a single group is already the joined list and
+// is returned without a copy (Round 66).
+export function joinFreshIssueGroups<C>(groups: [Issues<C>, ...Issues<C>[]]): Issues<C> {
+	return groups.length === 1 ? groups[0] : joinIssueGroups(groups)
+}
+
 export interface Marker<S> { source: S, index: number }
 
 // The first successful insertion owns the key. Native Map implements SameValueZero.

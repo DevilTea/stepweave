@@ -7,9 +7,10 @@ import { failure, success } from '../../../index'
 import { reuseInternalChildHandles } from '../../../internal/core'
 import { registerLowering } from '../../../internal/lowering'
 import { requirePolicy } from '../../../internal/visit'
-import { defineValidationStepFactory, joinIssueGroups, prependPath } from '../../../validation-authoring'
+import { defineValidationStepFactory, prependPath } from '../../../validation-authoring'
 import { projectedFailure } from '../../lowering'
 import { normalizeValidationChild } from '../../shared'
+import { joinFreshIssueGroups } from '../shared'
 
 interface NotArray { notArray: { value: unknown } }
 // eslint-disable-next-line ts/consistent-type-definitions -- Record-compatible closed property map.
@@ -48,7 +49,7 @@ function evaluate<O, E, S, F1, F2>(
 			continue
 		}
 		const group = prependPath(index, result.error)
-		// A single fresh group needs no copy, as in Object fields (Round 66).
+		// A fresh group from prependPath is already an issue list (Round 66).
 		if (policy === 'fail-fast')
 			return rejectWith(group)
 		if (groups)
@@ -56,7 +57,7 @@ function evaluate<O, E, S, F1, F2>(
 		else
 			groups = [group]
 	}
-	return groups ? rejectWith(groups.length === 1 ? groups[0] : joinIssueGroups(groups)) : accept(out)
+	return groups ? rejectWith(joinFreshIssueGroups(groups)) : accept(out)
 }
 const arrayFactory = /* @__PURE__ */ defineValidationStepFactory('array', { mode: 'sync' })
 	.description('Array')

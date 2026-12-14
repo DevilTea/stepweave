@@ -2691,6 +2691,27 @@ moved single cells by up to half for every adapter (valchecker strict rtb
 round. The measured artifact SHA-256 is
 `3b181648f953ee7453550c10c3831b476038bcb71d93e49bdfab78d9b6b0e7e8`.
 
+### Pass 11: after Rounds 61 to 74
+
+Round 66 wrote the same single-group shortcut in Object fields and in
+Array, each with its own comment. One internal helper,
+`joinFreshIssueGroups` in the structures' shared module, now holds that
+shortcut and its reason, and Object fields and Array call it; the fail-fast
+returns keep a one-line comment. The comment on the own bound leaf
+executor said that only the helper context is shared, which no longer
+described the code after Round 62; it now says that the fail helper is
+created once per configured Step. Rounds 62, 64, 65 and 68 each changed
+one function and carry their own comments; the other rounds left no code.
+
+The 981 recorded differential cases, the 240 strict and 240 loose object
+cases and the 144 array cases are identical, and the full local check
+passes. Paired over ten rounds on the failure paths that use the helper,
+every scenario stayed within the identical control: flat-10 failure
++1.1% in the lower quartile (4/10) against +0.5% (4/10), nested-array
+failure +0.8% (6/10) against +0.2% (6/10), and the fail-fast rtb failure
+-1.8% (7/10) against -0.8% (7/10)
+([records](experiments/valchecker-pass-11-paired.json)).
+
 ## Next experiment
 
 The remaining per-field work is the bound leaf invocation (a fresh helper
